@@ -186,4 +186,15 @@ Verificação: `tsc -b` OK, preview montado sem erros de console, painel de atri
 - ⚖️ Curse com power escalável, Tônico de Combate viável, gates de XP assimétricos, duração real dos utilitários
 - 🏗️ 4 helpers de expansibilidade: `getHeroDerived()`, registro declarativo `STATUS_RULES`, `grantVictoryRewards()`, `StartBattleOptions`
 
-**Pendências conhecidas** (baixa prioridade, documentadas acima): default interno de restoreStamina/Mana sem equip, pendingMonsterXp sobrescrito em raro edge case, "newCombos" superestimado no mercado, code-splitting do bundle.
+**Pendências conhecidas** (baixa prioridade, documentadas acima): "newCombos" superestimado no mercado e validação end-to-end do fluxo de autenticação/Supabase quando o projeto remoto estiver ativo.
+
+## Etapa 8 — Cloud save, testes e bundle (sessão 8)
+
+1. 🔴 **Corrida ao liberar o lock de sessão** — o `UPDATE` agora também filtra pelo `activeClientSessionId`; um cliente antigo não consegue mais remover o lock recém-assumido por outro dispositivo.
+2. 🔴 **Corrida na criação do primeiro cloud save** — `upsert` substituído por `insert`; conflito `23505` refaz a leitura e passa pela aquisição condicional do lock antes de qualquer atualização.
+3. 🟡 **Inicialização presa após falha transitória** — `initPromise` é preservado depois de uma inicialização bem-sucedida, mas liberado quando o startup falha, permitindo retry sem reload.
+4. ✅ **Testes automatizados adicionados** — Vitest cobre retry de inicialização, liberação condicional e criação concorrente do primeiro save.
+5. 🔒 **Dependências atualizadas** — Vite atualizado e audit completo sem vulnerabilidades conhecidas.
+6. ⚡ **Code-splitting por aba** — Mapa, Grupo, Inventário, Magias e Missões usam `React.lazy`; JavaScript inicial caiu de ~954 kB para ~790 kB e os chunks específicos só carregam quando necessários.
+
+Verificação: 3 testes OK, builds produção/GitHub Pages OK, audit 0 vulnerabilidades, desktop e mobile sem erros de console ao navegar por todas as abas.

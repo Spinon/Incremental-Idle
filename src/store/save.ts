@@ -25,6 +25,11 @@ export const CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY = 'incremental-idle-cloud-acce
 // Last cloud save row overwritten by an explicit "keep local" choice, kept as a
 // best-effort recovery copy on this device.
 export const CLOUD_OVERWRITTEN_BACKUP_KEY = 'incremental-idle-cloud-overwritten-backup'
+export const CLOUD_SAVE_LOCAL_OWNER_KEY = 'incremental-idle-cloud-local-owner-id'
+
+const CLOUD_ACCOUNT_ARCHIVE_PREFIX = 'incremental-idle-account-slot:'
+const CLOUD_ACCOUNT_ARCHIVE_PRESENT = '__present__'
+const VERSION_RELOAD_ATTEMPT_KEY = 'ii-version-reload-attempt'
 
 const APP_STORAGE_PREFIXES = [
   'incremental-idle',
@@ -34,6 +39,147 @@ const APP_STORAGE_PREFIXES = [
 
 function isAppOwnedStorageKey(key: string): boolean {
   return APP_STORAGE_PREFIXES.some(prefix => key.startsWith(prefix))
+}
+
+function isAccountScopedStorageKey(key: string): boolean {
+  return (
+    isAppOwnedStorageKey(key)
+    && key !== LOCAL_PLAY_KEY
+    && key !== CLOUD_SAVE_LOCAL_OWNER_KEY
+    && key !== VERSION_RELOAD_ATTEMPT_KEY
+    && !key.startsWith(CLOUD_ACCOUNT_ARCHIVE_PREFIX)
+  )
+}
+
+function accountArchivePrefix(userId: string): string {
+  return `${CLOUD_ACCOUNT_ARCHIVE_PREFIX}${encodeURIComponent(userId)}:`
+}
+
+function accountArchiveKey(userId: string, storageKey: string): string {
+  return `${accountArchivePrefix(userId)}${encodeURIComponent(storageKey)}`
+}
+
+function accountArchiveMarker(userId: string): string {
+  return `${accountArchivePrefix(userId)}${CLOUD_ACCOUNT_ARCHIVE_PRESENT}`
+}
+
+function activeAccountEntries(): Array<[string, string]> {
+  const entries: Array<[string, string]> = []
+  for (const key of Object.keys(localStorage)) {
+    if (!isAccountScopedStorageKey(key)) continue
+    const value = localStorage.getItem(key)
+    if (value !== null) entries.push([key, value])
+  }
+  return entries
+}
+
+function archivedAccountEntries(userId: string): Array<[string, string]> {
+  const prefix = accountArchivePrefix(userId)
+  const entries: Array<[string, string]> = []
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith(prefix) || key === accountArchiveMarker(userId)) continue
+    const value = localStorage.getItem(key)
+    if (value === null) continue
+    entries.push([decodeURIComponent(key.slice(prefix.length)), value])
+  }
+  return entries
+}
+
+function clearAccountArchive(userId: string): void {
+  const prefix = accountArchivePrefix(userId)
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(prefix)) localStorage.removeItem(key)
+  }
+}
+
+function clearActiveAccountStorage(): void {
+  for (const key of Object.keys(localStorage)) {
+    if (isAccountScopedStorageKey(key)) localStorage.removeItem(key)
+  }
+  for (const key of [...deferredPersistValues.keys()]) {
+    if (isAccountScopedStorageKey(key)) deferredPersistValues.delete(key)
+  }
+}
+
+function archiveActiveAccount(userId: string): void {
+  const entries = activeAccountEntries()
+  clearAccountArchive(userId)
+
+  try {
+    // Move one entry at a time to avoid temporarily duplicating a potentially
+    // large map/inventory save within localStorage's small quota.
+    for (const [key, value] of entries) {
+      localStorage.setItem(accountArchiveKey(userId, key), value)
+      localStorage.removeItem(key)
+    }
+    localStorage.setItem(accountArchiveMarker(userId), '1')
+  } catch (error) {
+    clearAccountArchive(userId)
+    for (const [key, value] of entries) localStorage.setItem(key, value)
+    throw error
+  }
+}
+
+function restoreArchivedAccount(userId: string): boolean {
+  if (localStorage.getItem(accountArchiveMarker(userId)) !== '1') return false
+  const entries = archivedAccountEntries(userId)
+  clearActiveAccountStorage()
+
+  try {
+    for (const [key, value] of entries) {
+      localStorage.setItem(key, value)
+      localStorage.removeItem(accountArchiveKey(userId, key))
+    }
+    localStorage.removeItem(accountArchiveMarker(userId))
+    return true
+  } catch (error) {
+    clearActiveAccountStorage()
+    for (const [key, value] of entries) {
+      localStorage.setItem(accountArchiveKey(userId, key), value)
+    }
+    localStorage.setItem(accountArchiveMarker(userId), '1')
+    throw error
+  }
+}
+
+export interface LocalAccountActivation {
+  adoptedLegacySave: boolean
+  restoredArchive: boolean
+  switchedAccount: boolean
+}
+
+/**
+ * Makes one user's save the only active set of Zustand persistence keys.
+ * Existing installations have no owner marker, so their current save is
+ * adopted by the first authenticated account without changing its contents.
+ */
+export function activateLocalSaveAccount(userId: string): LocalAccountActivation {
+  const currentOwner = localStorage.getItem(CLOUD_SAVE_LOCAL_OWNER_KEY)
+  if (!currentOwner) {
+    localStorage.setItem(CLOUD_SAVE_LOCAL_OWNER_KEY, userId)
+    return { adoptedLegacySave: true, restoredArchive: false, switchedAccount: false }
+  }
+  if (currentOwner === userId) {
+    return { adoptedLegacySave: false, restoredArchive: false, switchedAccount: false }
+  }
+
+  archiveActiveAccount(currentOwner)
+  let restoredArchive = false
+  try {
+    restoredArchive = restoreArchivedAccount(userId)
+    if (!restoredArchive) clearActiveAccountStorage()
+    localStorage.setItem(CLOUD_SAVE_LOCAL_OWNER_KEY, userId)
+  } catch (error) {
+    // Put the previous account back in the active slot so a quota/storage
+    // failure can never leave the browser showing a mixed or empty save.
+    if (restoredArchive || activeAccountEntries().length > 0) archiveActiveAccount(userId)
+    else clearActiveAccountStorage()
+    restoreArchivedAccount(currentOwner)
+    localStorage.setItem(CLOUD_SAVE_LOCAL_OWNER_KEY, currentOwner)
+    throw error
+  }
+
+  return { adoptedLegacySave: false, restoredArchive, switchedAccount: true }
 }
 
 export type SaveKey = typeof SAVE_KEYS[keyof typeof SAVE_KEYS]

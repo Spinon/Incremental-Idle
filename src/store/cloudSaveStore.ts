@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { RealtimeChannel, Session, User } from '@supabase/supabase-js'
-import { supabase, isSupabaseConfigured, supabaseRestConfig } from '../lib/supabase'
+import { supabase, isSupabaseConfigured, supabaseRestConfig, getSupabaseEmailRedirectTo } from '../lib/supabase'
 import {
   CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY,
   CLOUD_OVERWRITTEN_BACKUP_KEY,
@@ -9,6 +9,7 @@ import {
   LOCAL_PLAY_KEY,
   SAVE_KEYS,
   SAVE_SCHEMA_VERSION,
+  activateLocalSaveAccount,
   applyLocalSaveSnapshot,
   captureLocalSaveSnapshot,
   getLocalSaveUpdatedAt,
@@ -36,6 +37,10 @@ interface CloudSaveRow {
   local_updated_at: string
   metadata: Record<string, unknown>
   updated_at: string
+}
+
+interface PostgrestErrorLike {
+  code?: string
 }
 
 interface CloudSaveStore {
@@ -81,9 +86,19 @@ let watchedUserId: string | null = null
 let syncRetryTimer: number | null = null
 let syncRetryAttempt = 0
 let manualAuthInProgress = false
+let reloadAfterPasswordUpdate = false
 // Latest metadata returned by a lock write, so the pagehide release can build
 // its payload without fetching (no async work is reliable during pagehide).
 let lastKnownLockMetadata: Record<string, unknown> | null = null
+
+function scheduleAccountSwitchReload() {
+  window.setTimeout(() => window.location.reload(), 0)
+}
+
+function localAccountError(error: unknown): string {
+  const detail = error instanceof Error ? error.message : String(error)
+  return `Could not safely switch the local save to this account: ${detail}`
+}
 
 function clearSyncRetry() {
   if (syncRetryTimer !== null) {
@@ -356,13 +371,23 @@ async function upsertSnapshot(
   if (!existing) {
     const { data, error } = await supabase
       .from('cloud_saves')
-      .upsert({ user_id: userId, slot_key: CLOUD_SAVE_SLOT_KEY, ...payload }, { onConflict: 'user_id,slot_key' })
+      .insert({ user_id: userId, slot_key: CLOUD_SAVE_SLOT_KEY, ...payload })
       .select('*')
       .single()
 
-    if (error) throw error
-    rememberLockMetadata(data as CloudSaveRow)
-    return data as CloudSaveRow
+    if (!error) {
+      rememberLockMetadata(data as CloudSaveRow)
+      return data as CloudSaveRow
+    }
+
+    // Another client may have created the row after our fetch. Never let an
+    // upsert overwrite that client's fresh save/lock: fetch it, acquire the
+    // lock conditionally, then retry through the guarded UPDATE path.
+    if ((error as PostgrestErrorLike).code !== '23505') throw error
+    const racedRow = await fetchRemoteSave(userId)
+    if (!racedRow) throw error
+    const lockedRow = await writeSessionLock(userId, racedRow)
+    return upsertSnapshot(userId, snapshot, lockedRow)
   }
 
   const { data, error } = await supabase
@@ -416,6 +441,7 @@ async function releaseSessionLock(userId: string): Promise<void> {
     .update({ metadata: metadataWithoutLock(existing.metadata) })
     .eq('user_id', userId)
     .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
+    .eq('metadata->>activeClientSessionId', getClientSessionId())
 
   if (error) throw error
   lastKnownLockMetadata = null
@@ -623,57 +649,111 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
     }
     if (initPromise) return initPromise
 
+    let initialized = false
     initPromise = (async () => {
-      set({ status: 'loading', error: null })
+      try {
+        set({ status: 'loading', error: null })
 
-      const { data, error } = await supabase.auth.getSession()
-      if (error) {
-        set({ status: 'error', error: error.message })
-        return
-      }
+        const { data, error } = await supabase.auth.getSession()
+        if (error) {
+          set({ status: 'error', error: error.message })
+          return
+        }
 
-      const session = data.session
-      set({
-        status: authStatusFromSession(session),
-        session,
-        user: session?.user ?? null,
-        remoteChecked: false,
-      })
-      if (session?.user) startExclusiveSessionMonitoring(session.user.id)
-
-      supabase.auth.onAuthStateChange((event, nextSession) => {
-        const previousUserId = get().user?.id ?? null
-        const nextUserId = nextSession?.user?.id ?? null
-        const userChanged = previousUserId !== nextUserId
-        const shouldClearPending = event === 'SIGNED_OUT' || userChanged
-        // Manual flows (sign in/up, OTP) claim the lock, monitor and pull
-        // themselves; reacting here too would race them and could reset
-        // remoteChecked after their pull already completed.
-        const explicitAuthFlow = manualAuthInProgress
-        const keepBusyStatus = !!nextSession?.user && (explicitAuthFlow || get().status === 'syncing')
+        const session = data.session
+        if (session?.user) {
+          try {
+            const activation = activateLocalSaveAccount(session.user.id)
+            if (activation.switchedAccount) {
+              set({
+                status: 'loading',
+                session: null,
+                user: null,
+                pendingRemote: null,
+                remoteChecked: false,
+                message: 'Loading this account\'s local save.',
+              })
+              scheduleAccountSwitchReload()
+              initialized = true
+              return
+            }
+          } catch (accountError) {
+            await supabase.auth.signOut({ scope: 'local' })
+            set({ status: 'error', session: null, user: null, error: localAccountError(accountError) })
+            return
+          }
+        }
         set({
-          session: nextSession,
-          user: nextSession?.user ?? null,
-          status: keepBusyStatus ? get().status : authStatusFromSession(nextSession),
-          authMode: event === 'PASSWORD_RECOVERY' ? 'password-reset' : get().authMode,
-          pendingRemote: shouldClearPending ? null : get().pendingRemote,
-          remoteChecked: nextSession?.user && !userChanged ? get().remoteChecked : false,
+          status: authStatusFromSession(session),
+          session,
+          user: session?.user ?? null,
+          remoteChecked: false,
         })
-        if (nextSession?.user && !explicitAuthFlow) startExclusiveSessionMonitoring(nextSession.user.id)
-        else {
-          clearSessionHeartbeat()
-          clearSessionWatch()
-        }
-        if (nextSession?.user && !explicitAuthFlow && (userChanged || !get().remoteChecked)) {
-          window.setTimeout(() => {
-            get().pullRemoteSave().catch((err: unknown) => {
-              set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
-            })
-          }, 0)
-        }
-      })
+        if (session?.user) startExclusiveSessionMonitoring(session.user.id)
 
-      if (session?.user) await get().pullRemoteSave()
+        supabase.auth.onAuthStateChange((event, nextSession) => {
+          const previousUserId = get().user?.id ?? null
+          const nextUserId = nextSession?.user?.id ?? null
+          const userChanged = previousUserId !== nextUserId
+          const shouldClearPending = event === 'SIGNED_OUT' || userChanged
+          // Manual flows (sign in/up, OTP) claim the lock, monitor and pull
+          // themselves; reacting here too would race them and could reset
+          // remoteChecked after their pull already completed.
+          const explicitAuthFlow = manualAuthInProgress
+          if (nextSession?.user && !explicitAuthFlow) {
+            try {
+              const activation = activateLocalSaveAccount(nextSession.user.id)
+              if (activation.switchedAccount && event !== 'PASSWORD_RECOVERY') {
+                clearSessionHeartbeat()
+                clearSessionWatch()
+                set({
+                  status: 'loading',
+                  session: null,
+                  user: null,
+                  pendingRemote: null,
+                  remoteChecked: false,
+                  message: 'Loading this account\'s local save.',
+                })
+                scheduleAccountSwitchReload()
+                return
+              }
+              if (activation.switchedAccount) reloadAfterPasswordUpdate = true
+            } catch (accountError) {
+              void supabase?.auth.signOut({ scope: 'local' })
+              set({ status: 'error', session: null, user: null, error: localAccountError(accountError) })
+              return
+            }
+          }
+          const keepBusyStatus = !!nextSession?.user && (explicitAuthFlow || get().status === 'syncing')
+          set({
+            session: nextSession,
+            user: nextSession?.user ?? null,
+            status: keepBusyStatus ? get().status : authStatusFromSession(nextSession),
+            authMode: event === 'PASSWORD_RECOVERY' ? 'password-reset' : get().authMode,
+            pendingRemote: shouldClearPending ? null : get().pendingRemote,
+            remoteChecked: nextSession?.user && !userChanged ? get().remoteChecked : false,
+          })
+          if (nextSession?.user && !explicitAuthFlow) startExclusiveSessionMonitoring(nextSession.user.id)
+          else {
+            clearSessionHeartbeat()
+            clearSessionWatch()
+          }
+          if (nextSession?.user && !explicitAuthFlow && (userChanged || !get().remoteChecked)) {
+            window.setTimeout(() => {
+              get().pullRemoteSave().catch((err: unknown) => {
+                set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
+              })
+            }, 0)
+          }
+        })
+
+        if (session?.user) await get().pullRemoteSave()
+        initialized = true
+      } finally {
+        // Keep the successful singleton (and its auth subscription), but let a
+        // later call retry after transient startup failures.
+        if (!initialized) initPromise = null
+      }
     })()
 
     return initPromise
@@ -696,6 +776,21 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       }
       if (data.session?.user) {
         try {
+          const activation = activateLocalSaveAccount(data.session.user.id)
+          if (activation.switchedAccount) {
+            clearSessionHeartbeat()
+            clearSessionWatch()
+            set({
+              status: 'loading',
+              session: null,
+              user: null,
+              pendingRemote: null,
+              remoteChecked: false,
+              message: 'Loading this account\'s local save.',
+            })
+            scheduleAccountSwitchReload()
+            return
+          }
           await claimExclusiveSession(data.session.user.id, true)
           startExclusiveSessionMonitoring(data.session.user.id)
         } catch (err) {
@@ -725,6 +820,9 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
+        options: {
+          emailRedirectTo: getSupabaseEmailRedirectTo(),
+        },
       })
       if (error) {
         set({ status: 'error', error: error.message })
@@ -732,6 +830,21 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       }
       if (data.session?.user) {
         try {
+          const activation = activateLocalSaveAccount(data.session.user.id)
+          if (activation.switchedAccount) {
+            clearSessionHeartbeat()
+            clearSessionWatch()
+            set({
+              status: 'loading',
+              session: null,
+              user: null,
+              pendingRemote: null,
+              remoteChecked: false,
+              message: 'Loading this account\'s local save.',
+            })
+            scheduleAccountSwitchReload()
+            return
+          }
           await claimExclusiveSession(data.session.user.id, true)
           startExclusiveSessionMonitoring(data.session.user.id)
         } catch (err) {
@@ -790,6 +903,8 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       }
       if (data.session?.user) {
         try {
+          const activation = activateLocalSaveAccount(data.session.user.id)
+          reloadAfterPasswordUpdate ||= activation.switchedAccount
           await claimExclusiveSession(data.session.user.id, true)
           startExclusiveSessionMonitoring(data.session.user.id)
         } catch (err) {
@@ -838,6 +953,10 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       authMode: 'sign-in',
       message: 'Password updated. Sign in again.',
     })
+    if (reloadAfterPasswordUpdate) {
+      reloadAfterPasswordUpdate = false
+      scheduleAccountSwitchReload()
+    }
   },
 
   signOut: async () => {

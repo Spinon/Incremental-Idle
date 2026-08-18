@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react'
 import MiniBattlePlayer from './components/MiniBattlePlayer'
 import BattleArena from './components/BattleArena'
 import AuthGate from './components/AuthGate'
@@ -9,11 +9,6 @@ import TileMarketInterior from './components/TileMarketInterior'
 import TowerInterior from './components/TowerInterior'
 import HeroPanel from './components/HeroPanel'
 import SettingsMenu from './components/SettingsMenu'
-import MapSection from './components/map/MapSection'
-import InventoryPanel from './components/InventoryPanel'
-import SpellbookPanel from './components/SpellbookPanel'
-import QuestPanel from './components/QuestPanel'
-import PartyPanel from './components/PartyPanel'
 import StickyBar from './components/StickyBar'
 import BottomNav from './components/BottomNav'
 import NotifToast from './components/NotifToast'
@@ -37,6 +32,20 @@ import { getEffectiveDerivedStatsFromBonuses } from './formulas/effectiveStats'
 import { getPartyEffectiveAttributes } from './lib/partyBonuses'
 import { useT } from './i18n/useT'
 import type { OfflineSyncState } from './hooks/useGameLoop'
+
+const MapSection = lazy(() => import('./components/map/MapSection'))
+const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
+const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
+const QuestPanel = lazy(() => import('./components/QuestPanel'))
+const PartyPanel = lazy(() => import('./components/PartyPanel'))
+
+function TabLoadingFallback({ isEn }: { isEn: boolean }) {
+  return (
+    <div className="flex min-h-48 items-center justify-center text-sm font-bold text-slate-400">
+      {isEn ? 'Loading…' : 'Carregando…'}
+    </div>
+  )
+}
 
 function formatSyncDuration(ms: number, isEn: boolean): string {
   const totalSeconds = Math.max(0, Math.round(ms / 1000))
@@ -364,12 +373,14 @@ function GameRoot() {
           </div>
         </div>
 
-        {activeTab === 'map'         && <MapSection />}
-        {activeTab === 'party'       && <PartyPanel />}
-        {activeTab === 'equips'      && <InventoryPanel section="equips" />}
-        {activeTab === 'consumables' && <InventoryPanel section="consumables" />}
-        {activeTab === 'spells'      && <SpellbookPanel />}
-        {activeTab === 'quests'      && <QuestPanel />}
+        <Suspense fallback={<TabLoadingFallback isEn={lang === 'en'} />}>
+          {activeTab === 'map'         && <MapSection />}
+          {activeTab === 'party'       && <PartyPanel />}
+          {activeTab === 'equips'      && <InventoryPanel section="equips" />}
+          {activeTab === 'consumables' && <InventoryPanel section="consumables" />}
+          {activeTab === 'spells'      && <SpellbookPanel />}
+          {activeTab === 'quests'      && <QuestPanel />}
+        </Suspense>
       </main>
 
       <BottomNav />

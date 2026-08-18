@@ -3,16 +3,17 @@ import { useBattleStore } from '../store/battleStore'
 import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useHeroStore } from '../store/heroStore'
 import { useInventoryStore } from '../store/inventoryStore'
+import {
+  flushPendingCloudSave,
+  requestCloudSave,
+  setCloudSaveSchedulerPaused,
+} from '../lib/cloudSaveScheduler'
 import { useMapStore } from '../store/mapStore'
 import { useQuestStore } from '../store/questStore'
-import { CLOUD_RESTORE_OFFLINE_PENDING_KEY, LOCAL_PLAY_KEY, markLocalSaveChanged } from '../store/save'
 import { useSpellStore } from '../store/spellStore'
 import { usePartyStore } from '../store/partyStore'
 
-const SYNC_DEBOUNCE_MS = 20000
-
 export function useCloudSaveSync(paused = false) {
-  const timer = useRef<number | null>(null)
   const pausedRef = useRef(paused)
 
   useEffect(() => {
@@ -21,22 +22,21 @@ export function useCloudSaveSync(paused = false) {
 
   useEffect(() => {
     pausedRef.current = paused
+    setCloudSaveSchedulerPaused(paused)
   }, [paused])
 
   useEffect(() => {
     function schedule() {
       if (pausedRef.current) return
-      if (localStorage.getItem(LOCAL_PLAY_KEY) === '1') return
-      if (localStorage.getItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)) return
-      const cloud = useCloudSaveStore.getState()
-      if (!cloud.user || cloud.pendingRemote || cloud.status === 'syncing') return
-      if (!cloud.remoteChecked) return
+      requestCloudSave('regular')
+    }
 
-      markLocalSaveChanged()
-      if (timer.current !== null) window.clearTimeout(timer.current)
-      timer.current = window.setTimeout(() => {
-        useCloudSaveStore.getState().pushLocalSave()
-      }, SYNC_DEBOUNCE_MS)
+    function flushWhenLeaving() {
+      if (!pausedRef.current) void flushPendingCloudSave()
+    }
+
+    function flushWhenHidden() {
+      if (document.visibilityState === 'hidden') flushWhenLeaving()
     }
 
     const unsubs = [
@@ -48,17 +48,15 @@ export function useCloudSaveSync(paused = false) {
       useQuestStore.subscribe(schedule),
       usePartyStore.subscribe(schedule),
     ]
+    document.addEventListener('visibilitychange', flushWhenHidden)
+    // Capture phase starts the best-effort flush before the lock-release
+    // pagehide handler registered by the cloud store.
+    window.addEventListener('pagehide', flushWhenLeaving, { capture: true })
 
     return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current)
+      document.removeEventListener('visibilitychange', flushWhenHidden)
+      window.removeEventListener('pagehide', flushWhenLeaving, { capture: true })
       unsubs.forEach((unsubscribe) => unsubscribe())
     }
   }, [])
-
-  useEffect(() => {
-    if (paused && timer.current !== null) {
-      window.clearTimeout(timer.current)
-      timer.current = null
-    }
-  }, [paused])
 }
