@@ -97,7 +97,10 @@ físicos de disco, latência ou tráfego de nuvem.
   estava completa, sem snapshot ou flush forçado ao final. O registro de atividade
   de 5 s continua separado do prazo passivo de 1 s desde a primeira alteração.
 - Em cada confronto, avançar mais cinco passos. Confirmar 11.000 ms em memória
-  e 10.000 ms gravados antes de `Page.crash` por CDP. Esperar o evento de queda
+  e 10.000 ms gravados antes da queda. Cada cenário usa um Chromium
+  descartável com uma única página. No Linux, interromper os renderizadores
+  desse navegador identificados por CDP; no Windows, usar `Page.crash`.
+  Esperar o evento de queda
   antes de fechar a página e reabrir no mesmo contexto. **Perda observada em
   ambos: 1.000 ms, 0,073 de areia e a recarga desse segundo.** A retomada coincidiu
   com o último lote. Avançar novamente 1 s reproduziu os campos observados:

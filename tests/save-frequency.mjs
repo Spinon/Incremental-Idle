@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
 import { benchmark } from './save-benchmark.mjs'
 
 export async function testMapClock(page, url) {
@@ -114,17 +115,18 @@ export async function testSaveFrequency(page, url) {
 
   // Each renderer crash needs its own disposable guest storage and tab lock.
   for (const scenario of ['combat', 'map']) {
-    const context = await page.context().browser().newContext({ serviceWorkers: 'block' })
-    await context.routeWebSocket('**/*', socket => socket.close())
+    const browser = await chromium.launch()
     try {
+      const context = await browser.newContext({ serviceWorkers: 'block' })
+      await context.routeWebSocket('**/*', socket => socket.close())
       context.setDefaultTimeout(8000)
       const errors = []
       context.on('weberror', error => errors.push(error.error().message))
       await context.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort())
-      await benchmark(await context.newPage(), url, scenario)
+      await benchmark(await context.newPage(), url, scenario, browser)
       assert.deepEqual(errors, [])
     } finally {
-      await context.close()
+      await browser.close()
     }
   }
 }

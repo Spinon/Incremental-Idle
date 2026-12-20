@@ -150,7 +150,29 @@ async function progress(page) {
   })
 }
 
-async function interrupt(page, url, confirmed) {
+async function crashRenderer(page, browser) {
+  assert.deepEqual(browser.contexts(), [page.context()])
+  assert.deepEqual(page.context().pages(), [page])
+  if (process.platform === 'linux') {
+    // Page.crash can hang on hosted Linux. Only target renderers (including a
+    // possible spare) reported by this test's disposable, single-page browser.
+    const cdp = await browser.newBrowserCDPSession()
+    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo')
+    const renderers = processInfo.filter(info => info.type === 'renderer')
+    assert.ok(renderers.length && renderers.every(({ id }) =>
+      Number.isSafeInteger(id) && id > 1 && id !== process.pid))
+    const crashed = page.waitForEvent('crash', { timeout: 30000 })
+    for (const { id } of renderers) process.kill(id, 'SIGKILL')
+    await crashed
+    return
+  }
+  const cdp = await page.context().newCDPSession(page)
+  const crashed = page.waitForEvent('crash', { timeout: 30000 })
+  void cdp.send('Page.crash').catch(() => {}) // Response may be lost with the renderer.
+  await crashed
+}
+
+async function interrupt(page, url, confirmed, browser) {
   await page.clock.runFor(1000)
   const pending = await progress(page)
   const savedMs = await page.evaluate(() => window.savedMs())
@@ -159,18 +181,7 @@ async function interrupt(page, url, confirmed) {
   assert.ok(pending.wordSand > confirmed.wordSand && pending.skipCharges > confirmed.skipCharges)
 
   // reload/close may run pagehide and save. Crash only this isolated renderer.
-  const cdp = await page.context().newCDPSession(page)
-  // The OS crash handler uses real time, independent of the frozen simulation.
-  const crashed = page.waitForEvent('crash', { timeout: 90000 })
-  let commandError
-  // A dropped CDP response is normal on crash, but is not proof of a crash.
-  void cdp.send('Page.crash').catch(error => { commandError = error })
-  try {
-    await crashed
-  } catch (error) {
-    if (commandError) console.error('Page.crash:', commandError.message)
-    throw error
-  }
+  await crashRenderer(page, browser)
   await page.close()
   const reopened = await page.context().newPage()
   await reopened.goto(url)
@@ -183,7 +194,7 @@ async function interrupt(page, url, confirmed) {
     'sand', (pending.wordSand - restored.wordSand).toFixed(3), 'replay matched')
 }
 
-export async function benchmark(page, url, scenario) {
+export async function benchmark(page, url, scenario, browser) {
   await prepare(page, url, scenario)
   const metrics = await measure(page)
   const confirmed = await progress(page)
@@ -215,5 +226,5 @@ export async function benchmark(page, url, scenario) {
     assert.ok(metrics.journalBytes < 450000)
     assert.ok(metrics.peakJournalBytes > 100000)
   }
-  await interrupt(page, url, confirmed)
+  await interrupt(page, url, confirmed, browser)
 }
