@@ -1,17 +1,18 @@
-import { useEffect, useState } from 'react'
+import { marketStock } from '../lib/visitMarket'
+import { useInteriorTimer } from '../hooks/useInteriorTimer'
+import { buyMarketProduct } from '../lib/marketPurchase'
+import { useHeroStats } from '../lib/heroDerived'
+import { marketPrice } from '../modules/hero/stats'
+import { useState } from 'react'
 import { useMapStore, gridKey } from '../store/mapStore'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useHeroStore } from '../store/heroStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { useSpellStore, getKnownWordIds } from '../store/spellStore'
 import { useUIStore } from '../store/uiStore'
-import { wordSandPrice, wordBitPrice, wordSandOfferAmount, wordBitOfferAmount, ATTR_LABEL_PT, ATTR_LABEL_EN, getEquipmentBonuses, generateItem, generateConsumable, getItemDisplayName } from '../formulas/items'
+import { ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
 import { MarketSpriteIcon } from './icons/ArcaneIcons'
-import { getDerivedStats } from '../formulas/derived'
-import { WORD_MAP } from '../data/words'
-import { WORD_ICONS } from '../data/spells'
 import { cn } from '../lib/utils'
-import type { Item, Consumable, ItemRarity, ItemStats, MarketOffer, WordOffer, WordSandOffer, WordBitOffer } from '../types/item'
+import type { Item, Consumable, ItemRarity, ItemStats, MarketOffer } from '../types/item'
 
 // ─── Rarity colours (minimal palette) ────────────────────────────────────────
 
@@ -165,8 +166,6 @@ const SLOT_NAME_EN: Record<string, string> = {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const AUTO_LEAVE_MS = 6000
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function MarketInterior() {
@@ -174,21 +173,13 @@ export default function MarketInterior() {
   const setSellMode  = useInventoryStore(s => s.setSellMode)
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
-  const sceneAuto      = useUIStore(s => s.sceneAuto)
-  const configureSceneAuto = useUIStore(s => s.configureSceneAuto)
-  const setSceneAutoElapsed = useUIStore(s => s.setSceneAutoElapsed)
-  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-  const clearSceneAuto = useUIStore(s => s.clearSceneAuto)
+  const { paused, pauseSceneAuto, pct } = useInteriorTimer('market')
   const setActiveTab = useUIStore(s => s.setActiveTab)
 
   function leaveMarket() {
     setSellMode(false)
     exitMarket()
   }
-
-  useEffect(() => {
-    return () => setSellMode(false)
-  }, [setSellMode])
 
   // Tile level and position — shop is generated at the tile's level
   const marketPos = useMapStore(s => s.playerPos)
@@ -198,161 +189,34 @@ export default function MarketInterior() {
   )
 
   const gold      = useHeroStore(s => s.gold)
-  const spendGold = useHeroStore(s => s.spendGold)
-
-  const addItem        = useInventoryStore(s => s.addItem)
-  const addConsumable  = useInventoryStore(s => s.addConsumable)
-
-  const addWordSand   = useSpellStore(s => s.addWordSand)
-  const grantWordBitCredits = useSpellStore(s => s.grantWordBitCredits)
-  const earnedWordIds = useSpellStore(s => s.earnedWordIds)
-  const heroLevel     = useHeroStore(s => s.level)
-  const heroAttrs     = useHeroStore(s => s.attributes)
-  const equipment     = useInventoryStore(s => s.equipment)
-  const tilesPlaced   = useMapStore(s => s.tilesPlaced)
   const savedOffer    = useMapStore(s => s.marketOffers[marketKey])
-  const saveOffer     = useMapStore(s => s.saveMarketOffer)
 
   // Carisma-based market discount: prices divided by goldEfficiency
-  const goldEfficiency = getDerivedStats(heroAttrs, getEquipmentBonuses(equipment), heroLevel).goldEfficiency
-  /** Effective buy price after Carisma discount. */
-  const eff = (base: number) => Math.max(1, Math.round(base / goldEfficiency))
+  const { derived } = useHeroStats()
+  const eff = (base: number) => marketPrice(base, derived.goldEfficiency)
 
   // Use the saved offer for this tile, or generate one on first visit.
   // This prevents refresh-to-reroll exploits — the same shop persists
   // until the player starts a new journey.
-  const [offer] = useState<MarketOffer>(() => {
-    if (savedOffer) return savedOffer
-    // First visit: generate at the tile's level (items scale with tile difficulty)
-    // Fisher-Yates pick — sort(() => Math.random() - 0.5) is a biased shuffle
-    const sandAmount = wordSandOfferAmount(tileLevel, tilesPlaced)
-    const bitAmount = wordBitOfferAmount(tileLevel, tilesPlaced)
+  const [initial] = useState<MarketOffer>(marketStock)
+  const offer = savedOffer ?? initial
+  const wordSandOffers = offer.wordSand ?? []
+  const wordBitOffers = offer.wordBits ?? []
+  const bought = new Set(offer.boughtIds)
+  const soldGold = useUIStore(s => s.autoSoldGold)
 
-    return {
-      consumables: [generateConsumable(tileLevel), generateConsumable(tileLevel)],
-      equipment:   [generateItem(tileLevel, true),  generateItem(tileLevel, true)],
-      words:       [],
-      wordSand:    [{ id: `ws_${marketKey}`, amount: sandAmount, price: wordSandPrice(sandAmount, tileLevel) }],
-      wordBits:    [{ id: `wb_${marketKey}`, amount: bitAmount, price: wordBitPrice(bitAmount, tileLevel) }],
-    }
-  })
-
-  // Persist the offer so re-entering shows the same shop
-  useEffect(() => {
-    if (!savedOffer) saveOffer(marketKey, offer)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const wordSandOffers: WordSandOffer[] = offer.wordSand ?? [{
-    id: `ws_${marketKey}`,
-    amount: wordSandOfferAmount(tileLevel, tilesPlaced),
-    price: wordSandPrice(wordSandOfferAmount(tileLevel, tilesPlaced), tileLevel),
-  }]
-  const wordBitOffers: WordBitOffer[] = offer.wordBits ?? [{
-    id: `wb_${marketKey}`,
-    amount: wordBitOfferAmount(tileLevel, tilesPlaced),
-    price: wordBitPrice(wordBitOfferAmount(tileLevel, tilesPlaced), tileLevel),
-  }]
-  const wordOffers: WordOffer[] = []
-  // Track what was bought from this persisted market tile.
-  const [bought, setBought]   = useState<Set<string>>(() => new Set(savedOffer?.boughtIds ?? []))
-  const [soldGold, setSoldGold] = useState(0)
-  const elapsed = sceneAuto.kind === 'market' ? sceneAuto.elapsedMs : 0
-  const paused  = sceneAuto.kind === 'market' ? sceneAuto.paused : false
   // Feedback for failed buys (inventory full)
   const [failId, setFailId]    = useState<string | null>(null)
-
-  useEffect(() => {
-    configureSceneAuto('market', AUTO_LEAVE_MS, true)
-    return () => clearSceneAuto('market')
-  }, [clearSceneAuto, configureSceneAuto])
-
-  // Auto-sell on entry
-  useEffect(() => {
-    const g = useInventoryStore.getState().performAutoSell()
-    if (g > 0) { useHeroStore.getState().earnGold(g); setSoldGold(g) }
-  }, [])
-
-  // Auto-leave timer — uses the same exit path as the button
-  useEffect(() => {
-    if (paused) return
-    const startedAt = Date.now() - elapsed
-    const id = setInterval(() => {
-      const current = Date.now() - startedAt
-      if (current >= AUTO_LEAVE_MS) {
-        clearInterval(id)
-        // exitMarket repositions the hero to a random adjacent tile and
-        // sets scene='map'. The game loop will call moveOneStep on the next
-        // tick to start the first battle after the market naturally.
-        leaveMarket()
-      } else {
-        setSceneAutoElapsed(current)
-      }
-    }, 50)
-    return () => clearInterval(id)
-  }, [paused]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function showFail(id: string) {
     setFailId(id)
     setTimeout(() => setFailId(f => f === id ? null : f), 1400)
   }
 
-  function markBought(id: string) {
-    // Keep the store write OUTSIDE the setState updater — updaters run during
-    // the render phase, and writing to mapStore there triggers React's
-    // "Cannot update a component while rendering" error.
-    const next = new Set(bought)
-    next.add(id)
-    setBought(next)
-    saveOffer(marketKey, { ...offer, boughtIds: Array.from(next) })
-  }
-
-  function buyConsumable(c: Consumable) {
+  function buy(id: string) {
     pauseSceneAuto()
-    if (bought.has(c.id)) return
-    const price = eff(c.price)
-    if (!spendGold(price)) return
-    const ok = addConsumable(c)
-    if (!ok) { useHeroStore.getState().earnGold(price); showFail(c.id); return }
-    markBought(c.id)
+    if (buyMarketProduct(marketKey, id) === 'full') showFail(id)
   }
-
-  function buyWord(wo: WordOffer) {
-    pauseSceneAuto()
-    if (bought.has(wo.wordId)) return
-    if (!spendGold(eff(wo.price))) return
-    markBought(wo.wordId)
-  }
-
-  function buyWordSand(wo: WordSandOffer) {
-    pauseSceneAuto()
-    if (bought.has(wo.id)) return
-    if (!spendGold(eff(wo.price))) return
-    addWordSand(wo.amount)
-    markBought(wo.id)
-  }
-
-  function buyWordBits(wo: WordBitOffer) {
-    pauseSceneAuto()
-    if (bought.has(wo.id)) return
-    if (!spendGold(eff(wo.price))) return
-    grantWordBitCredits(wo.amount)
-    markBought(wo.id)
-  }
-
-  function buyEquipment(item: Item) {
-    pauseSceneAuto()
-    if (bought.has(item.id)) return
-    const price = eff(item.price!)
-    if (!spendGold(price)) return
-    const ok = addItem(item as Item)
-    if (!ok) { useHeroStore.getState().earnGold(price); showFail(item.id); return }
-    markBought(item.id)
-  }
-
-  // Apply consumable effect immediately on buy (market items are also instantly usable at purchase? No — they go to inventory)
-  // Actually per the feature request they go to inventory. buyConsumable already does addConsumable.
-
-  const pct = Math.min(100, (elapsed / AUTO_LEAVE_MS) * 100)
 
   return (
     <div
@@ -402,7 +266,6 @@ export default function MarketInterior() {
           <div className="flex flex-col gap-2">
             {offer.consumables.map(c => {
               const isBought  = bought.has(c.id)
-              // Compare against the DISCOUNTED price — buyConsumable charges eff()
               const canAfford = gold >= eff(c.price)
               const isFull    = failId === c.id
               const rarLbl    = isEn ? RARITY_LABEL_EN[c.rarity] : RARITY_LABEL_PT[c.rarity]
@@ -439,7 +302,7 @@ export default function MarketInterior() {
                       {eff(c.price) < c.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{c.price}</span>}
                     </span>
                     <button
-                      onClick={() => buyConsumable(c)}
+                      onClick={() => buy(c.id)}
                       disabled={isBought || !canAfford}
                       className={cn(
                         'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
@@ -516,7 +379,7 @@ export default function MarketInterior() {
                       {eff(price) < price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{price}</span>}
                     </span>
                     <button
-                      onClick={() => buyEquipment(item)}
+                      onClick={() => buy(item.id)}
                       disabled={isBought || !canAfford}
                       className={cn(
                         'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
@@ -576,7 +439,7 @@ export default function MarketInterior() {
                           {eff(wo.price) < wo.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{wo.price}</span>}
                         </span>
                         <button
-                          onClick={() => buyWordSand(wo)}
+                          onClick={() => buy(wo.id)}
                           disabled={isBought || !canAfford}
                           className={cn(
                             'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
@@ -624,7 +487,7 @@ export default function MarketInterior() {
                           {eff(wo.price) < wo.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{wo.price}</span>}
                         </span>
                         <button
-                          onClick={() => buyWordBits(wo)}
+                          onClick={() => buy(wo.id)}
                           disabled={isBought || !canAfford}
                           className={cn(
                             'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
@@ -636,106 +499,6 @@ export default function MarketInterior() {
                           )}
                         >
                           {isBought ? (isEn ? 'Bought' : 'Comprado') : (isEn ? 'Buy' : 'Comprar')}
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* ── Spellbook words ── */}
-        {wordOffers.length > 0 && (
-          <>
-            <div className="h-px bg-indigo-900/40" />
-            <div>
-              <p className="text-[9px] text-indigo-400/60 uppercase tracking-widest font-semibold mb-2">
-                {isEn ? 'Arcane Words' : 'Palavras Arcanas'}
-              </p>
-              <div className="flex flex-col gap-2">
-                {wordOffers.map(wo => {
-                  const word      = WORD_MAP.get(wo.wordId)
-                  if (!word) return null
-                  const isBought  = bought.has(wo.wordId)
-                  const canAfford = gold >= eff(wo.price)
-                  const icon      = WORD_ICONS[word.id] ?? '📖'
-
-                  // Count new spell combos this word would unlock with current known words
-                  const knownIds = getKnownWordIds(
-                    heroLevel, heroAttrs.inteligencia, heroAttrs.sabedoria, earnedWordIds,
-                  )
-                  const newCombos = knownIds.length  // 1 new word × N known = N new combos
-
-                  const rarityBorder: Record<string, string> = {
-                    rare:   'border-blue-500/50',
-                    epic:   'border-purple-500/50',
-                    unique: 'border-orange-500/50',
-                  }
-                  const rarityText: Record<string, string> = {
-                    rare:   'text-blue-400',
-                    epic:   'text-purple-400',
-                    unique: 'text-orange-400',
-                  }
-                  const rarLbls: Record<string, string> = isEn
-                    ? { rare: 'Rare', epic: 'Epic', unique: 'Unique' }
-                    : { rare: 'Raro', epic: 'Épico', unique: 'Único' }
-                  const rarLbl = rarLbls[word.rarity] ?? word.rarity
-
-                  return (
-                    <div
-                      key={wo.wordId}
-                      className={cn(
-                        'flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors bg-indigo-950/40',
-                        isBought ? 'border-green-800/40 opacity-60' : rarityBorder[word.rarity] ?? 'border-indigo-800/30',
-                      )}
-                    >
-                      <span className="text-2xl shrink-0">{icon}</span>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={cn('text-[12px] font-bold', rarityText[word.rarity])}>
-                            {word.nameEn}
-                          </span>
-                          {!isEn && word.namePt !== word.nameEn && (
-                            <span className="text-[9px] text-indigo-500/60">
-                              {word.namePt}
-                            </span>
-                          )}
-                          <span className={cn('text-[8px] font-semibold uppercase tracking-widest', rarityText[word.rarity])}>
-                            {rarLbl}
-                          </span>
-                          <span className="text-[9px] text-indigo-500/60 capitalize">
-                            {isEn ? word.category : word.category === 'element' ? 'elemento' : 'forma'}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-indigo-400/60 mt-0.5">
-                          {word.description}
-                        </div>
-                        <div className="text-[9px] text-indigo-500/70 mt-0.5">
-                          {isEn
-                            ? `+${newCombos} new spell${newCombos !== 1 ? 's' : ''} unlocked`
-                            : `+${newCombos} novo${newCombos !== 1 ? 's' : ''} feitiço${newCombos !== 1 ? 's' : ''} desbloqueado${newCombos !== 1 ? 's' : ''}`}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] text-yellow-500 font-semibold tabular-nums">
-                          ⬡ {eff(wo.price)}
-                          {eff(wo.price) < wo.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{wo.price}</span>}
-                        </span>
-                        <button
-                          onClick={() => buyWord(wo)}
-                          disabled={isBought || !canAfford}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
-                            isBought
-                              ? 'opacity-40 cursor-not-allowed bg-green-900/20 border-green-800/30 text-green-500'
-                              : canAfford
-                                ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500'
-                                : 'opacity-30 cursor-not-allowed bg-indigo-900/30 border-indigo-800/30 text-indigo-500',
-                          )}
-                        >
-                          {isBought ? (isEn ? 'Learned' : 'Aprendida') : (isEn ? 'Learn' : 'Aprender')}
                         </button>
                       </div>
                     </div>
@@ -760,8 +523,6 @@ export default function MarketInterior() {
           <div className="relative overflow-hidden rounded-lg flex-1">
             <button
               onClick={() => {
-                // exitMarket repositions to a random adjacent tile.
-                // No resetBattle — the next battle starts naturally via moveOneStep.
                 leaveMarket()
               }}
               className="w-full py-2 rounded-lg text-sm font-semibold border border-indigo-700/40 bg-indigo-900/20 text-indigo-300 hover:bg-indigo-900/40 transition-colors relative z-10"

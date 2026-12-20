@@ -1,29 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useMapStore } from '../store/mapStore'
+import { BLOCKED_RETURN_MS } from '../hooks/useInteriorTimer'
 import { useSettingsStore } from '../store/settingsStore'
-
-const RETURN_MS = 2500
 
 export default function RedTowerBlockedTransition() {
   const isEn = useSettingsStore(s => s.lang === 'en')
-  const completeRedTowerDungeon = useMapStore(s => s.completeRedTowerDungeon)
-  const [elapsed, setElapsed] = useState(0)
-  const pct = Math.min(100, (elapsed / RETURN_MS) * 100)
-
-  useEffect(() => {
-    const startedAt = Date.now()
-    const id = setInterval(() => {
-      const current = Date.now() - startedAt
-      if (current >= RETURN_MS) {
-        clearInterval(id)
-        completeRedTowerDungeon(false)
-      } else {
-        setElapsed(current)
-      }
-    }, 50)
-    return () => clearInterval(id)
-  }, [completeRedTowerDungeon])
-
   return (
     <div className="rounded-xl border border-red-900/50 bg-slate-950/80 overflow-hidden">
       <div className="h-1.5 w-full bg-red-900" />
@@ -40,7 +19,7 @@ export default function RedTowerBlockedTransition() {
             : 'Os caminhos restantes desabam. Voce retornara ao interior da Torre Vermelha.'}
         </p>
         <div className="mt-2 w-full max-w-sm h-2 rounded-full border border-red-900/60 bg-red-950/40 overflow-hidden">
-          <div className="h-full rounded-full bg-red-500/80" style={{ width: `${pct}%` }} />
+          <div className="anim-fill-bar h-full rounded-full bg-red-500/80" style={{ animationDuration: `${BLOCKED_RETURN_MS}ms` }} />
         </div>
       </div>
     </div>

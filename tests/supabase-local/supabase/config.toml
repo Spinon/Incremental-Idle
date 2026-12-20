@@ -1,0 +1,64 @@
+# Disposable ADM-04 stack. Use tests/supabase-local as the CLI workdir.
+project_id = "ii-adm04"
+
+[api]
+enabled = true
+port = 55421
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+port = 55422
+shadow_port = 55420
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 55429
+
+# Apply baseline.sql and the repository migration manually, in that order.
+[db.migrations]
+enabled = false
+schema_paths = []
+
+[db.seed]
+enabled = false
+sql_paths = []
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = false
+port = 55423
+
+[local_smtp]
+enabled = true
+port = 55424
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enabled = true
+enable_confirmations = false
+max_frequency = "1s"
+otp_length = 6
+
+[auth.email.template.magic_link]
+subject = "ADM-04 local OTP"
+content_path = "./supabase/templates/magic_link.html"
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+inspector_port = 55428
+
+[analytics]
+enabled = false
+port = 55427

@@ -1,0 +1,43 @@
+name: QA
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/playwright/cli.js install --with-deps chromium
+      - name: Prepare isolated PGlite
+        run: npm install --prefix "$RUNNER_TEMP/ii-db-auth-pglite" --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.6.3
+      - name: Run automated QA
+        env:
+          PGLITE_DEPS: ${{ runner.temp }}/ii-db-auth-pglite
+        run: npm run qa:full
+      - name: Upload stage results
+        if: ${{ !cancelled() && hashFiles('.qa/report.json') != '' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: qa-report
+          path: .qa/report.json
+          include-hidden-files: true
+          retention-days: 7

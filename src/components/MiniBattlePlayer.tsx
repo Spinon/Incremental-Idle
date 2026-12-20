@@ -1,24 +1,18 @@
+import { automaticTower } from '../modules/scene/interiors'
+import { ATTACK_MS } from '../modules/fight/clock'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useBattleStore } from '../store/battleStore'
 import { useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
-import { useSpellStore, getKnownWordIds, getPlayerSpells } from '../store/spellStore'
+import { useBattleView, useFloatExpiry, useNewHits } from '../hooks/useBattleView'
 import { useUIStore } from '../store/uiStore'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { SPELL_ICONS, WORD_ICONS } from '../data/spells'
-import { getSpellManaCost } from '../formulas/spells'
 import { FOREST_MONSTER_MAP } from '../data/monsters'
-import { getEquipmentBonuses } from '../formulas/items'
-import { getEffectiveDerivedStatsFromBonuses } from '../formulas/effectiveStats'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { MonsterSprite, MONSTER_PIXEL_SPRITES } from './icons/MonsterSprites'
 import { cn } from '../lib/utils'
-import { useConsumableById } from '../lib/consumables'
-import type { Consumable } from '../types/item'
 
 const MINI_RARITY_BORDER: Record<string, string> = {
   common:   'border-slate-500/70',
@@ -43,7 +37,7 @@ const MINI_PLAYER_MIN_WIDTH = 190
 const MINI_PLAYER_MAX_WIDTH = 360
 const MINI_PLAYER_SAFE_HEIGHT = 270
 const MINI_PLAYER_EDGE_GAP = 20
-const ATTACK_MS = 2000
+
 
 function clampMiniWidth(width: number): number {
   if (typeof window === 'undefined') return MINI_PLAYER_DEFAULT_WIDTH
@@ -112,7 +106,7 @@ function MiniManaBar({ current, max, label, color = 'bg-blue-500' }: { current: 
 function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' }) {
   const sceneAuto = useUIStore(s => s.sceneAuto)
   const lang = useSettingsStore(s => s.lang)
-  const blueTowerAutoTarget = useMapStore(s => s.blueTowerAutoTarget)
+  const hasTeleportTarget = useMapStore(s => !!automaticTower(s))
   const isEn = lang === 'en'
 
   if (!sceneAuto.active || sceneAuto.kind !== kind || sceneAuto.durationMs <= 0) return null
@@ -123,7 +117,7 @@ function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' 
   const text = sceneAuto.paused
     ? (isEn ? 'Auto paused' : 'Auto pausado')
     : kind === 'tower' || kind === 'redTower'
-      ? blueTowerAutoTarget
+      ? kind === 'tower' && hasTeleportTarget
         ? (isEn ? `Teleporting in ${sec}s` : `Teleportando em ${sec}s`)
         : (isEn ? `Leaving in ${sec}s` : `Saindo em ${sec}s`)
       : kind === 'market'
@@ -141,69 +135,46 @@ function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' 
 }
 
 export default function MiniBattlePlayer() {
-  const show    = useUIStore(s => s.showMiniPlayer)
-  const setShow = useUIStore(s => s.setShowMiniPlayer)
-  const setActiveTab = useUIStore(s => s.setActiveTab)
-  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-
-  const player   = useBattleStore(s => s.player)
-  const enemy    = useBattleStore(s => s.enemy)
-  const phase    = useBattleStore(s => s.phase)
-  const winner   = useBattleStore(s => s.winner)
-  const attacker = useBattleStore(s => s.attacker)
-  const log      = useBattleStore(s => s.log)
-  const battleSpeed = useBattleStore(s => s.speed)
-
-  const heroConfig = useHeroStore(s => s.heroConfig)
-  const heroLevel = useHeroStore(s => s.level)
-  const attrs = useHeroStore(s => s.attributes)
-  const mana = useHeroStore(s => s.mana)
-  const gold = useHeroStore(s => s.gold)
-  const equipment = useInventoryStore(s => s.equipment)
-  const weaponProgress = useInventoryStore(s => s.weaponProgress)
-  const equippedWeapons = useInventoryStore(s => s.equippedWeapons)
-  const consumables = useInventoryStore(s => s.consumables)
-  const quickslots = useInventoryStore(s => s.quickslots)
-  const consumableAutoSlots = useInventoryStore(s => s.consumableAutoSlots)
-  const earnedWordIds = useSpellStore(s => s.earnedWordIds)
-  const wordBits = useSpellStore(s => s.wordBits)
-  const craftedSpellIds = useSpellStore(s => s.craftedSpellIds)
-  const spellSlots = useSpellStore(s => s.spellSlots)
-  const cooldowns = useSpellStore(s => s.cooldowns)
-  const autoSlots = useSpellStore(s => s.autoSlots)
-  const activeBuffs = useSpellStore(s => s.activeBuffs)
-  const castSpell = useSpellStore(s => s.castSpell)
-  const scene = useMapStore(s => s.scene)
-  const defeatPending = useMapStore(s => s.defeatPending)
-  const stuckPending = useMapStore(s => s.stuckPending)
-  const lang = useSettingsStore(s => s.lang)
-  const isEn = lang === 'en'
-  const equipBonuses = getEquipmentBonuses(equipment)
-  const partyAttributes = usePartyEffectiveAttributes(attrs, heroLevel)
-  const derivedStats = getEffectiveDerivedStatsFromBonuses(
-    partyAttributes,
-    equipBonuses,
-    heroLevel,
-    weaponProgress,
-    equippedWeapons,
-    activeBuffs,
-  )
-  const knownWordIds = getKnownWordIds(earnedWordIds, wordBits)
-  const availableSpells = getPlayerSpells(knownWordIds, craftedSpellIds)
-
-  // ── Drag ──────────────────────────────────────────────────────────────────
+  const show = useUIStore(s => s.showMiniPlayer)
   const [miniWidth, setMiniWidth] = useState(() => clampMiniWidth(MINI_PLAYER_DEFAULT_WIDTH))
   const [pos, setPos] = useState(() => ({
     x: Math.max(MINI_PLAYER_EDGE_GAP, window.innerWidth - MINI_PLAYER_DEFAULT_WIDTH - MINI_PLAYER_EDGE_GAP),
     y: Math.max(MINI_PLAYER_EDGE_GAP, window.innerHeight - MINI_PLAYER_SAFE_HEIGHT - MINI_PLAYER_EDGE_GAP),
   }))
+  return show ? <VisibleMini {...{ miniWidth, setMiniWidth, pos, setPos }} /> : null
+}
+
+type MiniLayout = {
+  miniWidth: number
+  setMiniWidth: React.Dispatch<React.SetStateAction<number>>
+  pos: { x: number; y: number }
+  setPos: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>
+}
+
+function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
+  const setShow = useUIStore(s => s.setShowMiniPlayer)
+  const setActiveTab = useUIStore(s => s.setActiveTab)
+  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
+
+  const { store, derivedStats, mana, items, spells, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { player, enemy, phase, winner, attacker, log, speed: battleSpeed } = store
+  const heroConfig = useHeroStore(s => s.heroConfig)
+  const gold = useHeroStore(s => s.gold)
+  const scene = useMapStore(s => s.scene)
+  const defeatPending = useMapStore(s => s.defeatPending)
+  const stuckPending = useMapStore(s => s.stuckPending)
+  const lang = useSettingsStore(s => s.lang)
+  const isEn = lang === 'en'
+  // ── Drag ──────────────────────────────────────────────────────────────────
   const [openQuickslots, setOpenQuickslots] = useState<'consumables' | 'spells' | null>(null)
   const drag = useRef<{ ox: number; oy: number; px: number; py: number; pointerId: number } | null>(null)
   const resize = useRef<{ ox: number; ow: number; pointerId: number } | null>(null)
 
+  const panel = useRef<HTMLDivElement>(null)
   const clampMiniPos = useCallback((x: number, y: number, width = miniWidth) => ({
     x: Math.max(MINI_PLAYER_EDGE_GAP, Math.min(window.innerWidth - width - MINI_PLAYER_EDGE_GAP, x)),
-    y: Math.max(MINI_PLAYER_EDGE_GAP, Math.min(window.innerHeight - MINI_PLAYER_SAFE_HEIGHT - MINI_PLAYER_EDGE_GAP, y)),
+    y: Math.max(MINI_PLAYER_EDGE_GAP, Math.min(window.innerHeight - (panel.current?.offsetHeight ?? MINI_PLAYER_SAFE_HEIGHT)
+      - (document.getElementById('bottom-nav')?.offsetHeight ?? 0) - MINI_PLAYER_EDGE_GAP, y)),
   }), [miniWidth])
 
   const onHeaderPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
@@ -241,11 +212,15 @@ export default function MiniBattlePlayer() {
       setMiniWidth(w => clampMiniWidth(w))
       setPos(p => clampMiniPos(p.x, p.y))
     }
+    const observer = new ResizeObserver(onWindowResize)
+    if (panel.current) observer.observe(panel.current)
+    onWindowResize()
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
     window.addEventListener('resize', onWindowResize)
     return () => {
+      observer.disconnect()
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
@@ -261,19 +236,10 @@ export default function MiniBattlePlayer() {
   interface FloatEntry { id: number; text: string; side: 'player' | 'enemy'; color: string; stack: number }
   const [floats,     setFloats]     = useState<FloatEntry[]>([])
   const floatIdRef   = useRef(0)
-  const lastLogLen   = useRef(0)
-  const logLen       = log.length
-
-  useEffect(() => {
-    if (logLen <= lastLogLen.current || log.length === 0) {
-      lastLogLen.current = logLen
-      return
-    }
-    const added = Math.min(logLen - lastLogLen.current, log.length)
-    lastLogLen.current = logLen
-
+  const expire = useFloatExpiry(1100)
+  useNewHits(log, store.skipAnim, entries => {
     const nextFloats: FloatEntry[] = []
-    log.slice(0, added).reverse().forEach((entry, index) => {
+    entries.forEach((entry, index) => {
       const hitsPlayer = entry.defender === player.name
 
       let text  = ''
@@ -320,16 +286,13 @@ export default function MiniBattlePlayer() {
       const side: 'player' | 'enemy' = hitsPlayer ? 'player' : 'enemy'
       const id = ++floatIdRef.current
       nextFloats.push({ id, text, side, color, stack: index })
-      setTimeout(() => setFloats(prev => prev.filter(f => f.id !== id)), 1100)
+      expire(() => setFloats(prev => prev.filter(f => f.id !== id)))
     })
 
     if (nextFloats.length > 0) {
       setFloats(prev => [...prev.slice(-4), ...nextFloats].slice(-6))
     }
-  }, [logLen]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Don't render until shown ───────────────────────────────────────────────
-  if (!show) return null
+  })
 
   function openBattleTabAndPause() {
     pauseSceneAuto()
@@ -339,10 +302,6 @@ export default function MiniBattlePlayer() {
 
   function toggleQuickslotDrawer(kind: 'consumables' | 'spells') {
     setOpenQuickslots(current => current === kind ? null : kind)
-  }
-
-  function useMiniConsumable(c: Consumable) {
-    useConsumableById(c.id)
   }
 
   function renderSceneMini() {
@@ -514,7 +473,7 @@ export default function MiniBattlePlayer() {
         enraged={enemy.enraged}
         variant={enemy.monsterVariant}
         size={48}
-        attacking={phase === 'attacking' && attacker === 'enemy'}
+        attacking={isEnemyAttacking}
         attackDurationMs={attackDurationMs}
       />
     )
@@ -528,10 +487,17 @@ export default function MiniBattlePlayer() {
 
   return createPortal(
     <div
-      className="fixed z-[9999] select-none"
+      ref={panel} id="mini-battle-player" className="fixed z-[9999] select-none overflow-y-auto rounded-xl max-h-[calc(100dvh-100px-env(safe-area-inset-bottom))] lg:max-h-[calc(100dvh-40px)]"
+      role="region" aria-label={isEn ? 'Mini battle' : 'Mini batalha'}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && openQuickslots) {
+          event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus()
+          setOpenQuickslots(null)
+        }
+      }}
       style={{ left: pos.x, top: pos.y, width: miniWidth, touchAction: 'none' }}
     >
-      <div className="relative rounded-xl overflow-hidden shadow-2xl ring-1 ring-slate-600/60 bg-slate-900/95 backdrop-blur-md">
+      <div className="relative rounded-xl overflow-hidden pb-4 shadow-2xl ring-1 ring-slate-600/60 bg-slate-900/95 backdrop-blur-md">
 
         {/* ── Header / drag handle ──────────────────────────────────────── */}
         <div
@@ -551,7 +517,11 @@ export default function MiniBattlePlayer() {
           </span>
           <button
             className="text-slate-500 hover:text-slate-200 text-xs leading-none px-0.5 transition-colors"
-            onClick={() => setShow(false)}
+            aria-label={isEn ? 'Close mini player' : 'Fechar mini player'}
+            onClick={() => {
+              setShow(false)
+              document.getElementById('mini-toggle')?.focus()
+            }}
             onPointerDown={e => e.stopPropagation()}
           >
             ✕
@@ -582,6 +552,7 @@ export default function MiniBattlePlayer() {
                 type="button"
                 onClick={openBattleTabAndPause}
                 title={isEn ? 'Open battle tab' : 'Abrir aba de batalha'}
+                aria-label={isEn ? 'Open battle tab' : 'Abrir aba de batalha'}
                 key={`p-${playerHitKey}`}
                 className={cn('leading-none rounded-md transition hover:brightness-125 active:scale-95 focus:outline-none focus:ring-1 focus:ring-slate-400/60', playerHitKey > 0 && 'anim-flash')}
                 style={playerHitKey > 0 ? { animationDuration: '280ms' } : undefined}
@@ -589,7 +560,7 @@ export default function MiniBattlePlayer() {
                 <HeroSprite
                   config={heroConfig}
                   size={38}
-                  attacking={phase === 'attacking' && attacker === 'player'}
+                  attacking={isPlayerAttacking}
                   attackDurationMs={attackDurationMs}
                 />
               </button>
@@ -649,6 +620,7 @@ export default function MiniBattlePlayer() {
           <div className="grid grid-cols-2 gap-1 pt-0.5">
             <button
               type="button"
+              aria-expanded={openQuickslots === 'consumables'}
               onClick={() => toggleQuickslotDrawer('consumables')}
               className={cn(
                 'h-6 rounded border text-[9px] font-black uppercase tracking-wide transition-colors',
@@ -661,6 +633,7 @@ export default function MiniBattlePlayer() {
             </button>
             <button
               type="button"
+              aria-expanded={openQuickslots === 'spells'}
               onClick={() => toggleQuickslotDrawer('spells')}
               className={cn(
                 'h-6 rounded border text-[9px] font-black uppercase tracking-wide transition-colors',
@@ -674,19 +647,18 @@ export default function MiniBattlePlayer() {
           </div>
           {openQuickslots === 'consumables' && (
             <div className="grid grid-cols-4 gap-1 pt-0.5">
-              {quickslots.map((qid, slot) => {
-                const c = qid ? consumables.find(x => x.id === qid) : null
-                const itemAuto = !!(c && consumableAutoSlots[slot]?.enabled)
-                const itemCd = c && (c.cooldownTurns ?? 0) > 0 ? (cooldowns[`consumable_cd_${c.effect}`] ?? 0) : 0
+              {items.map(({ item: c, itemCd, itemAuto, activate }, slot) => {
+                const label = c
+                  ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
+                  : (isEn ? `Quickslot ${slot + 1} empty` : `Atalho ${slot + 1} vazio`)
                 return (
                   <button
                     key={slot}
                     type="button"
-                    onClick={() => c && useMiniConsumable(c)}
+                    onClick={activate}
                     disabled={!c || itemCd > 0}
-                    title={c
-                      ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
-                      : (isEn ? `Quickslot ${slot + 1} empty` : `Atalho ${slot + 1} vazio`)}
+                    title={label}
+                    aria-label={label}
                     className={cn(
                       'h-8 rounded border flex items-center justify-center transition',
                       c
@@ -714,20 +686,18 @@ export default function MiniBattlePlayer() {
           )}
           {openQuickslots === 'spells' && (
             <div className="grid grid-cols-6 gap-1 pt-0.5">
-              {spellSlots.map((sid, slot) => {
-                const spell = sid ? availableSpells.find(s => s.id === sid) : null
-                const cd = sid ? (cooldowns[sid] ?? 0) : 0
-                const canCast = spell && mana >= getSpellManaCost(spell) && cd === 0
-                const isAuto = autoSlots[slot]?.enabled ?? false
+              {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
+                const label = spell && costs
+                  ? `[${slot + 5}] ${spell.name} - ${costs.mana} mana${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
+                  : (isEn ? `Spell slot ${slot + 1} empty` : `Slot de magia ${slot + 1} vazio`)
                 return (
                   <button
                     key={slot}
                     type="button"
-                    onClick={() => spell && castSpell(spell.id)}
+                    onClick={activate}
                     disabled={!spell || !canCast}
-                    title={spell
-                      ? `[${slot + 5}] ${spell.name} - ${getSpellManaCost(spell)} mana${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
-                      : (isEn ? `Spell slot ${slot + 1} empty` : `Slot de magia ${slot + 1} vazio`)}
+                    title={label}
+                    aria-label={label}
                     className={cn(
                       'relative h-8 rounded border flex items-center justify-center transition',
                       spell
@@ -770,6 +740,13 @@ export default function MiniBattlePlayer() {
           aria-label={isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'}
           title={isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'}
           onPointerDown={onResizePointerDown}
+          onKeyDown={event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+            event.preventDefault()
+            const width = clampMiniWidth(miniWidth + (event.key === 'ArrowRight' ? 16 : -16))
+            setMiniWidth(width)
+            setPos(p => clampMiniPos(p.x, p.y, width))
+          }}
           className="absolute bottom-0 right-0 z-20 h-6 w-6 cursor-nwse-resize touch-none rounded-tl-lg border-l border-t border-slate-600/60 bg-slate-800/80 text-slate-400 hover:text-slate-100 active:text-slate-100"
         >
           <span className="absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-current" />

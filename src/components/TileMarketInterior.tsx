@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react'
-import { useMapStore, generateTileMarketOffer, gridKey, tileMarketPrice } from '../store/mapStore'
+import { tileStock } from '../lib/visitMarket'
+import { useInteriorTimer } from '../hooks/useInteriorTimer'
+import { buyMarketProduct } from '../lib/marketPurchase'
+import { tileMarketPrice } from '../modules/loot/market'
+import { useHeroStats } from '../lib/heroDerived'
+import { marketPrice } from '../modules/hero/stats'
+import { useState } from 'react'
+import { useMapStore, gridKey } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { useUIStore } from '../store/uiStore'
-import { getDerivedStats } from '../formulas/derived'
-import { getEquipmentBonuses } from '../formulas/items'
 import { cn } from '../lib/utils'
 import type { Direction, MapTile, TileMarketOffer } from '../types/map'
 
-const AUTO_LEAVE_MS = 6000
 const DIR_LABEL: Record<Direction, string> = { N: 'N', S: 'S', E: 'E', W: 'W' }
 
 function TilePreview({ tile }: { tile: MapTile }) {
@@ -36,75 +37,28 @@ function TilePreview({ tile }: { tile: MapTile }) {
 
 export default function TileMarketInterior() {
   const exitMarket = useMapStore(s => s.exitMarket)
-  const addDeckTile = useMapStore(s => s.addDeckTile)
-  const saveTileMarketOffer = useMapStore(s => s.saveTileMarketOffer)
   const marketPos = useMapStore(s => s.playerPos)
   const marketKey = gridKey(marketPos.x, marketPos.y)
   const tileLevel = useMapStore(s => s.grid[marketKey]?.level ?? 1)
   const savedOffer = useMapStore(s => s.tileMarketOffers[marketKey])
 
   const gold = useHeroStore(s => s.gold)
-  const spendGold = useHeroStore(s => s.spendGold)
-  const heroLevel = useHeroStore(s => s.level)
-  const heroAttrs = useHeroStore(s => s.attributes)
-  const equipment = useInventoryStore(s => s.equipment)
   const deckSize = useMapStore(s => s.deck.length)
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
 
-  const sceneAuto = useUIStore(s => s.sceneAuto)
-  const configureSceneAuto = useUIStore(s => s.configureSceneAuto)
-  const setSceneAutoElapsed = useUIStore(s => s.setSceneAutoElapsed)
-  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-  const clearSceneAuto = useUIStore(s => s.clearSceneAuto)
+  const { paused, pauseSceneAuto, pct } = useInteriorTimer('market')
 
-  const goldEfficiency = getDerivedStats(heroAttrs, getEquipmentBonuses(equipment), heroLevel).goldEfficiency
-  const eff = (base: number) => Math.max(1, Math.round(base / goldEfficiency))
+  const { derived } = useHeroStats()
+  const eff = (base: number) => marketPrice(base, derived.goldEfficiency)
 
-  const [offer] = useState<TileMarketOffer>(() => savedOffer ?? generateTileMarketOffer(tileLevel, 4))
-  const [bought, setBought] = useState<Set<string>>(() => new Set(savedOffer?.boughtIds ?? []))
-  const elapsed = sceneAuto.kind === 'market' ? sceneAuto.elapsedMs : 0
-  const paused = sceneAuto.kind === 'market' ? sceneAuto.paused : false
-  const pct = Math.min(100, (elapsed / AUTO_LEAVE_MS) * 100)
+  const [initial] = useState<TileMarketOffer>(tileStock)
+  const offer = savedOffer ?? initial
+  const bought = new Set(offer.boughtIds)
 
-  useEffect(() => {
-    if (!savedOffer) saveTileMarketOffer(marketKey, offer)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    configureSceneAuto('market', AUTO_LEAVE_MS, true)
-    return () => clearSceneAuto('market')
-  }, [clearSceneAuto, configureSceneAuto])
-
-  useEffect(() => {
-    if (paused) return
-    const startedAt = Date.now() - elapsed
-    const id = setInterval(() => {
-      const current = Date.now() - startedAt
-      if (current >= AUTO_LEAVE_MS) {
-        clearInterval(id)
-        exitMarket()
-      } else {
-        setSceneAutoElapsed(current)
-      }
-    }, 50)
-    return () => clearInterval(id)
-  }, [paused]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  function markBought(id: string) {
-    const next = new Set(bought)
-    next.add(id)
-    setBought(next)
-    saveTileMarketOffer(marketKey, { ...offer, boughtIds: Array.from(next) })
-  }
-
-  function buyTile(tile: MapTile & { price: number }) {
+  function buyTile(tile: MapTile) {
     pauseSceneAuto()
-    if (bought.has(tile.id)) return
-    const price = eff(tileMarketPrice(tile))
-    if (!spendGold(price)) return
-    addDeckTile(tile)
-    markBought(tile.id)
+    buyMarketProduct(marketKey, tile.id)
   }
 
   return (

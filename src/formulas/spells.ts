@@ -19,12 +19,12 @@ export function getSpellManaCost(spell: Spell): number {
 }
 
 /** Final damage dealt by a spell, accounting for chaos variance */
-export function calcSpellDamage(spell: Spell, derived: DerivedStats): number {
+export function calcSpellDamage(spell: Spell, derived: DerivedStats, random = Math.random): number {
   const { base = 0, scaling = 0, scalingStat, chaos } = spell.effect
   const statValue = scalingStat ? (derived[scalingStat] as number) : 0
   const raw = base + scaling * statValue
   if (chaos) {
-    const variance = 0.5 + Math.random()   // ×0.5 to ×1.5
+    const variance = 0.5 + random()   // ×0.5 to ×1.5
     return Math.max(1, Math.round(raw * variance))
   }
   return Math.max(1, Math.round(raw))

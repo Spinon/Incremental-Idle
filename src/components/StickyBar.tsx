@@ -1,25 +1,24 @@
+import { useHeroStats } from '../lib/heroDerived'
 import { useState } from 'react'
 import { useBattleStore } from '../store/battleStore'
+import { useMapStore } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
-import { useSpellStore } from '../store/spellStore'
 import { useQuestStore } from '../store/questStore'
 import { useUIStore, APP_TABS } from '../store/uiStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { getDerivedStats, staminaDrainAt, getBaseSpeed } from '../formulas/derived'
-import { getEquipmentBonuses } from '../formulas/items'
-import { applySpellBuffs } from '../formulas/spells'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
+import { getBaseSpeed } from '../formulas/derived'
+import { staminaRate } from '../modules/hero/resources'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 
 const TABS = APP_TABS
 
-export default function StickyBar() {
+export default function StickyBar({ paused = false }: { paused?: boolean }) {
   // Selective subscriptions — the whole-store hook re-rendered this sticky
   // header on every battle log entry / HP change
   const speed       = useBattleStore(s => s.speed)
   const skipAnim    = useBattleStore(s => s.skipAnim)
+  const skipSpent   = useBattleStore(s => s.skipSpent)
   const phase       = useBattleStore(s => s.phase)
   const setSpeed    = useBattleStore(s => s.setSpeed)
   const setSkipAnim = useBattleStore(s => s.setSkipAnim)
@@ -30,10 +29,10 @@ export default function StickyBar() {
   const toggleMiniPlayer = useUIStore(s => s.toggleMiniPlayer)
 
   const stamina           = useHeroStore(s => s.stamina)
-  const attrs             = useHeroStore(s => s.attributes)
   const skipCharges       = useHeroStore(s => s.skipCharges)
   const maxSkipCharges    = useHeroStore(s => s.maxSkipCharges)
-  const consumeSkipCharge = useHeroStore(s => s.consumeSkipCharge)
+  const inMap = useMapStore(s => s.scene === 'map')
+  const encounterId = useBattleStore(s => s.encounterId)
   const level             = useHeroStore(s => s.level)
   const xp                = useHeroStore(s => s.xp)
   const xpToNext          = useHeroStore(s => s.xpToNext)
@@ -43,16 +42,9 @@ export default function StickyBar() {
   const gold              = useHeroStore(s => s.gold)
   const lastGoldGain      = useHeroStore(s => s.lastGoldGain)
   const goldGainVersion   = useHeroStore(s => s.goldGainVersion)
-  const equipment         = useInventoryStore(s => s.equipment)
-  const activeBuffs       = useSpellStore(s => s.activeBuffs)
 
   const activeQuestCount = useQuestStore(s => s.quests.filter(q => q.status === 'active').length)
-  const partyAttributes = usePartyEffectiveAttributes(attrs, level)
-
-  const derived    = applySpellBuffs(
-    getDerivedStats(partyAttributes, getEquipmentBonuses(equipment), level),
-    activeBuffs,
-  )
+  const { derived } = useHeroStats()
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
@@ -67,26 +59,24 @@ export default function StickyBar() {
 
   const isOver       = phase === 'over' || phase === 'empty'
   const hasCharge    = skipCharges >= 1
-  const skipDisabled = isOver || !hasCharge
+  const skipDisabled = isOver || !hasCharge || !inMap || skipSpent || paused
   const wholeCharges = Math.floor(skipCharges)
   const chargeFill   = skipCharges < maxSkipCharges ? (skipCharges % 1) * 100 : 100
   const staminaPct   = Math.max(0, (stamina / derived.maxStamina) * 100)
   const xpPct        = (xp / xpToNext) * 100
   const staminaFill  = staminaPct > 50 ? 'bg-amber-400' : staminaPct > 25 ? 'bg-orange-400' : 'bg-red-500'
 
-  const rawDrain  = isPaused ? 0 : staminaDrainAt(speed) / derived.staminaEfficiency
-  const netChange = isPaused ? 0 : derived.staminaRegen - rawDrain
+  const netChange = isPaused ? 0 : staminaRate(speed, derived)
   const netDrain  = -netChange
   const timeLeft  = netDrain > 0 ? stamina / netDrain : null
 
   function timeAt(s: number) {
-    const rd  = staminaDrainAt(s) / derived.staminaEfficiency
-    const nd  = rd - derived.staminaRegen
+    const nd = -staminaRate(s, derived)
     return nd > 0 ? stamina / nd : null
   }
   function isLow(s: number) { const tt = timeAt(s); return tt !== null && tt < 8 }
 
-  function handleSkip()           { consumeSkipCharge(); setSkipAnim(true); skipBattle() }
+  function handleSkip()           { skipBattle(encounterId) }
   function handleSpeed(s: number) {
     setResumeSpeed(s)
     setSkipAnim(false)
@@ -116,6 +106,8 @@ export default function StickyBar() {
           return (
             <button
               key={tab.id}
+              aria-current={active ? 'page' : undefined}
+              data-tab={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
                 'relative flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold transition-colors',
@@ -175,6 +167,8 @@ export default function StickyBar() {
         <button
           type="button"
           onClick={toggleMiniPlayer}
+          id="mini-toggle"
+          aria-label={showMiniPlayer ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
           title={showMiniPlayer ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
           aria-pressed={showMiniPlayer}
           className={cn(
@@ -194,6 +188,7 @@ export default function StickyBar() {
           <button
             type="button"
             onClick={() => shiftSpeedWindow(-1)}
+            aria-label={isEn ? 'Show lower speeds' : 'Mostrar velocidades menores'}
             disabled={visibleSpeedStart <= 1}
             title={isEn ? 'Show lower speeds' : 'Mostrar velocidades menores'}
             className={cn(
@@ -209,6 +204,7 @@ export default function StickyBar() {
           <button
             type="button"
             onClick={handlePauseToggle}
+            aria-label={isPaused ? (isEn ? 'Resume' : 'Continuar') : (isEn ? 'Pause' : 'Pausar')}
             title={isPaused ? (isEn ? 'Resume' : 'Continuar') : (isEn ? 'Pause' : 'Pausar')}
             className={cn(
               'h-8 min-w-8 rounded-md border px-2 text-xs font-black transition-colors',
@@ -281,6 +277,7 @@ export default function StickyBar() {
             type="button"
             onClick={() => shiftSpeedWindow(1)}
             title={isEn ? 'Show higher speeds' : 'Mostrar velocidades maiores'}
+            aria-label={isEn ? 'Show higher speeds' : 'Mostrar velocidades maiores'}
             className="h-8 w-7 rounded-md border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-xs font-black text-slate-500 dark:text-slate-300 transition-colors hover:bg-slate-200 dark:hover:bg-slate-700"
           >
             &gt;

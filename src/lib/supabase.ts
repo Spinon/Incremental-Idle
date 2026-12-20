@@ -15,3 +15,17 @@ export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl!, supabaseAnonKey!)
   : null
 
+// A verified email code creates a session. Never share it with game tabs,
+// persist it across reloads, or use it for PostgREST requests.
+export function createRecoveryAuth() {
+  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured.')
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      storageKey: 'ii-password-recovery',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  }).auth
+}
+

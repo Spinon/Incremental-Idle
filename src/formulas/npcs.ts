@@ -1,7 +1,7 @@
 import type { Attributes } from '../types/hero'
 import type { NpcClass, NpcRace, PartyNpc } from '../types/party'
 
-const CLASS_LABELS: Record<NpcClass, { pt: string; en: string; color: string; spells: string[]; weights: Attributes }> = {
+export const CLASS_LABELS: Record<NpcClass, { pt: string; en: string; color: string; spells: string[]; weights: Attributes }> = {
   guardian: {
     pt: 'Guardiao', en: 'Guardian', color: '#60a5fa',
     spells: ['fortis_scutum', 'vitae_scutum'],
@@ -103,7 +103,7 @@ export function npcEffectiveAttributes(playerLevel: number, npc: Pick<PartyNpc, 
   return npcAttributesForLevel(npc.id, npc.class, npc.race, npcLevel(playerLevel, npc))
 }
 
-export function generateNpc(id: string, playerLevel: number, npcClass?: NpcClass, race?: NpcRace): PartyNpc {
+export function generateNpc(id: string, playerLevel: number, npcClass?: NpcClass, race?: NpcRace, discoveredAt = Date.now()): PartyNpc {
   const hash = hashText(id)
   const classes = Object.keys(CLASS_LABELS) as NpcClass[]
   const races = Object.keys(RACE_LABELS) as NpcRace[]
@@ -129,7 +129,7 @@ export function generateNpc(id: string, playerLevel: number, npcClass?: NpcClass
     attributes,
     spellIds: classDef.spells,
     color: classDef.color,
-    discoveredAt: Date.now(),
+    discoveredAt,
     explorerPos: { x: 0, y: 0 },
     explorerWins: 0,
     explorerLosses: 0,

@@ -1,5 +1,5 @@
 import type { Attributes } from '../types/hero'
-import type { Unit } from '../store/battleStore'
+import type { Unit } from '../modules/fight/combat'
 import type { MonsterTemplate, MonsterRarity, MonsterPreferences } from '../types/monster'
 
 // Extra attribute points granted by rarity — as if wearing a full equipment set of that tier
@@ -47,8 +47,8 @@ export const MONSTER_RARITY_COLOR: Record<MonsterRarity, string> = {
  *  60+ → epic unlocked
  *  80+ → unique unlocked
  */
-export function pickMonsterRarity(tilesPlaced = 0): MonsterRarity {
-  const r = Math.random() * 100
+export function pickMonsterRarity(tilesPlaced = 0, random = Math.random): MonsterRarity {
+  const r = random() * 100
   if (r < 0.1  && tilesPlaced >= 80) return 'unique'
   if (r < 1.0  && tilesPlaced >= 60) return 'epic'
   if (r < 4.0  && tilesPlaced >= 40) return 'rare'
@@ -88,7 +88,7 @@ function monsterStats(a: Attributes) {
  * Jitter is only applied when total is large enough to absorb it without
  * zeroing the dominant attribute.
  */
-function distributePoints(prefs: MonsterPreferences, total: number): Attributes {
+function distributePoints(prefs: MonsterPreferences, total: number, random: () => number): Attributes {
   const keys = Object.keys(prefs) as (keyof MonsterPreferences)[]
   const totalWeight = keys.reduce((s, k) => s + prefs[k], 0)
   // Only jitter when there's enough budget — prevents dominant attr being zeroed
@@ -102,7 +102,7 @@ function distributePoints(prefs: MonsterPreferences, total: number): Attributes 
   let allocated = 0
   for (const key of keys) {
     const ideal  = (prefs[key] / totalWeight) * total
-    const jitter = applyJitter ? Math.round(Math.random() * 2 - 1) : 0  // -1, 0 or +1
+    const jitter = applyJitter ? Math.round(random() * 2 - 1) : 0  // -1, 0 or +1
     const val    = Math.max(0, Math.round(ideal) + jitter)
     attrs[key]   = val
     allocated   += val
@@ -194,6 +194,7 @@ export function buildMonster(
   level:       number,
   rarity:      MonsterRarity = 'normal',
   tilesPlaced  = 0,
+  random = Math.random,
 ): Unit {
   // Stealth scaling: +5% total attribute points per 10 tiles placed.
   // Invisible to the player in the UI but makes enemies progressively
@@ -204,7 +205,7 @@ export function buildMonster(
     * tileMult,
   )
 
-  const attrs = distributePoints(template.preferences, totalPoints)
+  const attrs = distributePoints(template.preferences, totalPoints, random)
   const s     = monsterStats(attrs)
 
   const labelPt  = MONSTER_RARITY_LABEL[rarity]

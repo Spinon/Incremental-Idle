@@ -58,7 +58,7 @@ export default function RedTowerVictory() {
         <RewardTile
           label={isEn ? 'Equipment' : 'Equipamento'}
           value={rewards ? (isEn ? rewards.itemNameEn : rewards.itemName) : '-'}
-          detail={rarity}
+          detail={rewards?.itemReceived === false ? (isEn ? 'Lost: inventory full' : 'Perdido: inventário cheio') : rarity}
           tone="rose"
           wide
         />

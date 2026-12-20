@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState } from 'react'
 import type { MapTile, PlacedTile, TileContent } from '../../types/map'
-import { gridKey, getVisionRadius, DIR_DELTA, DIR_OPPOSITE, DIRS } from '../../store/mapStore'
+import { getVisionRadius, useMapStore } from '../../store/mapStore'
+import { canPlaceTile, chebyshevDistance, DIR_DELTA, DIRS, DUNGEON_BOUNDS, gridKey } from '../../modules/world/grid'
 import MapTileCell, { type Visibility } from './MapTileCell'
 import { MonsterIcon, TreasureIcon, MarketIcon, TileMarketIcon, QuestIcon, BlueTowerIcon, RedTowerIcon, WallIcon, BossStarIcon } from '../icons/MapIcons'
 import { cn } from '../../lib/utils'
@@ -73,6 +74,7 @@ export default function MapViewport({
   const tilePx    = Math.round(52 * zoom)
   const previewIconSize = Math.max(10, Math.min(18, Math.floor(tilePx * 0.34)))
   const visRadius = getVisionRadius(vision)
+  const bounds = useMapStore(state => state.dungeonRun ? DUNGEON_BOUNDS : undefined)
 
   // Viewport size — fluid: fills the available width, height clamped by ratio.
   const [vpW, setVpW] = useState(676)
@@ -238,26 +240,15 @@ export default function MapViewport({
   function placementState(gx: number, gy: number): 'valid' | 'invalid' | 'none' {
     if (!draggedTile || grid[gridKey(gx, gy)]) return 'none'
 
-    let hasNeighbor = false
-    let matchCount = 0
-    for (const dir of DIRS) {
+    if (canPlaceTile(grid, draggedTile, gx, gy, bounds)) return 'valid'
+
+    // Keep distant empty cells neutral; only highlight conflicts near the map.
+    const adjacent = DIRS.some(dir => {
       const { dx, dy } = DIR_DELTA[dir]
       const neighbor = grid[gridKey(gx + dx, gy + dy)]
-      if (!neighbor) continue
-      if (neighbor.content.type === 'dungeonObstacle') {
-        if (draggedTile.connections.includes(dir)) return 'invalid'
-        continue
-      }
-
-      hasNeighbor = true
-      const neighborFacesUs = neighbor.connections.includes(DIR_OPPOSITE[dir])
-      const draggedFacesNeighbor = draggedTile.connections.includes(dir)
-      if (neighborFacesUs !== draggedFacesNeighbor) return 'invalid'
-      if (neighborFacesUs && draggedFacesNeighbor) matchCount++
-    }
-
-    if (!hasNeighbor) return 'none'
-    return matchCount > 0 ? 'valid' : 'invalid'
+      return neighbor && (neighbor.content.type !== 'dungeonObstacle' || draggedTile.connections.includes(dir))
+    })
+    return adjacent ? 'invalid' : 'none'
   }
 
   // Build visible cells
@@ -267,7 +258,6 @@ export default function MapViewport({
     tile: PlacedTile | null
     sight: TileContent | null
     vis: Visibility
-    isValidTarget: boolean
     placement: 'valid' | 'invalid' | 'none'
   }
   const cells: Cell[] = []
@@ -275,7 +265,7 @@ export default function MapViewport({
   for (let gy = gyMin; gy <= gyMax; gy++) {
     for (let gx = gxMin; gx <= gxMax; gx++) {
       const tile = grid[gridKey(gx, gy)] ?? null
-      const dist = Math.max(Math.abs(gx - playerPos.x), Math.abs(gy - playerPos.y))
+      const dist = chebyshevDistance({ x: gx, y: gy }, playerPos)
 
       const rawVis: Visibility =
         dist <= visRadius     ? 'clear'    :
@@ -290,17 +280,7 @@ export default function MapViewport({
       const sight = (!tile && (vis !== 'fog' || previewContent?.type === 'dungeonEvent')) ? previewContent : null
       const placement = placementState(gx, gy)
 
-      // Valid drop target: empty cell, dragging a tile, AND at least one placed
-      // neighbor has an opening facing this cell (so any tile with that connection
-      // could connect). The real bidirectional exit-conflict check happens in
-      // placeTile — this is just the highlight heuristic.
-      const isAdj = !tile && draggingId !== null && (DIRS).some(d => {
-        const neighbor = grid[gridKey(gx + DIR_DELTA[d].dx, gy + DIR_DELTA[d].dy)]
-        if (neighbor?.content.type === 'dungeonObstacle') return false
-        return neighbor?.connections.includes(DIR_OPPOSITE[d])
-      })
-
-      cells.push({ gx, gy, left: tileLeft(gx), top: tileTop(gy), tile, sight, vis, isValidTarget: isAdj, placement })
+      cells.push({ gx, gy, left: tileLeft(gx), top: tileTop(gy), tile, sight, vis, placement })
     }
   }
 
@@ -349,7 +329,7 @@ export default function MapViewport({
         )
       })}
 
-      {cells.map(({ gx, gy, left, top, tile, sight, vis, isValidTarget, placement }) => (
+      {cells.map(({ gx, gy, left, top, tile, sight, vis, placement }) => (
         <div
           key={`${gx},${gy}`}
           className="absolute"
@@ -377,7 +357,6 @@ export default function MapViewport({
                 sight ? ghostBg(sight) : '',
                 (draggingId || selectedDeckId) && placement === 'valid' && 'border-2 border-dashed border-emerald-400/70 bg-emerald-900/20 hover:bg-emerald-900/35 cursor-copy',
                 (draggingId || selectedDeckId) && placement === 'invalid' && 'border-2 border-dashed border-red-500/60 bg-red-950/25 hover:bg-red-950/35 cursor-not-allowed',
-                (draggingId || selectedDeckId) && placement === 'none' && isValidTarget && 'border-2 border-dashed border-slate-500/35 bg-slate-900/15 cursor-help',
               )}
               onClick={() => {
                 if (suppressNextClick.current) { suppressNextClick.current = false; return }
@@ -395,7 +374,7 @@ export default function MapViewport({
               }}
               onDragOver={e => {
                 e.preventDefault()
-                e.dataTransfer.dropEffect = draggingId !== null ? 'move' : 'none'
+                e.dataTransfer.dropEffect = draggingId !== null && placement === 'valid' ? 'move' : 'none'
               }}
               onDragEnter={e => {
                 e.preventDefault()

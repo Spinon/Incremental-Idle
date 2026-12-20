@@ -9,8 +9,7 @@ import type { BuffableStat } from '../types/spell'
 
 export type ConsumableUseResult = 'used' | 'pending' | 'blocked'
 
-const AUTO_USE_COOLDOWN_MS = 1200
-let lastAutoUseAt = 0
+export const AUTO_USE_COOLDOWN_MS = 1200
 
 const STAT_TO_BUFF: Partial<Record<keyof ItemStats, keyof BuffableStat>> = {
   atk: 'atk',
@@ -142,9 +141,7 @@ export function applyConsumableEffect(consumable: Consumable): void {
   }
 }
 
-export function tryAutoUseConsumable(now = Date.now()): ConsumableUseResult {
-  if (now - lastAutoUseAt < AUTO_USE_COOLDOWN_MS) return 'blocked'
-
+export function tryAutoUseConsumable(): ConsumableUseResult {
   const inventory = useInventoryStore.getState()
   for (let slot = 0; slot < inventory.quickslots.length; slot++) {
     const config = inventory.consumableAutoSlots[slot]
@@ -155,10 +152,7 @@ export function tryAutoUseConsumable(now = Date.now()): ConsumableUseResult {
     if (!consumable || !shouldAutoUseConsumable(consumable, config.threshold)) continue
 
     const result = useConsumableById(consumable.id)
-    if (result === 'used') {
-      lastAutoUseAt = now
-      return result
-    }
+    if (result === 'used') return result
     if (result === 'pending') return result
     // 'blocked' → keep trying the remaining quickslots this tick
   }

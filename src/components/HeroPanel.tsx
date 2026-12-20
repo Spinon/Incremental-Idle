@@ -1,20 +1,17 @@
+import { useHeroStats } from '../lib/heroDerived'
 import { useState } from 'react'
-import { attributeRefundCost, useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
-import { useSpellStore } from '../store/spellStore'
+import { attributeRefundCost } from '../modules/hero/attributes'
+import { useHeroStore } from '../store/heroStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { getDerivedStats, getBaseSpeed } from '../formulas/derived'
-import { getEquipmentBonuses } from '../formulas/items'
-import { getEffectiveDerivedStatsFromBonuses } from '../formulas/effectiveStats'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
+import { getBaseSpeed } from '../formulas/derived'
 import type { Attributes, DerivedStats } from '../types/hero'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 
-function StatRow({ label, base, value }: { label: string; base?: string; value: string }) {
+function StatRow({ label, base, value, details }: { label: string; base: string; value: string; details: string }) {
   const modified = base !== undefined && base !== value
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-slate-100 dark:border-slate-800/80 bg-white/70 dark:bg-slate-950/35 px-2 py-1.5">
+    <div title={details} className="flex items-center justify-between gap-3 rounded-md border border-slate-100 dark:border-slate-800/80 bg-white/70 dark:bg-slate-950/35 px-2 py-1.5">
       <span className="min-w-0 truncate text-[11px] font-medium text-slate-500 dark:text-slate-500">{label}</span>
       <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700 dark:text-slate-300">
         {modified ? (
@@ -74,7 +71,7 @@ function formatStatValue(key: StatKey, value: number): string {
     case 'def':
       return value.toFixed(1)
     case 'goldEfficiency':
-      return `${((value - 1) * 100).toFixed(0)}% desc.`
+      return formatPercent(1 - 1 / value)
     case 'maxSpeed':
       return `${value}x`
     default:
@@ -93,27 +90,12 @@ export default function HeroPanel() {
   const refundPoint = useHeroStore(s => s.refundPoint)
   const optimizePoints = useHeroStore(s => s.optimizePoints)
   const applyPreset = useHeroStore(s => s.applyPreset)
-  const equipment = useInventoryStore(s => s.equipment)
-  const weaponProgress = useInventoryStore(s => s.weaponProgress)
-  const equippedWeapons = useInventoryStore(s => s.equippedWeapons)
-  const activeBuffs = useSpellStore(s => s.activeBuffs)
-  const partyAttributes = usePartyEffectiveAttributes(attributes, level)
-  const equipBonuses = getEquipmentBonuses(equipment)
-  const baseDerived = getDerivedStats(attributes, undefined, level)
-  const derived = getEffectiveDerivedStatsFromBonuses(
-    partyAttributes,
-    equipBonuses,
-    level,
-    weaponProgress,
-    equippedWeapons,
-    activeBuffs,
-  )
-  const maxSpeed = getBaseSpeed(derived)
-  const baseMaxSpeed = getBaseSpeed(baseDerived)
+  const paidRefunds = useHeroStore(s => s.paidRefunds)
+  const { baseDerived, derived, partyAttributes, totalAttributes, withParty, equipped, armed } = useHeroStats()
   const t = useT()
   const isEn = useSettingsStore(s => s.lang) === 'en'
   const attrKeys = Object.keys(t.attrNames) as (keyof Attributes)[]
-  const refundCost = attributeRefundCost(freePoints, level)
+  const refundCost = attributeRefundCost(paidRefunds, level)
   const maxAttrValue = Math.max(1, ...attrKeys.map(key => attributes[key]))
 
   const attrTones: Record<keyof Attributes, AttrTone> = {
@@ -231,9 +213,15 @@ export default function HeroPanel() {
   const activeSubPage = subPages.find(page => page.id === subPage) ?? subPages[0]
 
   function subStatValue(source: DerivedStats, key: StatKey): number {
-    if (key === 'maxSpeed') return source === baseDerived ? baseMaxSpeed : maxSpeed
+    if (key === 'maxSpeed') return getBaseSpeed(source)
     if (key === 'goldEfficiency') return source.goldEfficiency
     return source[key]
+  }
+
+  const sources = isEn ? ['Base', 'Party', 'Equipment', 'Weapons', 'Buffs'] : ['Base', 'Grupo', 'Equipamento', 'Armas', 'Efeitos']
+  function statDetails(key: StatKey) {
+    return [baseDerived, withParty, equipped, armed, derived].map((stats, i) =>
+      sources[i] + ': ' + formatStatValue(key, subStatValue(stats, key))).join('\n')
   }
 
   return (
@@ -258,7 +246,7 @@ export default function HeroPanel() {
               </div>
               <div className="min-w-16 rounded-lg border border-yellow-200 dark:border-yellow-800/70 bg-yellow-50 dark:bg-yellow-950/25 px-2 py-1 text-center">
                 <p className="text-[8px] uppercase tracking-widest text-yellow-500 dark:text-yellow-600">
-                  {refundCredits > 0 ? (isEn ? 'Free' : 'Gratis') : 'Refund'}
+                  {refundCredits > 0 ? (isEn ? 'Credits' : 'Créditos') : (isEn ? 'Gold' : 'Ouro')}
                 </p>
                 <p className="text-sm font-black tabular-nums text-yellow-700 dark:text-yellow-300">
                   {refundCredits > 0 ? refundCredits : refundCost}
@@ -337,8 +325,8 @@ export default function HeroPanel() {
                         val <= 0
                           ? (isEn ? `No points in ${label}` : `Sem pontos em ${label}`)
                           : refundCredits > 0
-                            ? (isEn ? `Refund ${label} using a free credit` : `Remover ponto de ${label} usando credito gratis`)
-                            : (isEn ? `Refund ${label} for ${refundCost} gold` : `Remover ponto de ${label} por ${refundCost} ouro`)
+                            ? (isEn ? `Refund ${label} using a free credit` : `Recuperar ponto de ${label} usando um crédito`)
+                            : (isEn ? `Refund ${label} for ${refundCost} gold` : `Recuperar ponto de ${label} por ${refundCost} de ouro`)
                       }
                       className={cn(
                         'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-sm font-black transition-colors',
@@ -364,7 +352,12 @@ export default function HeroPanel() {
                         </div>
                       </div>
                       <div className={cn('ml-auto min-w-10 rounded-md px-2 py-1 text-center tabular-nums', tone.chip)}>
-                        <span className="block text-base font-black leading-none">{val}</span>
+                        <span className="block text-base font-black leading-none" title={[
+                          sources[0] + ': ' + val,
+                          sources[1] + ': +' + Number((partyAttributes[key] - val).toFixed(2)),
+                          sources[2] + ': +' + Number((totalAttributes[key] - partyAttributes[key]).toFixed(2)),
+                          'Total: ' + Number(totalAttributes[key].toFixed(2)),
+                        ].join('\n')}>{val}</span>
                       </div>
                     </div>
 
@@ -442,7 +435,7 @@ export default function HeroPanel() {
             {activeSubPage.stats.map(({ key, label }) => {
               const baseValue = formatStatValue(key, subStatValue(baseDerived, key))
               const modValue = formatStatValue(key, subStatValue(derived, key))
-              return <StatRow key={key} label={label} base={baseValue} value={modValue} />
+              return <StatRow key={key} label={label} details={statDetails(key)} base={baseValue} value={modValue} />
             })}
           </div>
         </div>

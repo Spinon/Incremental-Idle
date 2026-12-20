@@ -1,3 +1,6 @@
+import { initialRandomState, resumeRandom } from '../core/simulation'
+import { useMapStore } from '../store/mapStore'
+import { deliverGoods, describeGoods } from '../modules/loot/delivery'
 import { chestOpenSeconds, rollChestLoot } from '../formulas/chests'
 import { useHeroStore } from '../store/heroStore'
 import { useInventoryStore } from '../store/inventoryStore'
@@ -22,30 +25,26 @@ export function tickChestOpening(deltaMs: number, derived: DerivedStats): void {
   const seconds = chestOpenSeconds(chest, derived.goldEfficiency, derived.dropChance)
   if (useInventoryStore.getState().chestProgressMs < seconds * 1000) return
 
-  const loot = rollChestLoot(chest)
+  const seed = inv.chestRng ?? initialRandomState((useMapStore.getState().fogSeed ^ 0x7b20e964) >>> 0)
+  const rng = resumeRandom(seed)
+  const loot = rollChestLoot(chest, rng.random, 'chest_' + seed.join('_'))
+  useInventoryStore.setState({ chestRng: rng.snapshot() })
   useInventoryStore.getState().clearOpenedChest()
   if (useInventoryStore.getState().autoOpenNextChest) {
     useInventoryStore.getState().startNextChest()
   }
 
-  let lostItems = 0
-  let lostConsumables = 0
   if (loot.gold > 0) useHeroStore.getState().earnGold(loot.gold)
   if (loot.wordSand > 0) useSpellStore.getState().addWordSand(loot.wordSand)
-  for (const item of loot.items) {
-    if (!useInventoryStore.getState().addItem(item)) lostItems++
-  }
-  for (const consumable of loot.consumables) {
-    if (!useInventoryStore.getState().addConsumable(consumable)) lostConsumables++
-  }
+  const receipt = deliverGoods(loot, inv)
   for (const material of loot.materials) useInventoryStore.getState().addWeaponMaterial(material.tier, material.count)
 
   const parts: string[] = []
   const partsEn: string[] = []
   if (loot.gold > 0) { parts.push(`⬡ ${loot.gold}`); partsEn.push(`⬡ ${loot.gold}`) }
   if (loot.wordSand > 0) { parts.push(`${loot.wordSand} AP`); partsEn.push(`${loot.wordSand} WS`) }
-  if (loot.items.length > 0) { parts.push(`${loot.items.length} item${loot.items.length > 1 ? 'ns' : ''}`); partsEn.push(`${loot.items.length} item${loot.items.length > 1 ? 's' : ''}`) }
-  if (loot.consumables.length > 0) { parts.push(`${loot.consumables.length} consumível${loot.consumables.length > 1 ? 'is' : ''}`); partsEn.push(`${loot.consumables.length} consumable${loot.consumables.length > 1 ? 's' : ''}`) }
+  parts.push(...describeGoods(receipt, false))
+  partsEn.push(...describeGoods(receipt, true))
   if (loot.materials.length > 0) {
     const tiers = loot.materials.map(m => `⚒ T${m.tier}${m.count > 1 ? ` ×${m.count}` : ''}`).join(' ')
     parts.push(`Aço de Forja ${tiers}`)
@@ -61,21 +60,4 @@ export function tickChestOpening(deltaMs: number, derived: DerivedStats): void {
     scrollTo: 'equips',
     actions:  [{ label: 'Ver Inventário', labelEn: 'View Inventory', kind: 'scroll', payload: 'equips' }],
   })
-
-  // Loot that didn't fit is gone — tell the player instead of failing silently
-  if (lostItems > 0 || lostConsumables > 0) {
-    const lostPt: string[] = []
-    const lostEn: string[] = []
-    if (lostItems > 0) { lostPt.push(`${lostItems} item${lostItems > 1 ? 'ns' : ''} (inventário cheio)`); lostEn.push(`${lostItems} item${lostItems > 1 ? 's' : ''} (inventory full)`) }
-    if (lostConsumables > 0) { lostPt.push(`${lostConsumables} consumível${lostConsumables > 1 ? 'is' : ''} (bolsa cheia)`); lostEn.push(`${lostConsumables} consumable${lostConsumables > 1 ? 's' : ''} (bag full)`) }
-    useNotifStore.getState().push({
-      title:    '⚠ Loot perdido!',
-      titleEn:  '⚠ Loot lost!',
-      body:     `Sem espaço: ${lostPt.join(' · ')}`,
-      bodyEn:   `No space: ${lostEn.join(' · ')}`,
-      rarity:   'common',
-      scrollTo: 'equips',
-      actions:  [{ label: 'Ver Inventário', labelEn: 'View Inventory', kind: 'scroll', payload: 'equips' }],
-    })
-  }
 }

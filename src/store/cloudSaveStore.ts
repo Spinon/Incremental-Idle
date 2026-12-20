@@ -1,17 +1,42 @@
+import { bindCriticalSave } from '../lib/cloudAutosave'
+import { STARTER_NPCS, starterSlots } from '../modules/party/roster'
+import type { PartyNpc, PartyRecruitOffer, PartySlot } from '../types/party'
+import type { Quest } from '../types/quest'
+import { SaveValidationError } from '../core/saveValidation'
+import type { ProgressionCursor } from '../core/progressionCursor'
+import { pendingImport, readSource, stageImport, type ImportSource } from '../modules/legacyImport/source'
+import { clearSlotSelection, sandboxGeneration, saveContext, selectSlot } from '../infrastructure/saveSession'
+import { serverNow } from '../infrastructure/serverClock'
+import { tabLifetime } from '../infrastructure/saveTabLock'
+import {
+  getClientSessionId,
+  isLockedByAnotherClient,
+  lockOwnershipFilter,
+  metadataWithoutLock,
+  readSessionLock,
+  sessionLockMetadataFrom,
+} from '../lib/cloudSessionLease'
+import { createCloudSaveScheduler, type CloudSavePriority } from '../lib/cloudSaveScheduler'
 import { create } from 'zustand'
 import type { RealtimeChannel, Session, User } from '@supabase/supabase-js'
-import { supabase, isSupabaseConfigured, supabaseRestConfig } from '../lib/supabase'
+import { createRecoveryAuth, supabase, isSupabaseConfigured, supabaseRestConfig } from '../lib/supabase'
 import {
   CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY,
   CLOUD_OVERWRITTEN_BACKUP_KEY,
+  IMPORT_PENDING_KEY,
   CLOUD_SAVE_SLOT_KEY,
   CLOUD_RESTORE_OFFLINE_PENDING_KEY,
   LOCAL_PLAY_KEY,
+  OFFLINE_SYNC_PENDING_KEY,
+  saveStorage,
   SAVE_KEYS,
   SAVE_SCHEMA_VERSION,
   applyLocalSaveSnapshot,
+  assertValidSnapshot,
+  blockSave,
   captureLocalSaveSnapshot,
   getLocalSaveUpdatedAt,
+  isSaveBlocked,
   markLocalSaveChanged,
   type LocalSaveSnapshot,
 } from './save'
@@ -19,28 +44,24 @@ import {
 type CloudStatus = 'idle' | 'loading' | 'signed-out' | 'signed-in' | 'syncing' | 'error'
 type AuthMode = 'sign-in' | 'sign-up' | 'password-recovery-request' | 'password-recovery-verify' | 'password-reset'
 
-interface CloudSessionLock {
-  activeClientSessionId?: string
-  activeClientHeartbeatAt?: string
-  activeClientStartedAt?: string
-  activeClientAppVersion?: string
-}
-
 interface CloudSaveRow {
   user_id: string
   slot_key: string
+  sandbox_generation?: string | null
   save_data: LocalSaveSnapshot
-  save_schema_version: number
+  save_schema_version?: number
   game_version: string
-  local_save_id: string
-  local_updated_at: string
+  local_save_id: string | null
+  local_updated_at: string | null
   metadata: Record<string, unknown>
   updated_at: string
 }
 
 interface CloudSaveStore {
+  reviewingImport: boolean
   configured: boolean
   authMode: AuthMode
+  authRetry: 'init' | 'finish-login' | null
   recoveryEmail: string | null
   status: CloudStatus
   session: Session | null
@@ -53,6 +74,7 @@ interface CloudSaveStore {
   pendingRemote: CloudSaveRow | null
 
   init(): Promise<void>
+  retryAuth(): Promise<void>
   setAuthMode(mode: AuthMode): void
   signInWithPassword(email: string, password: string): Promise<void>
   signUpWithPassword(email: string, password: string): Promise<void>
@@ -60,7 +82,7 @@ interface CloudSaveStore {
   verifyRecoveryOtp(email: string, token: string): Promise<void>
   updatePassword(password: string): Promise<void>
   signOut(): Promise<void>
-  pushLocalSave(force?: boolean, lockedRow?: CloudSaveRow | null): Promise<void>
+  pushLocalSave(force?: boolean): Promise<boolean>
   pullRemoteSave(): Promise<void>
   chooseLocal(): Promise<void>
   chooseRemote(): Promise<void>
@@ -69,8 +91,9 @@ interface CloudSaveStore {
 
 let initPromise: Promise<void> | null = null
 const CLOUD_SAVE_CONFLICT_GRACE_MS = 5 * 60 * 1000
-const CLOUD_SESSION_CLIENT_ID_KEY = 'incremental-idle-cloud-client-session-id'
-const CLOUD_SESSION_LEASE_MS = 2 * 60 * 1000
+let authListenerRegistered = false
+let pendingLoginUserId: string | null = null
+let exclusiveConflict = false
 const CLOUD_SESSION_HEARTBEAT_MS = 15 * 1000
 const SYNC_RETRY_BASE_MS = 5 * 1000
 const SYNC_RETRY_MAX_MS = 5 * 60 * 1000
@@ -81,6 +104,7 @@ let watchedUserId: string | null = null
 let syncRetryTimer: number | null = null
 let syncRetryAttempt = 0
 let manualAuthInProgress = false
+let recoveryAuth: ReturnType<typeof createRecoveryAuth> | null = null
 // Latest metadata returned by a lock write, so the pagehide release can build
 // its payload without fetching (no async work is reliable during pagehide).
 let lastKnownLockMetadata: Record<string, unknown> | null = null
@@ -93,17 +117,50 @@ function clearSyncRetry() {
   syncRetryAttempt = 0
 }
 
+function blockCloudSave(error: unknown) {
+  if (!isSaveBlocked()) blockSave(error)
+  clearSyncRetry()
+  clearSessionHeartbeat()
+  clearSessionWatch()
+  // A storage read can fail inside the scheduler's canPush(). Let it finish
+  // settling that batch before cancel() clears its pending reference.
+  queueMicrotask(() => cloudWrites.cancel())
+  useCloudSaveStore.setState({
+    status: 'error',
+    remoteChecked: false,
+    authRetry: null,
+    message: null,
+    error: errorMessage(error),
+  })
+}
+
+// Only synchronous storage and snapshot operations belong here. Transport
+// failures must still reach the normal reconciliation/retry path.
+function localOperation<T>(operation: () => T): T | undefined {
+  if (tabLifetime.aborted || isSaveBlocked()) return
+  try {
+    const result = operation()
+    if (!isSaveBlocked()) return result
+  } catch (error) {
+    blockCloudSave(error)
+  }
+}
+
 // Pull is the reconciler: it re-applies, prompts, or pushes as needed, so a
 // single retry path through pullRemoteSave covers failed pulls and pushes.
 function scheduleSyncRetry() {
-  if (syncRetryTimer !== null) return
+  if (tabLifetime.aborted || isSaveBlocked() || syncRetryTimer !== null) return
   const delay = Math.min(SYNC_RETRY_BASE_MS * 2 ** syncRetryAttempt, SYNC_RETRY_MAX_MS)
   syncRetryAttempt += 1
   syncRetryTimer = window.setTimeout(() => {
     syncRetryTimer = null
-    if (localStorage.getItem(LOCAL_PLAY_KEY) === '1') return
+    if (!localOperation(() => localStorage.getItem(LOCAL_PLAY_KEY) !== '1')) return
     const { user, pendingRemote } = useCloudSaveStore.getState()
-    if (!user || pendingRemote) return
+    if (!user || user.id !== saveContext.userId || pendingRemote) return
+    if (localOperation(() => saveStorage.getItem(OFFLINE_SYNC_PENDING_KEY))) {
+      scheduleSyncRetry()
+      return
+    }
     void useCloudSaveStore.getState().pullRemoteSave()
   }, delay)
 }
@@ -121,88 +178,9 @@ function compareIso(a: string | null | undefined, b: string | null | undefined):
   return isoMs(a) - isoMs(b)
 }
 
-function makeClientSessionId(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID()
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
-
-function getClientSessionId(): string {
-  try {
-    const existing = sessionStorage.getItem(CLOUD_SESSION_CLIENT_ID_KEY)
-    if (existing) return existing
-
-    const id = makeClientSessionId()
-    sessionStorage.setItem(CLOUD_SESSION_CLIENT_ID_KEY, id)
-    return id
-  } catch {
-    return makeClientSessionId()
-  }
-}
-
-function readSessionLock(metadata: Record<string, unknown> | null | undefined): CloudSessionLock {
-  return {
-    activeClientSessionId: typeof metadata?.activeClientSessionId === 'string' ? metadata.activeClientSessionId : undefined,
-    activeClientHeartbeatAt: typeof metadata?.activeClientHeartbeatAt === 'string' ? metadata.activeClientHeartbeatAt : undefined,
-    activeClientStartedAt: typeof metadata?.activeClientStartedAt === 'string' ? metadata.activeClientStartedAt : undefined,
-    activeClientAppVersion: typeof metadata?.activeClientAppVersion === 'string' ? metadata.activeClientAppVersion : undefined,
-  }
-}
-
-function isFreshLock(lock: CloudSessionLock, now = Date.now()): boolean {
-  const heartbeatAt = isoMs(lock.activeClientHeartbeatAt)
-  return heartbeatAt > 0 && now - heartbeatAt < CLOUD_SESSION_LEASE_MS
-}
-
-function metadataWithoutLock(metadata: Record<string, unknown> | null | undefined): Record<string, unknown> {
-  const {
-    activeClientSessionId,
-    activeClientHeartbeatAt,
-    activeClientStartedAt,
-    activeClientAppVersion,
-    ...rest
-  } = metadata ?? {}
-  void activeClientSessionId
-  void activeClientHeartbeatAt
-  void activeClientStartedAt
-  void activeClientAppVersion
-  return rest
-}
-
 function rememberLockMetadata(row: CloudSaveRow | null) {
   if (row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)) {
     lastKnownLockMetadata = row.metadata
-  }
-}
-
-function isLockedByAnotherClient(row: CloudSaveRow | null, clientSessionId = getClientSessionId()): boolean {
-  if (!row) return false
-  const lock = readSessionLock(row.metadata)
-  return !!lock.activeClientSessionId
-    && lock.activeClientSessionId !== clientSessionId
-    && isFreshLock(lock)
-}
-
-function withSessionLockMetadata(row: CloudSaveRow | null, nowIso = new Date().toISOString()): Record<string, unknown> {
-  const current = row?.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
-    ? row.metadata
-    : {}
-  return sessionLockMetadataFrom(current, nowIso)
-}
-
-function sessionLockMetadataFrom(current: Record<string, unknown>, nowIso = new Date().toISOString()): Record<string, unknown> {
-  const previous = readSessionLock(current)
-
-  return {
-    ...current,
-    source: 'web',
-    activeClientSessionId: getClientSessionId(),
-    activeClientHeartbeatAt: nowIso,
-    activeClientStartedAt: previous.activeClientSessionId === getClientSessionId()
-      ? previous.activeClientStartedAt ?? nowIso
-      : nowIso,
-    activeClientAppVersion: __APP_VERSION__,
   }
 }
 
@@ -217,7 +195,16 @@ function exclusiveConflictMessage() {
 }
 
 function setExclusiveConflictState() {
+  // Supabase shares auth storage across tabs, even for a "local" sign-out.
+  // Fence this document until an explicit login, including token refresh events.
+  exclusiveConflict = true
+  pendingLoginUserId = null
+  clearSessionHeartbeat()
+  clearSessionWatch()
+  clearSyncRetry()
+  lastKnownLockMetadata = null
   useCloudSaveStore.setState({
+    authRetry: null,
     status: 'signed-out',
     session: null,
     user: null,
@@ -237,7 +224,7 @@ function clearSessionWatch() {
   watchedUserId = null
   window.removeEventListener('focus', checkWatchedSession)
   document.removeEventListener('visibilitychange', checkWatchedSession)
-  window.removeEventListener('pagehide', releaseSessionLockOnPageHide)
+  if (!tabLifetime.aborted) window.removeEventListener('pagehide', releaseSessionLockOnPageHide)
 }
 
 function readPersistedState(snapshot: LocalSaveSnapshot, key: keyof typeof SAVE_KEYS): Record<string, unknown> {
@@ -269,6 +256,8 @@ function saveSummary(snapshot: LocalSaveSnapshot) {
     level: num(hero.level),
     xp: num(hero.xp),
     gold: num(hero.gold),
+    paidRefunds: num(hero.paidRefunds),
+    refundCredits: num(hero.attributeRefundCredits),
     tilesPlaced: num(map.tilesPlaced),
     inventoryCount: Array.isArray(inventory.inventory) ? inventory.inventory.length : 0,
     earnedWordCount: Array.isArray(spells.earnedWordIds) ? spells.earnedWordIds.length : 0,
@@ -276,16 +265,71 @@ function saveSummary(snapshot: LocalSaveSnapshot) {
   }
 }
 
+function readParty(snapshot: LocalSaveSnapshot) {
+  return readPersistedState(snapshot, 'party') as {
+    partyRng?: number[]
+    slots?: PartySlot[]
+    knownNpcs?: PartyNpc[]
+    recruitOffers?: PartyRecruitOffer[]
+    fightLog?: unknown[]
+  }
+}
+
+// Starter creation alone is not progress, nor is the unused seed it initializes.
+function hasPartyProgress(party: ReturnType<typeof readParty>) {
+  const defaults = starterSlots()
+  return !!(party.fightLog?.length || party.recruitOffers?.length
+    || party.knownNpcs?.some(n => !STARTER_NPCS.includes(n.id) || n.explorerWins || n.explorerLosses)
+    || party.slots?.some((slot, i) => slot.memberId || slot.mode !== defaults[i]?.mode))
+}
+
 // Conservative: only true when the local save is clearly an untouched new game,
 // so restoring the cloud save automatically cannot lose progress.
 function isFreshLocalSave(local: LocalSaveSnapshot): boolean {
   const s = saveSummary(local)
+  const spells = readPersistedState(local, 'spells')
+  const battle = readPersistedState(local, 'battle')
   return s.level <= 1
+    && !s.questCount && !hasPartyProgress(readParty(local))
+    && !battle.hitLanded && !battle.winner && !battle.turn && !battle.encounterReward
     && s.xp === 0
     && s.gold === 0
+    && s.paidRefunds === 0 && s.refundCredits === 0
     && s.tilesPlaced === 0
     && s.inventoryCount === 0
     && s.earnedWordCount === 0
+    && !spells.progression && !spells.wordSand && !spells.wordBitCredits
+    && !Object.keys(spells.wordBits ?? {}).length
+}
+
+// Revisions can share the same timestamp, including after device clock changes.
+// The cursor is validated before comparison and does not include session data.
+function progressRevision(snapshot: LocalSaveSnapshot): string {
+  const cursor = readPersistedState(snapshot, 'spells').progression as ProgressionCursor | undefined
+  const hero = readPersistedState(snapshot, 'hero')
+  const revision = cursor ? JSON.stringify([cursor.version, cursor.seed, cursor.nowMs, ...cursor.rng]) : ''
+  const paid = num(hero.paidRefunds)
+  const credits = num(hero.attributeRefundCredits)
+  let base = paid || credits ? revision + ':refund:' + paid + ':' + credits : revision
+  const map = readPersistedState(snapshot, 'map')
+  const battle = readPersistedState(snapshot, 'battle')
+  if (map.worldRng) base += ':world:' + JSON.stringify([map.worldRng, map.fogSeed, map.tilesPlaced,
+    map.playerPos, map.scene, battle.encounterOrigin])
+  const party = readParty(snapshot)
+  if (hasPartyProgress(party)) base += ':party:' + JSON.stringify([
+    party.partyRng, party.slots, party.knownNpcs?.map(n => [n.id, n.explorerPos, n.explorerWins, n.explorerLosses]),
+    party.recruitOffers?.map(o => o.npc?.id),
+  ])
+  const quests = readPersistedState(snapshot, 'quests').quests as Quest[] | undefined
+  if (quests?.length) base += ':quests:' + JSON.stringify(quests.map(q => [
+    q.id, q.status, q.status === 'active' ? q.objective : null,
+  ]))
+  const chestRng = readPersistedState(snapshot, 'inventory').chestRng
+  if (chestRng) base += ':chest:' + JSON.stringify(chestRng)
+  if (!battle.combatRng) return base
+  return base + ':fight:' + JSON.stringify([battle.combatRng, battle.phase, battle.hitLanded,
+    battle.attacker, battle.turn, battle.hitsLeft, battle.winner, battle.rewardsClaimed,
+    battle.skipSpent, hero.skipCharges, battle.timeline])
 }
 
 function hasMeaningfulDifference(local: LocalSaveSnapshot, remote: LocalSaveSnapshot): boolean {
@@ -311,38 +355,72 @@ function hasMeaningfulDifference(local: LocalSaveSnapshot, remote: LocalSaveSnap
   return false
 }
 
+function untilPageHide<T extends { abortSignal(signal: AbortSignal): unknown }>(query: T): T {
+  tabLifetime.throwIfAborted()
+  query.abortSignal?.(tabLifetime)
+  return query
+}
+
+function assertValidRemote(row: CloudSaveRow) {
+  const version = row?.save_schema_version
+  if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
+    throw new SaveValidationError('invalid')
+  }
+  if (version !== undefined && version > SAVE_SCHEMA_VERSION) {
+    throw new SaveValidationError('future')
+  }
+  assertValidSnapshot(row?.save_data)
+}
+
+function validatedRemote(row: CloudSaveRow): CloudSaveRow {
+  tabLifetime.throwIfAborted()
+  try {
+    assertValidRemote(row)
+    return row
+  } catch (error) {
+    // Never let an invalid row look like an empty slot to the caller.
+    blockCloudSave(error)
+    throw error
+  }
+}
+
 async function fetchRemoteSave(userId: string): Promise<CloudSaveRow | null> {
   if (!supabase) return null
-  const { data, error } = await supabase
+  const query = supabase
     .from('cloud_saves')
     .select('*')
     .eq('user_id', userId)
     .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
-    .maybeSingle()
+  const { data, error } = await untilPageHide(query).maybeSingle()
+  tabLifetime.throwIfAborted()
 
   if (error) throw error
-  return data as CloudSaveRow | null
+  if (CLOUD_SAVE_SLOT_KEY !== 'default' && (!data || (data.sandbox_generation ?? null) !== sandboxGeneration)) {
+    // Never upload a stale device's progress into a replacement sandbox.
+    cloudWrites.cancel()
+    clearSessionHeartbeat()
+    clearSessionWatch()
+    useCloudSaveStore.setState({ remoteChecked: false })
+    selectSlot('default')
+    throw new RemoteChangedError()
+  }
+  return data == null ? null : validatedRemote(data as CloudSaveRow)
 }
 
-// PostgREST or-filter matching rows this client may still write to: lock free,
-// owned by this client, or expired. Keeps lock writes atomic against races.
-function lockOwnershipFilter(now = Date.now()): string {
-  const staleBefore = new Date(now - CLOUD_SESSION_LEASE_MS).toISOString()
-  return [
-    'metadata->>activeClientSessionId.is.null',
-    `metadata->>activeClientSessionId.eq."${getClientSessionId()}"`,
-    'metadata->>activeClientHeartbeatAt.is.null',
-    `metadata->>activeClientHeartbeatAt.lt."${staleBefore}"`,
-  ].join(',')
+class RemoteChangedError extends Error {}
+
+function isUniqueViolation(error: unknown) {
+  return !!error && typeof error === 'object' && 'code' in error && error.code === '23505'
 }
 
 async function upsertSnapshot(
   userId: string,
   snapshot: LocalSaveSnapshot,
-  existing?: CloudSaveRow | null,
+  existing: CloudSaveRow | null,
+  now: number,
 ): Promise<CloudSaveRow> {
   if (!supabase) throw new Error('Supabase is not configured.')
-  if (existing === undefined) existing = await fetchRemoteSave(userId)
+  if (isSaveBlocked()) throw new Error('Save recovery required.')
 
   const payload = {
     save_data: snapshot,
@@ -350,63 +428,88 @@ async function upsertSnapshot(
     game_version: snapshot.appVersion,
     local_save_id: snapshot.localSaveId,
     local_updated_at: snapshot.capturedAt,
-    metadata: withSessionLockMetadata(existing),
+    metadata: sessionLockMetadataFrom(existing?.metadata ?? {}, now),
   }
 
   if (!existing) {
-    const { data, error } = await supabase
+    if (CLOUD_SAVE_SLOT_KEY !== 'default') throw new RemoteChangedError()
+    const query = supabase
       .from('cloud_saves')
-      .upsert({ user_id: userId, slot_key: CLOUD_SAVE_SLOT_KEY, ...payload }, { onConflict: 'user_id,slot_key' })
+      .insert({ user_id: userId, slot_key: CLOUD_SAVE_SLOT_KEY, ...payload })
       .select('*')
-      .single()
+    const { data, error } = await untilPageHide(query).single()
 
     if (error) throw error
-    rememberLockMetadata(data as CloudSaveRow)
-    return data as CloudSaveRow
+    const row = validatedRemote(data as CloudSaveRow)
+    rememberLockMetadata(row)
+    return row
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('cloud_saves')
     .update(payload)
     .eq('user_id', userId)
     .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
-    .or(lockOwnershipFilter())
-    .select('*')
+    .eq('updated_at', existing.updated_at)
+    .eq('metadata->>activeClientSessionId', getClientSessionId())
+  // Older rows can have either field unset. PostgREST eq.null does not match SQL NULL.
+  for (const key of ['local_save_id', 'local_updated_at'] as const) {
+    const value = existing[key]
+    query = value === null ? query.is(key, null) : query.eq(key, value)
+  }
+  const { data, error } = await untilPageHide(query.select('*'))
 
   if (error) throw error
   const row = (data as CloudSaveRow[] | null)?.[0]
-  if (!row) throw new Error(ACTIVE_SESSION_ERROR)
+  if (!row) throw new RemoteChangedError()
+  validatedRemote(row)
   rememberLockMetadata(row)
   return row
 }
 
+// A read is only a candidate for ownership. Compare the observed revision
+// again on the server, including on intentional takeover and clock refresh.
 async function writeSessionLock(
   userId: string,
-  existing: CloudSaveRow | null,
+  existing: CloudSaveRow,
   force = false,
-): Promise<CloudSaveRow | null> {
-  if (!supabase) return null
-  if (!existing) return upsertSnapshot(userId, captureLocalSaveSnapshot(), null)
+): Promise<CloudSaveRow> {
+  if (!supabase) throw new Error('Supabase is not configured.')
+  const now = await serverNow()
+  if (isSaveBlocked()) throw new Error('Save recovery required.')
+  const clientId = getClientSessionId(userId)
+  if (!force && isLockedByAnotherClient(existing, now, clientId)) throw new Error(ACTIVE_SESSION_ERROR)
+  if (!force && watchedUserId !== userId) throw new Error('Session no longer active.')
 
   let query = supabase
     .from('cloud_saves')
-    .update({ metadata: withSessionLockMetadata(existing) })
+    .update({ metadata: sessionLockMetadataFrom(existing.metadata ?? {}, now, clientId) })
     .eq('user_id', userId)
     .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
-  if (!force) query = query.or(lockOwnershipFilter())
+    .eq('updated_at', existing.updated_at)
+  const observedOwner = readSessionLock(existing.metadata).activeClientSessionId
+  query = force && observedOwner
+    ? query.eq('metadata->>activeClientSessionId', observedOwner)
+    : query.or(lockOwnershipFilter(now, clientId))
 
-  const { data, error } = await query.select('*')
+  const { data, error } = await untilPageHide(query.select('*'))
+  tabLifetime.throwIfAborted()
   if (error) throw error
   const row = (data as CloudSaveRow[] | null)?.[0]
-  if (!row) throw new Error(ACTIVE_SESSION_ERROR)
+  if (!row) {
+    const latest = await fetchRemoteSave(userId)
+    if (isLockedByAnotherClient(latest, await serverNow(), clientId)) throw new Error(ACTIVE_SESSION_ERROR)
+    throw new RemoteChangedError('Cloud save changed while claiming the session.')
+  }
+  validatedRemote(row)
   rememberLockMetadata(row)
   return row
 }
 
 async function releaseSessionLock(userId: string): Promise<void> {
-  if (!supabase) return
+  if (!supabase || isSaveBlocked()) return
   const existing = await fetchRemoteSave(userId)
-  if (!existing) return
+  if (!existing || isSaveBlocked()) return
 
   const lock = readSessionLock(existing.metadata)
   if (lock.activeClientSessionId !== getClientSessionId()) return
@@ -414,27 +517,45 @@ async function releaseSessionLock(userId: string): Promise<void> {
   const { error } = await supabase
     .from('cloud_saves')
     .update({ metadata: metadataWithoutLock(existing.metadata) })
+    .eq('updated_at', existing.updated_at)
     .eq('user_id', userId)
     .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
+    .eq('metadata->>activeClientSessionId', getClientSessionId())
 
   if (error) throw error
   lastKnownLockMetadata = null
+}
+
+export async function leaveSandbox() {
+  if (!saveContext.userId || CLOUD_SAVE_SLOT_KEY === 'default') return
+  cloudWrites.cancel()
+  clearSessionHeartbeat()
+  clearSessionWatch()
+  useCloudSaveStore.setState({ remoteChecked: false })
+  try {
+    await releaseSessionLock(saveContext.userId)
+  } catch {
+    // A revoked or disconnected tester must still be able to leave.
+  }
+  selectSlot('default')
 }
 
 // pagehide allows no awaited work, so this is a fire-and-forget keepalive PATCH
 // built from cached state. The conditional filter makes it a no-op server-side
 // if another client already took the lock; the 2 min lease stays the fallback.
 function releaseSessionLockOnPageHide() {
-  if (!supabaseRestConfig || !lastKnownLockMetadata) return
+  if (isSaveBlocked() || !supabaseRestConfig || !lastKnownLockMetadata) return
   const { user, session } = useCloudSaveStore.getState()
   const accessToken = session?.access_token
   if (!user || !accessToken) return
-  if (readSessionLock(lastKnownLockMetadata).activeClientSessionId !== getClientSessionId()) return
+  const lock = readSessionLock(lastKnownLockMetadata)
+  if (lock.activeClientSessionId !== getClientSessionId() || !lock.activeClientHeartbeatAt) return
 
   const params = new URLSearchParams({
     user_id: `eq.${user.id}`,
     slot_key: `eq.${CLOUD_SAVE_SLOT_KEY}`,
     'metadata->>activeClientSessionId': `eq.${getClientSessionId()}`,
+    'metadata->>activeClientHeartbeatAt': `eq.${lock.activeClientHeartbeatAt}`,
   })
   void fetch(`${supabaseRestConfig.url}/rest/v1/cloud_saves?${params.toString()}`, {
     method: 'PATCH',
@@ -451,69 +572,71 @@ function releaseSessionLockOnPageHide() {
   })
 }
 
-// Optimistic single round trip: conditionally take/refresh the lock and read
-// the row back in one request. Falls back to fetch + write only when no row
-// matched (row missing, or held by another client — which then throws).
 async function assertExclusiveSession(userId: string): Promise<CloudSaveRow | null> {
-  if (!supabase) return null
-
-  const currentMetadata = lastKnownLockMetadata ?? {}
-  const { data, error } = await supabase
-    .from('cloud_saves')
-    .update({ metadata: sessionLockMetadataFrom(currentMetadata) })
-    .eq('user_id', userId)
-    .eq('slot_key', CLOUD_SAVE_SLOT_KEY)
-    .or(lockOwnershipFilter())
-    .select('*')
-
-  if (error) throw error
-  const row = (data as CloudSaveRow[] | null)?.[0]
-  if (row) {
-    rememberLockMetadata(row)
-    return row
-  }
-
   const remote = await fetchRemoteSave(userId)
-  if (isLockedByAnotherClient(remote)) {
-    throw new Error(ACTIVE_SESSION_ERROR)
-  }
-  return writeSessionLock(userId, remote)
+  return remote && writeSessionLock(userId, remote)
 }
 
-async function claimExclusiveSession(userId: string, revokeOtherSessions: boolean): Promise<void> {
-  if (revokeOtherSessions) {
-    const { error } = await supabase!.auth.signOut({ scope: 'others' })
-    if (error) throw error
+async function finishLogin(userId: string) {
+  if (!supabase) return
+  const { error } = await supabase.auth.signOut({ scope: 'others' })
+  if (error) throw error
+  // Never upload the login screen's (guest or previous account) stores.
+  // A fresh login always starts on the main save, even after a sandbox logout.
+  localOperation(() => clearSlotSelection(userId))
+  if (tabLifetime.aborted || isSaveBlocked()) return
+  if (CLOUD_SAVE_SLOT_KEY === 'default') {
+    const existing = await fetchRemoteSave(userId)
+    if (existing) await writeSessionLock(userId, existing, true)
   }
-  const existing = await fetchRemoteSave(userId)
-  await writeSessionLock(userId, existing, true)
+  if (!tabLifetime.aborted && !isSaveBlocked()) window.location.reload()
 }
 
-async function signOutLocalForExclusiveConflict(): Promise<void> {
-  clearSessionHeartbeat()
-  clearSessionWatch()
-  clearSyncRetry()
-  lastKnownLockMetadata = null
-  if (supabase) await supabase.auth.signOut({ scope: 'local' })
+async function completeLogin(userId: string) {
+  pendingLoginUserId = userId
+  try {
+    await finishLogin(userId)
+  } catch (error) {
+    if (isSaveBlocked()) return
+    if (error instanceof Error && error.message === ACTIVE_SESSION_ERROR) {
+      setExclusiveConflictState()
+      return
+    }
+    // Keep Supabase authenticated, but never expose the guest/old slot to play.
+    useCloudSaveStore.setState({
+      status: 'error',
+      authRetry: 'finish-login',
+      user: null,
+      session: null,
+      remoteChecked: false,
+      error: errorMessage(error),
+    })
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error && typeof error === 'object' && 'message' in error
+    ? String(error.message)
+    : String(error)
 }
 
 async function checkWatchedSession(): Promise<void> {
-  if (!watchedUserId) return
-
+  const userId = watchedUserId
+  if (!userId || isSaveBlocked()) return
   try {
-    const remote = await fetchRemoteSave(watchedUserId)
-    if (!isLockedByAnotherClient(remote)) return
-    setExclusiveConflictState()
-    await signOutLocalForExclusiveConflict()
+    const remote = await fetchRemoteSave(userId)
+    const now = await serverNow()
+    if (watchedUserId === userId && isLockedByAnotherClient(remote, now)) setExclusiveConflictState()
   } catch {
-    // Network/RLS errors should not kick the player out by themselves.
+    // An unavailable server or clock is not evidence of another owner.
   }
 }
 
 function handleWatchedRow(row: CloudSaveRow | null) {
-  if (!isLockedByAnotherClient(row)) return
-  setExclusiveConflictState()
-  void signOutLocalForExclusiveConflict()
+  if (row?.user_id !== saveContext.userId || row.slot_key !== CLOUD_SAVE_SLOT_KEY) return
+  const owner = readSessionLock(row.metadata).activeClientSessionId
+  // A delayed event must not evict the current owner.
+  if (owner && owner !== getClientSessionId()) void checkWatchedSession()
 }
 
 function startSessionWatch(userId: string) {
@@ -547,56 +670,73 @@ function startSessionWatch(userId: string) {
 function startSessionHeartbeat(userId: string) {
   clearSessionHeartbeat()
   sessionHeartbeatTimer = window.setInterval(() => {
-    assertExclusiveSession(userId).catch(() => {
+    if (tabLifetime.aborted || isSaveBlocked() || useCloudSaveStore.getState().status === 'syncing') return
+    assertExclusiveSession(userId).catch((error: unknown) => {
+      if (!(error instanceof Error) || error.message !== ACTIVE_SESSION_ERROR) return
+      if (watchedUserId !== userId) return
       setExclusiveConflictState()
-      void signOutLocalForExclusiveConflict()
     })
   }, CLOUD_SESSION_HEARTBEAT_MS)
 }
 
 function startExclusiveSessionMonitoring(userId: string) {
+  if (tabLifetime.aborted || isSaveBlocked() || watchedUserId === userId) return
   startSessionHeartbeat(userId)
   startSessionWatch(userId)
-  void checkWatchedSession()
-}
-
-function markAcceptedRemote(row: CloudSaveRow) {
-  localStorage.setItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY, remoteSaveToken(row))
 }
 
 function clearAcceptedRemote() {
-  localStorage.removeItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY)
+  saveStorage.removeItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY)
 }
 
 function isAcceptedRemote(row: CloudSaveRow): boolean {
-  return localStorage.getItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY) === remoteSaveToken(row)
-}
-
-function clearStalePendingRestore(row: CloudSaveRow) {
-  const pendingRestore = localStorage.getItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
-  if (pendingRestore && pendingRestore !== remoteSaveToken(row)) {
-    localStorage.removeItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
-  }
+  return saveStorage.getItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY) === remoteSaveToken(row)
 }
 
 function remoteSaveToken(row: CloudSaveRow): string {
-  return `${row.local_save_id}:${row.local_updated_at}`
+  const id = `${row.local_save_id}:${row.local_updated_at}`
+  const revision = progressRevision(row.save_data)
+  return revision ? id + ':' + revision : id
 }
 
-function applyRemoteSaveAndReload(row: CloudSaveRow) {
-  const remoteLastActiveAt = row.save_data.lastActiveAt
-    ?? Date.parse(row.local_updated_at || row.updated_at)
-  applyLocalSaveSnapshot({
-    ...row.save_data,
-    capturedAt: row.save_data.capturedAt || row.local_updated_at,
-    lastActiveAt: Number.isFinite(remoteLastActiveAt) ? remoteLastActiveAt : undefined,
-  })
-  markAcceptedRemote(row)
+function reloadRestoredSlot() {
+  // Restoration reloads the same account and slot. Do not race the new
+  // document's heartbeat with a pagehide PATCH releasing its own lease.
+  window.removeEventListener('pagehide', releaseSessionLockOnPageHide)
   window.location.reload()
 }
 
+function applyRemoteSaveAndReload(row: CloudSaveRow, restoreOffline: boolean, importBackup?: LocalSaveSnapshot) {
+  cloudWrites.cancel()
+  clearSyncRetry()
+  const restored = localOperation(() => {
+    assertValidRemote(row)
+    const remoteLastActiveAt = row.save_data.lastActiveAt
+      ?? Date.parse(row.local_updated_at || row.updated_at)
+    applyLocalSaveSnapshot({
+      ...row.save_data,
+      capturedAt: row.save_data.capturedAt || row.local_updated_at || row.updated_at,
+      lastActiveAt: Number.isFinite(remoteLastActiveAt) ? remoteLastActiveAt : undefined,
+    }, { acceptedToken: remoteSaveToken(row), restoreOffline, importBackup })
+    return true
+  })
+  if (!restored) return
+  useCloudSaveStore.setState({
+    status: 'syncing',
+    pendingRemote: null,
+    remoteUpdatedAt: row.updated_at,
+    localSnapshotAt: row.local_updated_at,
+    remoteChecked: false,
+    message: 'Restoring cloud save.',
+    error: null,
+  })
+  reloadRestoredSlot()
+}
+
 export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
+  reviewingImport: false,
   configured: isSupabaseConfigured,
+  authRetry: null,
   authMode: 'sign-in',
   recoveryEmail: null,
   status: isSupabaseConfigured ? 'idle' : 'error',
@@ -610,8 +750,11 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
   pendingRemote: null,
 
   init: async () => {
-    if (!supabase) return
-    if (localStorage.getItem(LOCAL_PLAY_KEY) === '1') {
+    const client = supabase
+    if (!client || isSaveBlocked()) return
+    const localPlay = localOperation(() => localStorage.getItem(LOCAL_PLAY_KEY))
+    if (localPlay === undefined) return
+    if (localPlay === '1') {
       set({
         status: 'signed-out',
         session: null,
@@ -622,17 +765,19 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       return
     }
     if (initPromise) return initPromise
+    if (exclusiveConflict || pendingLoginUserId || manualAuthInProgress || get().authMode === 'password-reset') return
 
-    initPromise = (async () => {
-      set({ status: 'loading', error: null })
-
-      const { data, error } = await supabase.auth.getSession()
-      if (error) {
-        set({ status: 'error', error: error.message })
+    // Defer the first call until the shared promise is assigned, even if
+    // getSession throws synchronously or a store subscriber re-enters init.
+    initPromise = Promise.resolve().then(async () => {
+      set({ status: 'loading', error: null, authRetry: null })
+      const { data, error } = await client.auth.getSession()
+      if (error) throw error
+      const session = data.session
+      if ((session?.user.id ?? null) !== saveContext.userId) {
+        window.location.reload()
         return
       }
-
-      const session = data.session
       set({
         status: authStatusFromSession(session),
         session,
@@ -641,51 +786,89 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       })
       if (session?.user) startExclusiveSessionMonitoring(session.user.id)
 
-      supabase.auth.onAuthStateChange((event, nextSession) => {
-        const previousUserId = get().user?.id ?? null
-        const nextUserId = nextSession?.user?.id ?? null
-        const userChanged = previousUserId !== nextUserId
-        const shouldClearPending = event === 'SIGNED_OUT' || userChanged
-        // Manual flows (sign in/up, OTP) claim the lock, monitor and pull
-        // themselves; reacting here too would race them and could reset
-        // remoteChecked after their pull already completed.
-        const explicitAuthFlow = manualAuthInProgress
-        const keepBusyStatus = !!nextSession?.user && (explicitAuthFlow || get().status === 'syncing')
-        set({
-          session: nextSession,
-          user: nextSession?.user ?? null,
-          status: keepBusyStatus ? get().status : authStatusFromSession(nextSession),
-          authMode: event === 'PASSWORD_RECOVERY' ? 'password-reset' : get().authMode,
-          pendingRemote: shouldClearPending ? null : get().pendingRemote,
-          remoteChecked: nextSession?.user && !userChanged ? get().remoteChecked : false,
+      if (!authListenerRegistered) {
+        client.auth.onAuthStateChange((event, nextSession) => {
+          if (tabLifetime.aborted || manualAuthInProgress || exclusiveConflict || pendingLoginUserId) return
+          if ((nextSession?.user.id ?? null) !== saveContext.userId) {
+            clearSessionHeartbeat()
+            clearSessionWatch()
+            clearSyncRetry()
+            set({ user: null, session: null, remoteChecked: false, pendingRemote: null })
+            window.location.reload()
+            return
+          }
+          const previousUserId = get().user?.id ?? null
+          const nextUserId = nextSession?.user?.id ?? null
+          const userChanged = previousUserId !== nextUserId
+          const shouldClearPending = event === 'SIGNED_OUT' || userChanged
+          const keepBusyStatus = !!nextSession?.user && get().status === 'syncing'
+          set({
+            session: nextSession,
+            user: nextSession?.user ?? null,
+            status: keepBusyStatus ? get().status : authStatusFromSession(nextSession),
+            authMode: event === 'PASSWORD_RECOVERY' ? 'password-reset' : get().authMode,
+            pendingRemote: shouldClearPending ? null : get().pendingRemote,
+            remoteChecked: nextSession?.user && !userChanged ? get().remoteChecked : false,
+          })
+          if (nextSession?.user) startExclusiveSessionMonitoring(nextSession.user.id)
+          else {
+            clearSessionHeartbeat()
+            clearSessionWatch()
+          }
+          if (nextSession?.user && userChanged) {
+            window.setTimeout(() => {
+              get().pullRemoteSave().catch((err: unknown) => {
+                set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
+              })
+            }, 0)
+          }
         })
-        if (nextSession?.user && !explicitAuthFlow) startExclusiveSessionMonitoring(nextSession.user.id)
-        else {
-          clearSessionHeartbeat()
-          clearSessionWatch()
-        }
-        if (nextSession?.user && !explicitAuthFlow && (userChanged || !get().remoteChecked)) {
-          window.setTimeout(() => {
-            get().pullRemoteSave().catch((err: unknown) => {
-              set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
-            })
-          }, 0)
-        }
-      })
+        authListenerRegistered = true
+      }
 
       if (session?.user) await get().pullRemoteSave()
-    })()
-
+    }).catch((error: unknown) => {
+      initPromise = null
+      set({ status: 'error', error: errorMessage(error), authRetry: 'init' })
+    })
     return initPromise
   },
 
-  setAuthMode: (authMode) => set({ authMode, message: null, error: null }),
+  retryAuth: async () => {
+    if (!supabase || manualAuthInProgress || isSaveBlocked()) return
+    if (get().authRetry === 'init') return get().init()
+    const userId = pendingLoginUserId
+    if (get().authRetry !== 'finish-login' || !userId) return
+    manualAuthInProgress = true
+    try {
+      set({ status: 'loading', error: null, authRetry: null })
+      const { data, error } = await supabase.auth.getSession()
+      if (error) throw error
+      if (data.session?.user.id !== userId) {
+        pendingLoginUserId = null
+        window.location.reload()
+        return
+      }
+      await completeLogin(userId)
+    } catch (error) {
+      set({ status: 'error', error: errorMessage(error), authRetry: 'finish-login' })
+    } finally {
+      manualAuthInProgress = false
+    }
+  },
+
+  setAuthMode: (authMode) => {
+    if (get().status === 'loading' || get().authMode === 'password-reset') return
+    recoveryAuth = null
+    set({ authMode, message: null, error: null, recoveryEmail: null })
+  },
 
   signInWithPassword: async (email, password) => {
     if (!supabase) return
     manualAuthInProgress = true
     try {
-      set({ status: 'loading', error: null, message: null })
+      pendingLoginUserId = null
+      set({ status: 'loading', error: null, message: null, authRetry: null })
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -695,14 +878,8 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
         return
       }
       if (data.session?.user) {
-        try {
-          await claimExclusiveSession(data.session.user.id, true)
-          startExclusiveSessionMonitoring(data.session.user.id)
-        } catch (err) {
-          await signOutLocalForExclusiveConflict()
-          set({ status: 'error', session: null, user: null, error: err instanceof Error ? err.message : String(err) })
-          return
-        }
+        await completeLogin(data.session.user.id)
+        return
       }
       set({
         status: authStatusFromSession(data.session),
@@ -711,7 +888,6 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
         authMode: 'sign-in',
         message: 'Login successful.',
       })
-      if (data.session?.user) await get().pullRemoteSave()
     } finally {
       manualAuthInProgress = false
     }
@@ -721,7 +897,8 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
     if (!supabase) return
     manualAuthInProgress = true
     try {
-      set({ status: 'loading', error: null, message: null })
+      pendingLoginUserId = null
+      set({ status: 'loading', error: null, message: null, authRetry: null })
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -731,14 +908,8 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
         return
       }
       if (data.session?.user) {
-        try {
-          await claimExclusiveSession(data.session.user.id, true)
-          startExclusiveSessionMonitoring(data.session.user.id)
-        } catch (err) {
-          await signOutLocalForExclusiveConflict()
-          set({ status: 'error', session: null, user: null, error: err instanceof Error ? err.message : String(err) })
-          return
-        }
+        await completeLogin(data.session.user.id)
+        return
       }
       set({
         status: authStatusFromSession(data.session),
@@ -749,85 +920,88 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
           ? 'Account created.'
           : 'Account created. Check your email to confirm before logging in.',
       })
-      if (data.session?.user) await get().pullRemoteSave()
     } finally {
       manualAuthInProgress = false
     }
   },
 
   requestPasswordRecovery: async (email) => {
-    if (!supabase) return
-    set({ status: 'loading', error: null, message: null })
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false },
-    })
-    if (error) {
-      set({ status: 'error', error: error.message })
-      return
+    if (!supabase || get().user || get().status === 'loading') return
+    pendingLoginUserId = null
+    set({ status: 'loading', error: null, message: null, authRetry: null })
+    try {
+      recoveryAuth ??= createRecoveryAuth()
+      const { error } = await recoveryAuth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false },
+      })
+      if (error) throw error
+      set({
+        status: 'signed-out',
+        authMode: 'password-recovery-verify',
+        recoveryEmail: email,
+        message: 'Recovery code sent. Check your email.',
+      })
+    } catch (error) {
+      set({ status: 'error', error: errorMessage(error) })
     }
-    set({
-      status: 'signed-out',
-      authMode: 'password-recovery-verify',
-      recoveryEmail: email,
-      message: 'Recovery code sent. Check your email.',
-    })
   },
 
   verifyRecoveryOtp: async (email, token) => {
-    if (!supabase) return
-    manualAuthInProgress = true
+    if (!recoveryAuth || get().authMode !== 'password-recovery-verify' ||
+        get().status === 'loading' || email !== get().recoveryEmail) return
     try {
       set({ status: 'loading', error: null, message: null })
-      const { data, error } = await supabase.auth.verifyOtp({
+      const { data, error } = await recoveryAuth.verifyOtp({
         email,
         token,
         type: 'email',
       })
-      if (error) {
-        set({ status: 'error', error: error.message })
-        return
-      }
-      if (data.session?.user) {
-        try {
-          await claimExclusiveSession(data.session.user.id, true)
-          startExclusiveSessionMonitoring(data.session.user.id)
-        } catch (err) {
-          await signOutLocalForExclusiveConflict()
-          set({ status: 'error', session: null, user: null, error: err instanceof Error ? err.message : String(err) })
-          return
-        }
-      }
+      if (error) throw error
+      if (!data.session?.user) throw new Error('Recovery session unavailable.')
       set({
-        status: authStatusFromSession(data.session),
-        session: data.session,
-        user: data.session?.user ?? null,
+        status: 'signed-out',
+        session: null,
+        user: null,
         authMode: 'password-reset',
         recoveryEmail: null,
         message: 'Code confirmed. Choose a new password.',
       })
-    } finally {
-      manualAuthInProgress = false
+    } catch (error) {
+      set({ status: 'error', error: errorMessage(error) })
     }
   },
 
   updatePassword: async (password) => {
-    if (!supabase) return
+    if (!supabase || get().status === 'loading') return
+    const auth = get().authMode === 'password-reset' && !get().user ? recoveryAuth : supabase.auth
+    if (!auth) return
     set({ status: 'loading', error: null, message: null })
-    const { error } = await supabase.auth.updateUser({ password })
-    if (error) {
-      set({ status: 'error', error: error.message })
+    try {
+      const { error } = await auth.updateUser({ password })
+      if (error) throw error
+    } catch (err) {
+      set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
       return
     }
     const userId = get().user?.id
-    if (userId) {
+    if (userId && userId === saveContext.userId) {
       try {
         await releaseSessionLock(userId)
       } catch {
         // Best effort; the lease expiry covers failures.
       }
     }
-    await supabase.auth.signOut({ scope: 'local' })
+    try {
+      const { error } = await auth.signOut({ scope: 'local' })
+      if (error) throw error
+      recoveryAuth = null
+    } catch (err) {
+      // Keep the reset gate closed until the temporary session is gone.
+      const reason = err instanceof Error ? err.message : String(err)
+      set({ status: 'error', error: `Password updated, but sign-out failed: ${reason}` })
+      return
+    }
     clearSessionHeartbeat()
     clearSessionWatch()
     clearSyncRetry()
@@ -869,55 +1043,52 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
     })
   },
 
-  pushLocalSave: async (force = false, providedLockedRow) => {
-    if (localStorage.getItem(LOCAL_PLAY_KEY) === '1') return
-    if (!force && (get().pendingRemote || !get().remoteChecked || get().status === 'syncing')) return
-    const user = get().user
-    if (!user) return
-
-    set({ status: 'syncing', error: null, message: null })
-    try {
-      // Callers that just locked the row (pullRemoteSave) pass it in so the
-      // push doesn't redo the lock round trips.
-      const lockedRow = providedLockedRow !== undefined
-        ? providedLockedRow
-        : await assertExclusiveSession(user.id)
-      markLocalSaveChanged()
-      const snapshot = captureLocalSaveSnapshot()
-      const row = await upsertSnapshot(user.id, snapshot, lockedRow)
-      clearAcceptedRemote()
-      clearSyncRetry()
-      set({
-        status: 'signed-in',
-        remoteUpdatedAt: row.updated_at,
-        localSnapshotAt: snapshot.capturedAt,
-        remoteChecked: true,
-        pendingRemote: null,
-        message: 'Cloud save updated.',
-      })
-    } catch (err) {
-      if (err instanceof Error && err.message === ACTIVE_SESSION_ERROR) {
-        await signOutLocalForExclusiveConflict()
-        setExclusiveConflictState()
-        return
-      }
-      set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
-      scheduleSyncRetry()
-    }
-  },
+  // Manual and forced requests both advance the deadline, never the guards.
+  pushLocalSave: async (): Promise<boolean> => canQueueSave() && cloudWrites.pushNow(),
 
   pullRemoteSave: async () => {
-    if (localStorage.getItem(LOCAL_PLAY_KEY) === '1') return
-    if (get().pendingRemote || get().status === 'syncing') return
+    if (!localOperation(() => localStorage.getItem(LOCAL_PLAY_KEY) !== '1'
+      && !saveStorage.getItem(OFFLINE_SYNC_PENDING_KEY))) return
+    if (get().pendingRemote || get().reviewingImport || get().status === 'syncing') return
     const user = get().user
-    if (!user) return
+    if (!user || user.id !== saveContext.userId) return
 
     set({ status: 'syncing', error: null, message: null })
     try {
       const remote = await assertExclusiveSession(user.id)
+      if (tabLifetime.aborted || isSaveBlocked() || get().user?.id !== user.id) return
+      if (localOperation(() => saveStorage.getItem(OFFLINE_SYNC_PENDING_KEY))) {
+        if (syncRetryAttempt > 0) scheduleSyncRetry()
+        set({ status: 'signed-in' })
+        return
+      }
+      if (reconcilingWrite && !remote) {
+        throw new Error('Concurrent save not yet available. Retrying.')
+      }
       clearSyncRetry()
-      const hadLocalUpdatedAt = getLocalSaveUpdatedAt() !== null
-      const local = captureLocalSaveSnapshot({ markChanged: false })
+      // A lost response must never cause an automatic replay of the replacement.
+      const pending = localOperation(pendingImport)
+      if (pending === undefined) return
+      if (pending) {
+        if (!remote) {
+          reconcilingWrite = true
+          throw new Error('Cannot verify pending import without the account save.')
+        }
+        if (remote.local_save_id === pending.id) {
+          applyRemoteSaveAndReload(remote, false, pending.backup)
+          return
+        }
+        if (remoteSaveToken(remote) !== pending.previousToken) reconcilingWrite = true
+        localOperation(() => saveStorage.removeItem(IMPORT_PENDING_KEY))
+        if (isSaveBlocked()) return
+      }
+      const current = localOperation(() => ({
+        hadLocalUpdatedAt: getLocalSaveUpdatedAt() !== null,
+        local: captureLocalSaveSnapshot({ markChanged: false }),
+      }))
+      if (!current) return
+      const { hadLocalUpdatedAt, local } = current
+      checkedRemoteToken = remote && remoteSaveToken(remote)
       if (!remote) {
         // Unblock the game first; the initial upload can finish in background.
         set({
@@ -926,45 +1097,51 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
           remoteChecked: true,
           pendingRemote: null,
         })
-        void get().pushLocalSave(true, null)
+        void get().pushLocalSave(true)
         return
       }
 
-      const remoteSnapshot = remote.save_data
-      const remoteSchemaVersion = Math.max(num(remote.save_schema_version), num(remoteSnapshot?.schemaVersion))
-      if (remoteSchemaVersion > SAVE_SCHEMA_VERSION) {
-        // Loading (or overwriting) a newer-schema save from an older client can
-        // corrupt it. Keep remoteChecked false so autosaves stay blocked too.
+      const remoteIsNewer = compareIso(remote.local_updated_at, local.capturedAt) > 0
+      const differentProgress = progressRevision(local) !== progressRevision(remote.save_data)
+      const meaningfulDifference = differentProgress || hasMeaningfulDifference(local, remote.save_data)
+      // A restore replaces both markers in its own transaction. Never clear
+      // the previous marker first, even if it belongs to an older revision.
+      if (!reconcilingWrite && (
+        (!hadLocalUpdatedAt && (!meaningfulDifference || isFreshLocalSave(local)))
+        || (remoteIsNewer && !meaningfulDifference)
+      )) {
+        applyRemoteSaveAndReload(remote, false)
+        return
+      }
+
+      const markers = localOperation(() => {
+        const pending = saveStorage.getItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
+        const acceptedRemote = isAcceptedRemote(remote)
+        if (pending && pending !== checkedRemoteToken) saveStorage.removeItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
+        return { acceptedRemote, restoreOfflinePending: pending === checkedRemoteToken && acceptedRemote }
+      })
+      if (!markers) return
+      const { acceptedRemote, restoreOfflinePending } = markers
+
+      // A competing insert may differ only in fields our summary omits.
+      // Neither timestamps nor the normal grace period authorize replacing it.
+      if (reconcilingWrite) {
+        reconcilingWrite = false
         set({
-          status: 'error',
+          status: 'signed-in',
+          pendingRemote: remote,
           remoteUpdatedAt: remote.updated_at,
           localSnapshotAt: local.capturedAt,
-          remoteChecked: false,
-          pendingRemote: null,
-          error: 'Cloud save was created by a newer game version. Update this device to keep syncing.',
+          remoteChecked: true,
+          message: 'Cloud progress changed during upload. Choose which one to keep.',
         })
         return
       }
-      const acceptedRemote = isAcceptedRemote(remote)
       const localIsNewer = compareIso(local.capturedAt, remote.local_updated_at) > 0
-      const remoteIsNewer = compareIso(remote.local_updated_at, local.capturedAt) > 0
       const timestampGapMs = Math.abs(compareIso(local.capturedAt, remote.local_updated_at))
       const withinConflictGrace = timestampGapMs <= CLOUD_SAVE_CONFLICT_GRACE_MS
-      const restoreRemoteUpdatedAt = localStorage.getItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
-      const restoreOfflinePending = restoreRemoteUpdatedAt === remoteSaveToken(remote) && acceptedRemote
-      const meaningfulDifference = hasMeaningfulDifference(local, remoteSnapshot)
-      clearStalePendingRestore(remote)
 
-      if (!hadLocalUpdatedAt && !meaningfulDifference) {
-        applyRemoteSaveAndReload(remote)
-        return
-      }
-
-      if (!hadLocalUpdatedAt && meaningfulDifference) {
-        if (isFreshLocalSave(local)) {
-          applyRemoteSaveAndReload(remote)
-          return
-        }
+      if (!hadLocalUpdatedAt || (differentProgress && !acceptedRemote)) {
         set({
           status: 'signed-in',
           pendingRemote: remote,
@@ -976,10 +1153,8 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
         return
       }
 
-      if (localIsNewer && (restoreOfflinePending || (acceptedRemote && !meaningfulDifference) || (withinConflictGrace && !meaningfulDifference))) {
-        localStorage.removeItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
-        // Local wins: unblock the game and push in background with the row
-        // this pull already locked.
+      // Only the offline flow may release a matching restoration marker.
+      if (localIsNewer && !restoreOfflinePending && (acceptedRemote || (withinConflictGrace && !meaningfulDifference))) {
         set({
           status: 'signed-in',
           remoteUpdatedAt: remote.updated_at,
@@ -987,7 +1162,7 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
           remoteChecked: true,
           pendingRemote: null,
         })
-        void get().pushLocalSave(true, remote)
+        void get().pushLocalSave(true)
         return
       }
 
@@ -1000,11 +1175,6 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
           pendingRemote: null,
           message: 'Cloud save is up to date.',
         })
-        return
-      }
-
-      if (remoteIsNewer && !meaningfulDifference) {
-        applyRemoteSaveAndReload(remote)
         return
       }
 
@@ -1021,8 +1191,7 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
       }
 
       if (localIsNewer) {
-        if (restoreOfflinePending || !meaningfulDifference) {
-          localStorage.removeItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)
+        if (!meaningfulDifference) {
           set({
             status: 'signed-in',
             remoteUpdatedAt: remote.updated_at,
@@ -1030,7 +1199,7 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
             remoteChecked: true,
             pendingRemote: null,
           })
-          void get().pushLocalSave(true, remote)
+          void get().pushLocalSave(true)
           return
         }
         set({
@@ -1053,53 +1222,242 @@ export const useCloudSaveStore = create<CloudSaveStore>((set, get) => ({
         message: 'Cloud save is up to date.',
       })
     } catch (err) {
+      if (tabLifetime.aborted || isSaveBlocked() || get().user?.id !== user.id) return
       if (err instanceof Error && err.message === ACTIVE_SESSION_ERROR) {
-        await signOutLocalForExclusiveConflict()
         setExclusiveConflictState()
         return
       }
-      set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
       scheduleSyncRetry()
+      set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
+    } finally {
+      if (!isSaveBlocked()) cloudWrites.resume()
     }
   },
 
   chooseLocal: async () => {
     const overwritten = get().pendingRemote
-    if (overwritten) {
-      try {
-        localStorage.setItem(CLOUD_OVERWRITTEN_BACKUP_KEY, JSON.stringify(overwritten))
-      } catch {
-        // Best-effort backup; quota errors must not block the user's choice.
+    if (!overwritten || !canResolveConflict(overwritten)) return
+    const backedUp = localOperation(() => {
+      assertValidRemote(overwritten)
+      const backup = JSON.stringify(overwritten)
+      saveStorage.setItem(CLOUD_OVERWRITTEN_BACKUP_KEY, backup)
+      if (saveStorage.getItem(CLOUD_OVERWRITTEN_BACKUP_KEY) !== backup) {
+        throw new Error('Could not verify the cloud save backup.')
       }
-    }
-    clearAcceptedRemote()
+      clearAcceptedRemote()
+      return true
+    })
+    if (!backedUp) return
+    set({ pendingRemote: null })
     await get().pushLocalSave(true)
   },
 
   chooseRemote: async () => {
     const remote = get().pendingRemote
-    if (!remote) return
-    const remoteLastActiveAt = remote.save_data.lastActiveAt
-      ?? Date.parse(remote.local_updated_at || remote.updated_at)
-    localStorage.removeItem(LOCAL_PLAY_KEY)
-    localStorage.setItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY, remoteSaveToken(remote))
-    markAcceptedRemote(remote)
-    set({
-      status: 'syncing',
-      pendingRemote: null,
-      remoteUpdatedAt: remote.updated_at,
-      localSnapshotAt: remote.local_updated_at,
-      remoteChecked: false,
-      message: 'Restoring cloud save.',
-      error: null,
-    })
-    applyLocalSaveSnapshot({
-      ...remote.save_data,
-      capturedAt: remote.save_data.capturedAt || remote.local_updated_at,
-      lastActiveAt: Number.isFinite(remoteLastActiveAt) ? remoteLastActiveAt : undefined,
-    })
-    window.location.reload()
+    if (!remote || !canResolveConflict(remote)) return
+    applyRemoteSaveAndReload(remote, true)
   },
 
   clearMessage: () => set({ message: null, error: null }),
 }))
+
+// saveContext (account + slot) is immutable for this document. Switching
+// contexts reloads it; no snapshot or lock is carried by a queued request.
+let checkedRemoteToken: string | null = null
+let reconcilingWrite = false
+let syncPaused = false
+
+function writableContext() {
+  const cloud = useCloudSaveStore.getState()
+  return !!cloud.user && cloud.user.id === saveContext.userId && cloud.remoteChecked
+    && localOperation(() => localStorage.getItem(LOCAL_PLAY_KEY) !== '1'
+      && !saveStorage.getItem(OFFLINE_SYNC_PENDING_KEY)
+      && !saveStorage.getItem(CLOUD_RESTORE_OFFLINE_PENDING_KEY)) === true
+}
+
+function canResolveConflict(remote: CloudSaveRow) {
+  return writableContext() && remote.user_id === saveContext.userId
+    && remote.slot_key === CLOUD_SAVE_SLOT_KEY && useCloudSaveStore.getState().status !== 'syncing'
+}
+
+function canQueueSave() {
+  const cloud = useCloudSaveStore.getState()
+  return !cloud.reviewingImport && !cloud.pendingRemote && writableContext()
+}
+
+let review: {
+  source: ImportSource
+  entries: LocalSaveSnapshot['entries']
+  current: LocalSaveSnapshot
+  token: string
+} | null = null
+
+function canImport() {
+  const cloud = useCloudSaveStore.getState()
+  return CLOUD_SAVE_SLOT_KEY === 'default' && cloud.status === 'signed-in' &&
+    !cloud.pendingRemote && !syncRetryTimer && !reconcilingWrite && writableContext()
+}
+
+export function previewImport(source: ImportSource) {
+  if (review || syncPaused || !checkedRemoteToken || !canImport()) return 'busy' as const
+  try {
+    const entries = readSource(source)
+    const current = captureLocalSaveSnapshot({ markChanged: false })
+    review = { source, entries, current, token: checkedRemoteToken }
+    useCloudSaveStore.setState({ reviewingImport: true })
+    return { current: saveSummary(current), incoming: saveSummary({ ...current, entries }) }
+  } catch {
+    return 'invalid' as const
+  }
+}
+
+export function cancelImport() {
+  if (!review || useCloudSaveStore.getState().status === 'syncing') return
+  review = null
+  useCloudSaveStore.setState({ reviewingImport: false })
+}
+
+export async function confirmImport(ownsGuest: boolean): Promise<'failed' | 'changed' | 'busy' | 'done'> {
+  const draft = review
+  const userId = saveContext.userId
+  if (!draft || !userId || (draft.source === 'guest' && !ownsGuest) || !canImport()) return 'busy'
+  const { setState: set, getState: get } = useCloudSaveStore
+  set({ status: 'syncing' })
+  let staged = false
+  try {
+    const remote = await assertExclusiveSession(userId)
+    const now = await serverNow()
+    if (tabLifetime.aborted || get().user?.id !== userId || !writableContext()) return 'busy'
+    if (!remote || remote.user_id !== userId || remote.slot_key !== 'default' || remoteSaveToken(remote) !== draft.token) {
+      reconcilingWrite = true
+      return 'changed'
+    }
+    let entries
+    try { entries = readSource(draft.source) } catch { return 'changed' }
+    const current = captureLocalSaveSnapshot({ markChanged: false })
+    const same = (a: LocalSaveSnapshot['entries'], b: LocalSaveSnapshot['entries']) =>
+      Object.values(SAVE_KEYS).every(key => a[key] === b[key])
+    if (!same(entries, draft.entries) || !same(current.entries, draft.current.entries)) return 'changed'
+
+    const snapshot = { ...current, entries, localSaveId: crypto.randomUUID(),
+      capturedAt: new Date().toISOString(), lastActiveAt: Date.now() }
+    assertValidSnapshot(snapshot)
+    stageImport(snapshot.localSaveId, draft.token, current)
+    staged = true
+    const saved = await upsertSnapshot(userId, snapshot, remote, now)
+    if (tabLifetime.aborted || get().user?.id !== userId || isSaveBlocked()) return 'busy'
+    if (saved.local_save_id !== snapshot.localSaveId) throw new RemoteChangedError()
+    applyRemoteSaveAndReload(saved, false, current)
+    return 'done'
+  } catch (error) {
+    if (error instanceof Error && error.message === ACTIVE_SESSION_ERROR) setExclusiveConflictState()
+    if (!staged && !reconcilingWrite) return 'failed'
+    return 'changed'
+  } finally {
+    if (!tabLifetime.aborted && !isSaveBlocked() && get().user?.id === userId) {
+      if (staged || reconcilingWrite) {
+        review = null
+        if (get().reviewingImport && get().remoteChecked) {
+          set({ reviewingImport: false, status: 'signed-in', remoteChecked: false })
+          void get().pullRemoteSave()
+        }
+      } else {
+        set({ status: 'signed-in' })
+      }
+    }
+  }
+}
+
+async function writeLocalSave(): Promise<boolean> {
+  const { getState: get, setState: set } = useCloudSaveStore
+  const user = get().user
+  if (!user || !canQueueSave()) return false
+  set({ status: 'syncing', error: null, message: null })
+  try {
+    const lockedRow = await assertExclusiveSession(user.id)
+    const now = await serverNow()
+    if (isSaveBlocked() || get().user?.id !== user.id) return false
+    if (syncPaused || !canQueueSave()) {
+      if (!isSaveBlocked()) set({ status: 'signed-in' })
+      return false
+    }
+    // A queued push can outlive the lock taken by pull or the conflict dialog.
+    // Reconcile a changed row (including a concurrent insert) before writing.
+    if ((lockedRow && remoteSaveToken(lockedRow)) !== checkedRemoteToken) {
+      throw new RemoteChangedError()
+    }
+    const snapshot = localOperation(() => {
+      markLocalSaveChanged()
+      const current = captureLocalSaveSnapshot()
+      assertValidSnapshot(current)
+      return current
+    })
+    if (!snapshot) return false
+    const row = await upsertSnapshot(user.id, snapshot, lockedRow, now)
+    if (tabLifetime.aborted || isSaveBlocked() || get().user?.id !== user.id) return false
+    const acknowledged = remoteSaveToken(row)
+    checkedRemoteToken = acknowledged
+    // A later local tick is safe to resume only against the exact acknowledged
+    // remote revision. A different cursor must still prompt on the next pull.
+    localOperation(() => saveStorage.setItem(CLOUD_ACCEPTED_REMOTE_UPDATED_AT_KEY, acknowledged))
+    if (isSaveBlocked()) return false
+    clearSyncRetry()
+    set({
+      status: 'signed-in',
+      remoteUpdatedAt: row.updated_at,
+      localSnapshotAt: snapshot.capturedAt,
+      message: 'Cloud save updated.',
+    })
+    return true
+  } catch (err) {
+    if (tabLifetime.aborted || isSaveBlocked() || get().user?.id !== user.id) return false
+    if (err instanceof Error && err.message === ACTIVE_SESSION_ERROR) {
+      setExclusiveConflictState()
+      return false
+    }
+    if (isUniqueViolation(err) || err instanceof RemoteChangedError) {
+      // Re-enter the normal pull while the scheduler still owns the batch.
+      // If the read fails, keep the fence across retries and offline previews.
+      reconcilingWrite = true
+      set({ status: 'signed-in', remoteChecked: false })
+      if (localOperation(() => saveStorage.getItem(OFFLINE_SYNC_PENDING_KEY))) scheduleSyncRetry()
+      else await get().pullRemoteSave()
+      return false
+    }
+    scheduleSyncRetry()
+    set({ status: 'error', error: err instanceof Error ? err.message : String(err) })
+    return false
+  }
+}
+
+const cloudWrites = createCloudSaveScheduler({
+  now: () => Date.now(),
+  setTimer: (callback, delay) => window.setTimeout(callback, delay),
+  clearTimer: id => window.clearTimeout(id),
+  markLocalChanged: () => localOperation(markLocalSaveChanged),
+  canPush: () => syncRetryTimer === null && useCloudSaveStore.getState().status === 'signed-in' && canQueueSave(),
+  push: writeLocalSave,
+})
+
+tabLifetime.addEventListener('abort', () => {
+  // The independent pagehide keepalive still needs the user and cached lease.
+  clearSessionHeartbeat()
+  clearSyncRetry()
+  clearSessionWatch()
+  cloudWrites.cancel()
+}, { once: true })
+
+useCloudSaveStore.subscribe((cloud, previous) => {
+  if (cloud.user?.id !== previous.user?.id) cloudWrites.cancel()
+})
+
+export function requestCloudSave(priority: CloudSavePriority = 'regular') {
+  if (canQueueSave()) cloudWrites.request(priority)
+}
+
+export function setCloudSavePaused(paused: boolean) {
+  syncPaused = paused
+  cloudWrites.setPaused(paused)
+}
+
+bindCriticalSave(() => requestCloudSave('critical'))

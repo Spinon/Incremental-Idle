@@ -1,17 +1,16 @@
+import { getTargetEquipKey } from '../modules/loot/equipment'
+import { useHeroStats } from '../lib/heroDerived'
 import { useState } from 'react'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useHeroStore } from '../store/heroStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
-import { getEquipmentBonuses, ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
+import { ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
 import { chestOpenSeconds } from '../formulas/chests'
-import { getDerivedStats } from '../formulas/derived'
 import { treasureMaxWeaponTier } from '../formulas/weapons'
 import { cn } from '../lib/utils'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
 import { useConsumableById } from '../lib/consumables'
 import type { Item, ItemRarity, EquipmentKey, EquipmentSlots, ItemStats, AutoConsumableConfig, Consumable, ConsumableEffect, TreasureChest } from '../types/item'
-import SpellbookPanel from './SpellbookPanel'
 import WeaponsPanel from './WeaponsPanel'
 import {
   HeadIcon, ShoulderIcon, ChestIcon, GlovesIcon, LegsIcon, FeetIcon, AccIcon,
@@ -172,15 +171,6 @@ function itemDisplayName(item: Item, isEn: boolean): string {
 }
 
 // ─── Comparison helpers ───────────────────────────────────────────────────────
-
-const ACC_KEYS_ORDERED: EquipmentKey[] = ['acc1', 'acc2', 'acc3']
-
-/** Which equipment key would this inventory item displace? */
-function getTargetEquipKey(item: Item, equipment: EquipmentSlots): EquipmentKey {
-  if (item.slot !== 'acc') return item.slot as EquipmentKey
-  const emptyAcc = ACC_KEYS_ORDERED.find(k => !equipment[k])
-  return emptyAcc ?? 'acc1'
-}
 
 type StatRow = {
   key: keyof ItemStats
@@ -964,7 +954,7 @@ function ChestOpeningPanel({
   )
 }
 
-export default function InventoryPanel({ section }: { section?: 'equips' | 'consumables' } = {}) {
+export default function InventoryPanel({ section }: { section: 'equips' | 'consumables' }) {
   const inventory          = useInventoryStore(s => s.inventory)
   const equipment          = useInventoryStore(s => s.equipment)
   const maxSlots           = useInventoryStore(s => s.maxSlots)
@@ -998,11 +988,9 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   const toggleSellSelection = useInventoryStore(s => s.toggleSellSelection)
   const confirmSale        = useInventoryStore(s => s.confirmSale)
 
-  const attrs          = useHeroStore(s => s.attributes)
   const gold           = useHeroStore(s => s.gold)
   const spendGold      = useHeroStore(s => s.spendGold)
   const earnGold       = useHeroStore(s => s.earnGold)
-  const heroLevel      = useHeroStore(s => s.level)
   const setActiveTab   = useUIStore(s => s.setActiveTab)
   const lang           = useSettingsStore(s => s.lang)
   const isEn           = lang === 'en'
@@ -1040,7 +1028,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   }
 
   // ── Equipment stat totals ──
-  const equipBonuses    = getEquipmentBonuses(equipment)
+  const { equipBonuses, derived: derivedForChest } = useHeroStats()
   const hasEquipBonuses =
     Object.entries(equipBonuses).some(([k, v]) => k !== 'attrBonus' && (v as number) !== 0) ||
     Object.keys(equipBonuses.attrBonus).length > 0
@@ -1061,8 +1049,6 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   })
 
   // ── Handlers ──
-  const partyAttributesForChest = usePartyEffectiveAttributes(attrs, heroLevel)
-  const derivedForChest = getDerivedStats(partyAttributesForChest, equipBonuses, heroLevel)
   const openSeconds = openingChest
     ? chestOpenSeconds(openingChest, derivedForChest.goldEfficiency, derivedForChest.dropChance)
     : 0
@@ -1236,7 +1222,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   return (
     <div id="inventory-panel" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 p-4">
       {/* Header + Equipment+Inventory body — hidden when showing consumables only */}
-      {(!section || section === 'equips') && <>
+      {section === 'equips' && <>
       <div className="flex items-center gap-3 mb-4">
         <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold">
           {isEn ? 'Equipment & Inventory' : 'Equipamento & Inventário'}
@@ -1412,18 +1398,8 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
 
       </>}
 
-      {/* ─── Spellbook section ───────────────────────────────────────────── */}
-      {!section && (
-        <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
-          <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold mb-3">
-            {isEn ? 'Spellbook' : 'Grimório'}
-          </p>
-          <SpellbookPanel />
-        </div>
-      )}
-
       {/* ─── Consumables section ─────────────────────────────────────────── */}
-      {(!section || section === 'consumables') && <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+      {section === 'consumables' && <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
         {/* Header: label + quickslots */}
         <div className="flex items-center gap-3 mb-3 flex-wrap">
           <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold shrink-0">

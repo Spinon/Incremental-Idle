@@ -1,27 +1,19 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import { immer } from 'zustand/middleware/immer'
-import type { Item, ItemRarity, EquipSlot, EquipmentSlots, EquipmentKey, AutoConsumableConfig, Consumable, TreasureChest } from '../types/item'
+import { persist, immer } from './sessionStore'
+import type { Item, ItemRarity, EquipmentSlots, EquipmentKey, AutoConsumableConfig, Consumable, TreasureChest } from '../types/item'
 import type { EquippedWeapons, WeaponHand, WeaponMaterials, WeaponProgress, WeaponType } from '../types/weapon'
 import {
   canEquipWeapon,
   createWeaponProgress,
   enforceWeaponLoadout,
-  equippedWeaponTypes,
-  hasWeaponMaterial,
-  isWeaponAtForgeCap,
   normalizeEquippedWeapons,
   normalizeWeaponProgress,
-  weaponForgeCost,
-  weaponForgeMaterialTier,
-  weaponMaterialSpendPlan,
-  weaponMaxLevelForTier,
-  weaponXpForLevel,
-  WEAPON_MAX_TIER,
   WEAPON_TYPES,
 } from '../formulas/weapons'
-import { MAX_CHEST_STACKS, chestBracket } from '../formulas/chests'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './save'
+import { forgeWeapon, grantWeaponXp } from '../modules/loot/weapons'
+import { stackChest } from '../formulas/chests'
+import { getTargetEquipKey, isUpgrade, optimizeLoadout, sellPrice } from '../modules/loot/equipment'
+import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
 import { requestCriticalCloudSave } from '../lib/cloudAutosave'
 
 const BASE_SLOTS      = 12
@@ -30,70 +22,7 @@ const EXPAND_BASE     = 50
 export const MAX_CONSUMABLES = 100
 const QUICKSLOT_COUNT = 4
 
-const ACC_KEYS: EquipmentKey[] = ['acc1', 'acc2', 'acc3']
-const NON_ACC_KEYS: EquipmentKey[] = ['head', 'shoulder', 'chest', 'gloves', 'legs', 'feet']
-
-const RARITY_RANK: Record<ItemRarity, number> = { common: 1, uncommon: 2, rare: 3, epic: 4, set: 5, unique: 6 }
-
-/**
- * Stacks a chest into the window honoring the MAX_CHEST_STACKS cap.
- * Same rarity + same 10-level bracket → stack (level keeps the highest).
- * At the cap with no matching stack, merges into the closest stack
- * (same rarity preferred, then nearest level).
- */
-function stackChest(chests: TreasureChest[], chest: TreasureChest): void {
-  const qty = Math.max(1, chest.qty)
-  let target = chests.find(c => c.rarity === chest.rarity && chestBracket(c.level) === chestBracket(chest.level))
-
-  if (!target && chests.length >= MAX_CHEST_STACKS) {
-    const sameRarity = chests.filter(c => c.rarity === chest.rarity)
-    const pool = sameRarity.length > 0 ? sameRarity : chests
-    target = pool.reduce((best, c) =>
-      Math.abs(c.level - chest.level) < Math.abs(best.level - chest.level) ? c : best,
-    )
-  }
-
-  if (target) {
-    target.qty += qty
-    // Only lift the stack level within the same rarity (cross-rarity merges
-    // at the cap keep the stack's identity).
-    if (target.rarity === chest.rarity) target.level = Math.max(target.level, chest.level)
-    return
-  }
-  chests.push({ ...chest, qty })
-}
-const SELL_MULT:   Record<ItemRarity, number> = { common: 1, uncommon: 3, rare: 8, epic: 20, set: 35, unique: 60 }
-
-/**
- * Normalized weights per stat — each unit contributes proportionally.
- * Rarity dominates the score (×10000), then level (×50), then actual stat power.
- */
-const STAT_SCORE_WEIGHT: Record<string, number> = {
-  atk: 3, def: 2, hp: 0.15, atkSpeed: 55, magicDamage: 2.5,
-  vision: 0.4, moveSpeed: 80, dropChance: 250, goldMult: 45, xpBonus: 45,
-}
-
-function statScore(item: Item): number {
-  let s = 0
-  for (const [k, v] of Object.entries(item.stats)) {
-    s += (v as number) * (STAT_SCORE_WEIGHT[k] ?? 1)
-  }
-  // Set bonus: estimate with 3 set items equipped as baseline
-  if (item.rarity === 'set' && item.setBonus) {
-    s += item.setBonus.value * 3 * (STAT_SCORE_WEIGHT[item.setBonus.stat] ?? 1)
-  }
-  // Unique attr bonus: each primary attribute point ≈ 20 score units
-  if (item.attrBonus) {
-    for (const v of Object.values(item.attrBonus)) s += (v as number) * 20
-  }
-  return s
-}
-
-function itemScore(item: Item):  number {
-  return RARITY_RANK[item.rarity] * 10000 + item.level * 50 + statScore(item)
-}
-/** Exported so UI components show the exact price the store will pay. */
-export function sellPrice(item: Item): number { return Math.max(1, Math.floor(item.level * SELL_MULT[item.rarity])) }
+export { sellPrice }
 
 export interface AutoSellConfig {
   enabled:  boolean
@@ -122,6 +51,7 @@ interface InventoryStore {
   chests:       TreasureChest[]
   openingChest: TreasureChest | null
   chestProgressMs: number
+  chestRng?: readonly number[]
   autoOpenNextChest: boolean
   /** IDs of consumables assigned to quickslots 0-3 (null = empty slot). */
   quickslots:   (string | null)[]
@@ -200,6 +130,7 @@ export const useInventoryStore = create<InventoryStore>()(
       chests:          [],
       openingChest:    null,
       chestProgressMs: 0,
+      chestRng: undefined,
       autoOpenNextChest: false,
       quickslots:      Array(QUICKSLOT_COUNT).fill(null) as (string | null)[],
       consumableAutoSlots: Array.from({ length: QUICKSLOT_COUNT }, () => ({ ...DEFAULT_CONSUMABLE_AUTO })),
@@ -230,19 +161,10 @@ export const useInventoryStore = create<InventoryStore>()(
         if (idx === -1) return
         const item = st.inventory[idx]
 
-        let key: EquipmentKey
-        if (item.slot === 'acc') {
-          const emptyAcc = ACC_KEYS.find(k => !st.equipment[k])
-          key = emptyAcc ?? 'acc1'
-        } else {
-          key = item.slot as EquipmentKey
-        }
-
+        const key = getTargetEquipKey(item, st.equipment)
         const displaced = st.equipment[key]
         st.inventory.splice(idx, 1)
-        if (displaced && st.inventory.length < st.maxSlots) {
-          st.inventory.push(displaced)
-        }
+        if (displaced) st.inventory.push(displaced)
         st.equipment[key] = item
       }),
 
@@ -339,7 +261,7 @@ export const useInventoryStore = create<InventoryStore>()(
           stackChest(st.chests, chest)
           if (st.autoOpenNextChest && !st.openingChest && st.chests.length > 0) {
             const nextChest = st.chests[0]
-            st.openingChest = { ...nextChest, id: `${nextChest.id}_open_${Date.now()}`, qty: 1 }
+            st.openingChest = { ...nextChest, id: `${nextChest.id}_open_${nextChest.qty}`, qty: 1 }
             st.chestProgressMs = 0
             nextChest.qty -= 1
             if (nextChest.qty <= 0) st.chests.shift()
@@ -355,7 +277,7 @@ export const useInventoryStore = create<InventoryStore>()(
           const idx = st.chests.findIndex(c => c.id === chestId)
           if (idx === -1) return
           const chest = st.chests[idx]
-          st.openingChest = { ...chest, id: `${chest.id}_open_${Date.now()}`, qty: 1 }
+          st.openingChest = { ...chest, id: `${chest.id}_open_${chest.qty}`, qty: 1 }
           st.chestProgressMs = 0
           chest.qty -= 1
           if (chest.qty <= 0) st.chests.splice(idx, 1)
@@ -370,7 +292,7 @@ export const useInventoryStore = create<InventoryStore>()(
         set((st) => {
           if (st.openingChest || st.chests.length === 0) return
           const chest = st.chests[0]
-          st.openingChest = { ...chest, id: `${chest.id}_open_${Date.now()}`, qty: 1 }
+          st.openingChest = { ...chest, id: `${chest.id}_open_${chest.qty}`, qty: 1 }
           st.chestProgressMs = 0
           chest.qty -= 1
           if (chest.qty <= 0) st.chests.shift()
@@ -426,32 +348,10 @@ export const useInventoryStore = create<InventoryStore>()(
       }),
 
       grantWeaponXp: (amount) => {
-        let leveledUp = false
-        set((st) => {
-          st.weaponProgress = normalizeWeaponProgress(st.weaponProgress)
-          st.equippedWeapons = normalizeEquippedWeapons(st.equippedWeapons)
-          const equipped = equippedWeaponTypes(st.equippedWeapons)
-          if (equipped.length === 0) return
-
-          for (const [slotIndex, type] of equipped.entries()) {
-            const p = st.weaponProgress[type]
-            if (isWeaponAtForgeCap(p)) continue
-            const share = equipped.length === 1 ? 1 : (slotIndex === 0 ? 0.75 : 0.55)
-            p.xp += Math.max(1, Math.round(amount * share))
-
-            while (p.xp >= p.xpToNext && p.level < p.maxLevel) {
-              p.xp -= p.xpToNext
-              p.level += 1
-              p.xpToNext = weaponXpForLevel(p.level, p.tier)
-              leveledUp = true
-            }
-            if (p.level >= p.maxLevel) {
-              p.level = p.maxLevel
-              p.xp = 0
-              p.xpToNext = weaponXpForLevel(p.level, p.tier)
-            }
-          }
-        })
+        const result = grantWeaponXp(get(), amount)
+        if (!result) return
+        const { leveledUp, ...next } = result
+        set(next)
         if (leveledUp) requestCriticalCloudSave()
       },
 
@@ -464,26 +364,11 @@ export const useInventoryStore = create<InventoryStore>()(
       },
 
       forgeWeapon: (type) => {
-        let forged = false
-        set((st) => {
-          st.weaponProgress = normalizeWeaponProgress(st.weaponProgress)
-          const p = st.weaponProgress[type]
-          if (!p || p.tier >= WEAPON_MAX_TIER || !isWeaponAtForgeCap(p)) return
-          const materialTier = weaponForgeMaterialTier(p)
-          const cost = weaponForgeCost(p)
-          if (!hasWeaponMaterial(st.weaponMaterials, materialTier, cost)) return
-
-          for (const spend of weaponMaterialSpendPlan(st.weaponMaterials, materialTier, cost)) {
-            st.weaponMaterials[spend.tier] = Math.max(0, (st.weaponMaterials[spend.tier] ?? 0) - spend.count)
-          }
-          p.tier += 1
-          p.maxLevel = weaponMaxLevelForTier(p.tier)
-          p.xp = 0
-          p.xpToNext = weaponXpForLevel(p.level, p.tier)
-          forged = true
-        })
-        if (forged) requestCriticalCloudSave()
-        return forged
+        const next = forgeWeapon(get(), type)
+        if (!next) return false
+        set(next)
+        requestCriticalCloudSave()
+        return true
       },
 
       setSellMode: (v) => set((st) => {
@@ -511,65 +396,9 @@ export const useInventoryStore = create<InventoryStore>()(
         return gold
       },
 
-      isItemUpgrade: (item) => {
-        const { equipment } = get()
-        if (item.slot === 'acc') {
-          // Upgrade if any acc slot is empty or item beats worst equipped acc
-          const accItems = (['acc1', 'acc2', 'acc3'] as const)
-            .map(k => equipment[k])
-            .filter(Boolean) as Item[]
-          if (accItems.length < 3) return true
-          const worstScore = Math.min(...accItems.map(itemScore))
-          return itemScore(item) > worstScore
-        }
-        const equipped = equipment[item.slot as keyof typeof equipment]
-        if (!equipped) return true
-        return itemScore(item) > itemScore(equipped as Item)
-      },
-
-      optimizeEquipment: () => set((st) => {
-        // ── Non-acc slots ─────────────────────────────────────────────────
-        for (const key of NON_ACC_KEYS) {
-          const slotType = key as EquipSlot
-          const candidates = st.inventory.filter(i => i.slot === slotType)
-          const current    = st.equipment[key]
-          if (candidates.length === 0) continue
-
-          const pool = [...candidates, ...(current ? [current] : [])]
-          pool.sort((a, b) => itemScore(b) - itemScore(a))
-
-          const [best, ...rest] = pool
-          // Clear slot and remove all candidates from inventory
-          delete st.equipment[key]
-          st.inventory = st.inventory.filter(i => i.slot !== slotType)
-          // Equip best
-          st.equipment[key] = best
-          // Return others to inventory
-          for (const item of rest) {
-            if (st.inventory.length < st.maxSlots) st.inventory.push(item)
-          }
-        }
-
-        // ── Acc slots — pick top-3 from all acc items ─────────────────────
-        const accInInv  = st.inventory.filter(i => i.slot === 'acc')
-        const accEquip  = ACC_KEYS.map(k => st.equipment[k]).filter(Boolean) as Item[]
-        const allAcc    = [...accInInv, ...accEquip]
-
-        if (allAcc.length === 0) return
-
-        allAcc.sort((a, b) => itemScore(b) - itemScore(a))
-
-        // Clear existing acc equipment and inventory acc items
-        for (const k of ACC_KEYS) delete st.equipment[k]
-        st.inventory = st.inventory.filter(i => i.slot !== 'acc')
-
-        const top    = allAcc.slice(0, 3)
-        const others = allAcc.slice(3)
-
-        top.forEach((item, i) => { st.equipment[ACC_KEYS[i]] = item })
-        for (const item of others) {
-          if (st.inventory.length < st.maxSlots) st.inventory.push(item)
-        }
+      isItemUpgrade: item => isUpgrade(item, get().equipment),
+      optimizeEquipment: () => set(st => {
+        Object.assign(st, optimizeLoadout(st.inventory, st.equipment))
       }),
     })),
     {

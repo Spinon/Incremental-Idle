@@ -1,5 +1,6 @@
 import type { MonsterTemplate } from '../types/monster'
 import type { Biome } from '../types/map'
+import { indexContent } from '../core/content.ts'
 
 export const FOREST_MONSTERS: MonsterTemplate[] = [
   {
@@ -98,7 +99,7 @@ export function monstersForBiome(biome: Biome): MonsterTemplate[] {
 }
 
 export const FOREST_RANDOM_MONSTERS = monstersForBiome('forest')
-export const FOREST_MONSTER_MAP = new Map(FOREST_MONSTERS.map(m => [m.id, m]))
+export const FOREST_MONSTER_MAP = indexContent(FOREST_MONSTERS)
 
 export function monsterName(template: MonsterTemplate, isEn: boolean): string {
   return isEn ? template.nameEn : template.namePt
@@ -108,8 +109,8 @@ export function pickForestMonster(): MonsterTemplate {
   return FOREST_RANDOM_MONSTERS[Math.floor(Math.random() * FOREST_RANDOM_MONSTERS.length)]
 }
 
-export function pickMonsterForBiome(biome: Biome): MonsterTemplate {
+export function pickMonsterForBiome(biome: Biome, random = Math.random): MonsterTemplate {
   const candidates = monstersForBiome(biome)
   const pool = candidates.length > 0 ? candidates : FOREST_RANDOM_MONSTERS
-  return pool[Math.floor(Math.random() * pool.length)]
+  return pool[Math.floor(random() * pool.length)]
 }

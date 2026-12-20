@@ -1,12 +1,11 @@
+import { saveStorage } from '../store/save'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { STATUS_ICONS, STATUS_COLOR, STATUS_LABEL_PT, STATUS_LABEL_EN, type StatusType } from '../types/element'
 import { useBattleStore } from '../store/battleStore'
-import { useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
-import { useSpellStore, getKnownWordIds, getPlayerSpells } from '../store/spellStore'
+import { useSpellStore } from '../store/spellStore'
+import { useBattleView, useFloatExpiry, useNewHits } from '../hooks/useBattleView'
 import { useUIStore } from '../store/uiStore'
 import { SPELL_ICONS, SPELL_MAP, WORD_ICONS } from '../data/spells'
-import { getSpellManaCost } from '../formulas/spells'
 import {
   attackerAtkFromPrecision,
   attackerCannotCrit,
@@ -17,15 +16,11 @@ import {
   defenderCannotDodge,
 } from '../formulas/statusEffects'
 import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
-import { getEquipmentBonuses } from '../formulas/items'
-import { getEffectiveDerivedStatsFromBonuses } from '../formulas/effectiveStats'
-import { getPartyEffectiveAttributes } from '../lib/partyBonuses'
 import { partySlotColor } from '../lib/partySlots'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
-import { useConsumableById } from '../lib/consumables'
 import { useSettingsStore } from '../store/settingsStore'
-import { useCloudSaveStore } from '../store/cloudSaveStore'
+import { ATTACK_MS } from '../modules/fight/clock'
 import { usePartyStore } from '../store/partyStore'
 import forestFrame000 from '../assets/backgrounds/forest/frame_000.png'
 import forestFrame001 from '../assets/backgrounds/forest/frame_001.png'
@@ -40,7 +35,7 @@ import UnitSprite from './UnitSprite'
 import HpBar from './HpBar'
 import PartyNpcSprite from './icons/party/PartyNpcSprite'
 import type { DeathRecord, Unit } from '../store/battleStore'
-import type { Consumable, ItemRarity } from '../types/item'
+import type { ItemRarity } from '../types/item'
 import type { SpellRarity, AutoCastConfig } from '../types/spell'
 
 const RARITY_BORDER: Record<ItemRarity | SpellRarity, string> = {
@@ -123,10 +118,6 @@ function BleedIcon({ size = 11 }: { size?: number }) {
     </svg>
   )
 }
-
-const ATTACK_MS = 2000
-const IDLE_MS   = 1600
-const COMBO_MS  = 350   // short gap between hits in a combo
 
 const DEATH_RARITY_LABEL_PT = {
   normal: 'Normal',
@@ -449,54 +440,16 @@ function ResourceBar({
   )
 }
 
-export default function BattleArena({ paused = false }: { paused?: boolean }) {
-  const store      = useBattleStore()
+export default function BattleArena() {
+  const { store, mana, derivedStats, items, spells, autoSlots, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const deathHistory = useBattleStore(s => s.deathHistory)
-  const cloudStatus = useCloudSaveStore(s => s.status)
-  const cloudUser = useCloudSaveStore(s => s.user)
-  const cloudRemoteChecked = useCloudSaveStore(s => s.remoteChecked)
-  const cloudPendingRemote = useCloudSaveStore(s => s.pendingRemote)
-  const pausedForCloudSave = !!cloudPendingRemote
-    || cloudStatus === 'loading'
-    || (!!cloudUser && !cloudRemoteChecked)
-    || paused
-  const heroLevel  = useHeroStore((s) => s.level)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
 
-  // Consumable quickslots
-  const attrs          = useHeroStore(s => s.attributes)
-  const consumables    = useInventoryStore(s => s.consumables)
-  const equipment      = useInventoryStore(s => s.equipment)
-  const weaponProgress = useInventoryStore(s => s.weaponProgress)
-  const equippedWeapons = useInventoryStore(s => s.equippedWeapons)
-  const quickslots     = useInventoryStore(s => s.quickslots)
-  const consumableAutoSlots = useInventoryStore(s => s.consumableAutoSlots)
-
-  // Spell quickslots
-  const earnedWordIds   = useSpellStore(s => s.earnedWordIds)
-  const wordBits        = useSpellStore(s => s.wordBits)
-  const craftedSpellIds = useSpellStore(s => s.craftedSpellIds)
-  const spellSlots      = useSpellStore(s => s.spellSlots)
-  const cooldowns       = useSpellStore(s => s.cooldowns)
-  const castSpell       = useSpellStore(s => s.castSpell)
-  const autoSlots       = useSpellStore(s => s.autoSlots)
   const activeBuffs     = useSpellStore(s => s.activeBuffs)
   const activeDebuff    = useSpellStore(s => s.activeDebuff)
   const setAutoSlot     = useSpellStore(s => s.setAutoSlot)
-  const mana            = useHeroStore(s => s.mana)
-  const partyAttributes = getPartyEffectiveAttributes(attrs, heroLevel)
-  const derivedStats    = getEffectiveDerivedStatsFromBonuses(
-    partyAttributes,
-    getEquipmentBonuses(equipment),
-    heroLevel,
-    weaponProgress,
-    equippedWeapons,
-    activeBuffs,
-  )
-  const knownWordIds    = getKnownWordIds(earnedWordIds, wordBits)
-  const availableSpells = getPlayerSpells(knownWordIds, craftedSpellIds)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const currentEnemyTemplate = FOREST_MONSTER_MAP.get(store.enemy.monsterType ?? '')
   const enemyDisplayName = isEn
@@ -552,7 +505,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
   const [showEnemyStats, setShowEnemyStats] = useState(false)
   const [seenDeathId, setSeenDeathId] = useState(() => {
     if (typeof window === 'undefined') return ''
-    return window.localStorage.getItem(SEEN_DEATH_KEY) ?? ''
+    return saveStorage.getItem(SEEN_DEATH_KEY) ?? ''
   })
   const autoConfigRef = useRef<HTMLDivElement>(null)
   const latestDeathId = deathHistory[0]?.id ?? ''
@@ -561,7 +514,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
   const markDeathsSeen = useCallback(() => {
     if (!latestDeathId) return
     setSeenDeathId(latestDeathId)
-    window.localStorage.setItem(SEEN_DEATH_KEY, latestDeathId)
+    saveStorage.setItem(SEEN_DEATH_KEY, latestDeathId)
   }, [latestDeathId])
 
   const closeAutoConfig = useCallback((e: MouseEvent) => {
@@ -579,124 +532,62 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
     if (showDeathLog) markDeathsSeen()
   }, [showDeathLog, markDeathsSeen])
 
-  function useQuickslot(c: Consumable) {
-    useConsumableById(c.id)
-  }
-  const timerA     = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const timerB     = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const timerC     = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [impact, setImpact] = useState(false)
 
   // Floating number state — positive value = heal (green), negative = damage
   interface DmgFloat { id: number; value: number; missed: boolean; isCrit: boolean; side: 'player' | 'enemy'; icon?: string; stack: number }
   const [floats, setFloats] = useState<DmgFloat[]>([])
   const floatId = useRef(0)
-  const lastLogLen = useRef(0)
+  const expire = useFloatExpiry(1300)
+  useNewHits(store.log, store.skipAnim, newEntries => {
+    const nextFloats: DmgFloat[] = []
 
-  // Watch the battle log for new entries and spawn a float
-  const logLen = store.log.length
-  useEffect(() => {
-    if (logLen > lastLogLen.current && store.log.length > 0 && !store.skipAnim) {
-      const added = Math.min(logLen - lastLogLen.current, store.log.length)
-      const newEntries = store.log.slice(0, added).reverse()
-      const nextFloats: DmgFloat[] = []
+    newEntries.forEach((entry, index) => {
+      // Float appears on the DEFENDER's side (the unit taking the hit/effect)
+      const side: 'player' | 'enemy' = entry.defender === store.player.name ? 'player' : 'enemy'
 
-      newEntries.forEach((entry, index) => {
-        // Float appears on the DEFENDER's side (the unit taking the hit/effect)
-        const side: 'player' | 'enemy' = entry.defender === store.player.name ? 'player' : 'enemy'
+      let floatValue = 0
+      let floatIcon: string | undefined
+      const isCrit = !!entry.isCrit
 
-        let floatValue = 0
-        let floatIcon: string | undefined
-        const isCrit = !!entry.isCrit
-
-        if (entry.missed) {
-          floatValue = 0
-        } else if (entry.blocked) {
-          floatIcon = entry.weaponEffect?.icon ?? 'blk'
-        } else if (entry.spell) {
-          if (entry.spell.effectType === 'damage')   floatValue = -(entry.spell.value)
-          else if (entry.spell.effectType === 'heal') floatValue = entry.spell.value
-          else floatIcon = entry.spell.icon
-        } else if (entry.weaponEffect) {
-          floatIcon = entry.weaponEffect.icon
-          if (entry.dmg > 0) floatValue = -entry.dmg
-        } else {
-          floatValue = -entry.dmg
-        }
-
-        const shouldFloat = entry.missed || floatValue !== 0 || floatIcon !== undefined
-        if (shouldFloat) {
-          const id = ++floatId.current
-          nextFloats.push({ id, value: floatValue, missed: !!entry.missed, isCrit, side, icon: floatIcon, stack: index })
-          setTimeout(() => setFloats(prev => prev.filter(f => f.id !== id)), 1300)
-        }
-      })
-
-      if (nextFloats.length > 0) {
-        setFloats(prev => [...prev.slice(-6), ...nextFloats].slice(-8))
+      if (entry.missed) {
+        floatValue = 0
+      } else if (entry.blocked) {
+        floatIcon = entry.weaponEffect?.icon ?? 'blk'
+      } else if (entry.spell) {
+        if (entry.spell.effectType === 'damage')   floatValue = -(entry.spell.value)
+        else if (entry.spell.effectType === 'heal') floatValue = entry.spell.value
+        else floatIcon = entry.spell.icon
+      } else if (entry.weaponEffect) {
+        floatIcon = entry.weaponEffect.icon
+        if (entry.dmg > 0) floatValue = -entry.dmg
+      } else {
+        floatValue = -entry.dmg
       }
-    }
-    lastLogLen.current = logLen
-  }, [logLen]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function clearTimers() {
-    ;[timerA, timerB, timerC].forEach((r) => {
-      if (r.current !== null) { clearTimeout(r.current); r.current = null }
+      const shouldFloat = entry.missed || floatValue !== 0 || floatIcon !== undefined
+      if (shouldFloat) {
+        const id = ++floatId.current
+        nextFloats.push({ id, value: floatValue, missed: !!entry.missed, isCrit, side, icon: floatIcon, stack: index })
+        expire(() => setFloats(prev => prev.filter(f => f.id !== id)))
+      }
     })
-  }
+
+    if (nextFloats.length > 0) {
+      setFloats(prev => [...prev.slice(-6), ...nextFloats].slice(-8))
+    }
+  })
 
   useEffect(() => {
-    clearTimers()
-    setImpact(false)
-
-    if (pausedForCloudSave) return
-    if (store.speed <= 0) return
-    if (store.skipAnim && store.phase !== 'over') return
-
-    let cancelled = false
-
-    // Kill XP is granted by grantVictoryRewards in the game loop —
-    // the arena only animates; phase 'over' starts no timers here.
-    if (store.phase === 'over') return
-
-    if (store.phase === 'idle') {
-      // First hit of a combo → full idle pause; continuation → short gap
-      const isFirstHit = store.hitsLeft === store.comboSize
-      const wait = (isFirstHit ? IDLE_MS : COMBO_MS) / store.speed
-      timerA.current = setTimeout(() => {
-        if (!cancelled) store.setPhase('attacking')
-      }, wait)
-    } else if (store.phase === 'attacking') {
-      const full    = ATTACK_MS / store.speed
-      const contact = full * 0.4
-
-      timerA.current = setTimeout(() => {
-        if (cancelled) return
-        store.applyHit()
-        setImpact(true)
-        timerC.current = setTimeout(() => {
-          if (!cancelled) setImpact(false)
-        }, full * 0.22)
-      }, contact)
-
-      timerB.current = setTimeout(() => {
-        if (cancelled) return
-        const state = useBattleStore.getState()
-        if (state.phase === 'over') return
-        if (state.hitsLeft > 0) {
-          // combo continues — go back to idle (short gap handled above)
-          store.setPhase('idle')
-        } else {
-          store.switchAttacker()
-        }
-      }, full)
+    if (!motion || !store.hitLanded || store.skipAnim) {
+      setImpact(false)
+      return
     }
+    setImpact(true)
+    const timer = setTimeout(() => setImpact(false), ATTACK_MS * 0.22 / Math.max(0.1, store.speed))
+    return () => clearTimeout(timer)
+  }, [store.hitLanded, store.skipAnim, store.encounterId, motion])
 
-    return () => { cancelled = true; clearTimers() }
-  }, [store.phase, store.turn, store.speed, store.skipAnim, pausedForCloudSave])
-
-  const isPlayerAttacking = store.attacker === 'player' && store.phase === 'attacking'
-  const isEnemyAttacking  = store.attacker === 'enemy'  && store.phase === 'attacking'
   const playerHit = store.attacker === 'enemy'  && impact
   const enemyHit  = store.attacker === 'player' && impact
   const partySlots = usePartyStore(s => s.slots)
@@ -718,10 +609,10 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
   const comboAttacker = store.attacker
 
   return (
-    <div className="w-full" ref={arenaRef}>
+    <div id="battle-panel" className="w-full" ref={arenaRef}>
       {/* ── Arena ─────────────────────────────────────────── */}
       <div className="relative h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-xl select-none arena-bg arena-bg--forest">
-        {FOREST_ARENA_FRAMES.map((frame, index) => (
+        {(motion ? FOREST_ARENA_FRAMES : FOREST_ARENA_FRAMES.slice(0, 1)).map((frame, index) => (
           <div
             key={frame}
             className="arena-forest-frame"
@@ -736,6 +627,8 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
         {/* Mini-player toggle */}
         <button
           onClick={toggleMini}
+          aria-pressed={showMini}
+          aria-label={showMini ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
           title={showMini ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
           className={cn(
             'absolute top-2 right-2 z-10 w-6 h-6 rounded-md text-[11px] flex items-center justify-center transition-colors border',
@@ -1037,18 +930,17 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
 
       {/* ── Quickslot bar ───────────────────────────────────────────────── */}
       <div className="mt-2 flex items-center gap-2 justify-center">
-        {quickslots.map((qid, slot) => {
-          const c = qid ? consumables.find(x => x.id === qid) : null
-          const itemAuto = !!(c && consumableAutoSlots[slot]?.enabled)
-          const itemCd = c && (c.cooldownTurns ?? 0) > 0 ? (cooldowns[`consumable_cd_${c.effect}`] ?? 0) : 0
+        {items.map(({ item: c, itemCd, itemAuto, activate }, slot) => {
+          const label = c
+            ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${(c.cooldownTurns ?? 0) > 0 ? ` · CD ${c.cooldownTurns} ${isEn ? 'turns' : 'turnos'}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}` : ''}`
+            : (isEn ? `Quickslot ${slot + 1} (empty)` : `Atalho ${slot + 1} (vazio)`)
           return (
             <button
               key={slot}
-              onClick={() => c && useQuickslot(c)}
+              onClick={activate}
               disabled={!c || itemCd > 0}
-              title={c
-                ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${(c.cooldownTurns ?? 0) > 0 ? ` · CD ${c.cooldownTurns} ${isEn ? 'turns' : 'turnos'}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}` : ''}`
-                : (isEn ? `Quickslot ${slot + 1} (empty)` : `Atalho ${slot + 1} (vazio)`)}
+              title={label}
+              aria-label={label}
               style={{ width: 44, height: 44 }}
               className={cn(
                 'relative rounded-xl border-2 flex flex-col items-center justify-center transition-all',
@@ -1103,19 +995,17 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
         <div className="h-7 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
         {/* ── Spell slots ─────────────────────────────────────── */}
-        {spellSlots.map((sid, slot) => {
-          const spell = sid ? availableSpells.find(s => s.id === sid) : null
-          const cd    = sid ? (cooldowns[sid] ?? 0) : 0
-          const canCast = spell && mana >= getSpellManaCost(spell) && cd === 0
-          const isAuto  = autoSlots[slot]?.enabled ?? false
+        {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
+          const label = spell && costs
+            ? `[${slot + 5}] ${spell.name} — ${costs.mana} mana · CD ${costs.cooldown} ${isEn ? 'turns' : 'turnos'}${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
+            : (isEn ? `Spell slot ${slot + 1} (empty)` : `Slot de magia ${slot + 1} (vazio)`)
           return (
             <button
               key={`spell-${slot}`}
-              onClick={() => spell && castSpell(spell.id)}
+              onClick={activate}
               disabled={!spell || !canCast}
-              title={spell
-                ? `[${slot + 5}] ${spell.name} — ${getSpellManaCost(spell)} mana · CD ${spell.cooldown} ${isEn ? 'turns' : 'turnos'}${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
-                : (isEn ? `Spell slot ${slot + 1} (empty)` : `Slot de magia ${slot + 1} (vazio)`)}
+              title={label}
+              aria-label={label}
               style={{ width: 44, height: 44 }}
               className={cn(
                 'relative rounded-xl border-2 flex flex-col items-center justify-center transition-all',
@@ -1139,7 +1029,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
                   )}
                   {cd > 0 && (() => {
                     const circ = 2 * Math.PI * 17
-                    const offset = circ * (cd / spell.cooldown)
+                    const offset = circ * (Math.min(1, cd / (costs?.cooldown ?? 1)))
                     return (
                       <div className="absolute inset-0 rounded-xl bg-black/50 flex items-center justify-center">
                         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 44 44" fill="none">
@@ -1166,12 +1056,20 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
         })}
 
         {/* Gear button + label + auto-cast config panel */}
-        <div ref={autoConfigRef} className="relative flex items-center gap-1">
+        <div ref={autoConfigRef} className="relative flex items-center gap-1"
+          onKeyDown={event => {
+            if (showAutoConfig && event.key === 'Escape') {
+              setShowAutoConfig(false)
+              event.currentTarget.querySelector('button')?.focus()
+            }
+          }}>
           <span className="text-[8px] text-slate-400 dark:text-slate-600 ml-1">
             {isEn ? 'Spells' : 'Magias'}
           </span>
           <button
             onClick={() => setShowAutoConfig(v => !v)}
+            aria-expanded={showAutoConfig}
+            aria-label={isEn ? 'Configure auto-cast' : 'Configurar auto-uso'}
             title={isEn ? 'Configure auto-cast' : 'Configurar auto-uso'}
             className={cn(
               'w-5 h-5 rounded-full flex items-center justify-center text-[10px] transition-colors',
@@ -1188,8 +1086,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
               <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
                 {isEn ? 'Spell Auto-cast' : 'Auto-uso de Magias'}
               </p>
-              {spellSlots.map((sid, i) => {
-                const spell = sid ? availableSpells.find(s => s.id === sid) : null
+              {spells.map(({ spell }, i) => {
                 const cfg: AutoCastConfig = autoSlots[i] ?? { enabled: false, hpThreshold: 0.7 }
                 const isHeal = spell?.effect.type === 'heal'
                 return (
@@ -1247,6 +1144,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowBattleLog(v => !v)}
+            aria-expanded={showBattleLog}
             title={isEn ? 'Battle log' : 'Diário de batalha'}
             className={cn(
               'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
@@ -1270,6 +1168,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
               markDeathsSeen()
             }}
             title={isEn ? 'Death history' : 'Histórico de mortes'}
+            aria-expanded={showDeathLog}
             className={cn(
               'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
               showDeathLog
@@ -1296,6 +1195,7 @@ export default function BattleArena({ paused = false }: { paused?: boolean }) {
           <button
             onClick={() => setShowEnemyStats(v => !v)}
             title={isEn ? 'Enemy attributes' : 'Atributos do inimigo'}
+            aria-expanded={showEnemyStats}
             className={cn(
               'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
               showEnemyStats

@@ -1,3 +1,4 @@
+import { addAttributes } from '../modules/hero/attributes.ts'
 import type { Attributes, DerivedStats } from '../types/hero'
 import type { EquipBonuses } from '../types/item'
 
@@ -45,16 +46,7 @@ const BASE = {
  */
 export function getDerivedStats(a: Attributes, equip?: EquipBonuses, level = 1): DerivedStats {
   // Apply attribute bonuses from unique items before deriving stats
-  const ab = equip?.attrBonus ?? {}
-  const fa: Attributes = {
-    forca:        a.forca        + (ab.forca        ?? 0),
-    vitalidade:   a.vitalidade   + (ab.vitalidade   ?? 0),
-    agilidade:    a.agilidade    + (ab.agilidade    ?? 0),
-    destreza:     a.destreza     + (ab.destreza     ?? 0),
-    inteligencia: a.inteligencia + (ab.inteligencia ?? 0),
-    sabedoria:    a.sabedoria    + (ab.sabedoria    ?? 0),
-    carisma:      a.carisma      + (ab.carisma      ?? 0),
-  }
+  const fa = equip ? addAttributes(a, equip.attrBonus) : a
   const eq  = equip
   const lvl = Math.max(0, level - 1)   // 0 at Lv1, 9 at Lv10, 19 at Lv20…
   return {

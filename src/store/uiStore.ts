@@ -30,6 +30,7 @@ interface SceneAutoState {
 }
 
 interface UIStore {
+  autoSoldGold: number
   showMiniPlayer: boolean
   toggleMiniPlayer(): void
   setShowMiniPlayer(v: boolean): void
@@ -49,6 +50,7 @@ interface UIStore {
 }
 
 export const useUIStore = create<UIStore>()((set) => ({
+  autoSoldGold: 0,
   showMiniPlayer: false,
   toggleMiniPlayer:       () => set(s => ({ showMiniPlayer: !s.showMiniPlayer })),
   setShowMiniPlayer: (v) => set({ showMiniPlayer: v }),
