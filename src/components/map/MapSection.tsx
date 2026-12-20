@@ -1,22 +1,20 @@
+import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
+import { useHeroStats } from '../../lib/heroDerived'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useMapStore, gridKey, getVisionRadius } from '../../store/mapStore'
 import { useHeroStore } from '../../store/heroStore'
 import { useInventoryStore } from '../../store/inventoryStore'
-import { useSpellStore } from '../../store/spellStore'
 import { useQuestStore } from '../../store/questStore'
 import { useUIStore } from '../../store/uiStore'
 import { usePartyStore } from '../../store/partyStore'
-import { getDerivedStats, getMaxDeck } from '../../formulas/derived'
-import { getEquipmentBonuses } from '../../formulas/items'
-import { applySpellBuffs } from '../../formulas/spells'
+import { getMaxDeck } from '../../formulas/derived'
 import { estimateMonster, MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN, MONSTER_RARITY_COLOR } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS, monsterName, monstersForBiome } from '../../data/monsters'
+import { FOREST_MONSTER_MAP, FOREST_MONSTERS, monsterName } from '../../data/monsters'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
-import { getPartyEffectiveAttributes } from '../../lib/partyBonuses'
 import { partySlotColor } from '../../lib/partySlots'
 import type { PlacedTile, TileContent } from '../../types/map'
 import type { MonsterRarity } from '../../types/monster'
@@ -43,18 +41,6 @@ function levelColor(tileLv: number, heroLv: number): string {
   if (diff <= 2)  return 'text-yellow-300'
   if (diff <= 5)  return 'text-orange-400'
   return 'text-red-400'
-}
-
-function stableMonsterForTile(tile: PlacedTile) {
-  const hash = Math.abs((tile.x * 73856093) ^ (tile.y * 19349663) ^ (tile.level * 83492791))
-  const candidates = monstersForBiome(tile.biome)
-  const pool = candidates.length > 0 ? candidates : FOREST_RANDOM_MONSTERS
-  return pool[hash % pool.length]
-}
-
-function previewEnragedLevel(baseLevel: number, tilesPlaced: number): number {
-  const maxBonus = Math.max(2, Math.ceil(tilesPlaced / 100 + 1))
-  return baseLevel + Math.ceil(maxBonus / 2)
 }
 
 export default function MapSection() {
@@ -204,17 +190,14 @@ export default function MapSection() {
     }
   }, [draggingId])
 
-  const attrs     = useHeroStore(s => s.attributes)
   const heroLevel = useHeroStore(s => s.level)
-  const equipment = useInventoryStore(s => s.equipment)
-  const activeBuffs = useSpellStore(s => s.activeBuffs)
   const partySlots = usePartyStore(s => s.slots)
   const knownPartyNpcs = usePartyStore(s => s.knownNpcs)
   const partyMarkers = partySlots
     .filter(slot => slot.mode === 'explore' && slot.memberId)
     .flatMap(slot => {
       const npc = knownPartyNpcs.find(n => n.id === slot.memberId)
-      if (!npc) return []
+      if (!npc?.explorerPos) return []
       return [{
         id: npc.id,
         name: npc.name,
@@ -226,19 +209,17 @@ export default function MapSection() {
         y: npc.explorerPos.y,
       }]
     })
-  const partyAttributes = getPartyEffectiveAttributes(attrs, heroLevel)
-  const derived   = applySpellBuffs(
-    getDerivedStats(partyAttributes, getEquipmentBonuses(equipment), heroLevel),
-    activeBuffs,
-  )
+  const { derived } = useHeroStats()
   const t       = useT()
   const lang    = useSettingsStore(s => s.lang)
 
   const maxDeck = getMaxDeck(derived.vision)
 
+  const inDungeon = useMapStore(s => !!s.dungeonRun)
   const allQuests    = useQuestStore(s => s.quests)
   const questMarkers = useMemo<QuestMapMarker[]>(() => {
     const markers: QuestMapMarker[] = []
+    if (inDungeon) return markers
     for (const q of allQuests) {
       if (q.status !== 'active') continue
       const obj = q.objective
@@ -265,7 +246,7 @@ export default function MapSection() {
       }
     }
     return markers
-  }, [allQuests])
+  }, [allQuests, inDungeon])
 
   const selectedTile = selectedPos ? (grid[gridKey(selectedPos.x, selectedPos.y)] ?? null) : null
   const selectedSight = selectedPos && !selectedTile
@@ -384,9 +365,9 @@ export default function MapSection() {
               full:   'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500',
             }
             const titles = {
-              manual: 'Clique para Auto Move',
-              move:   'Clique para Full Auto',
-              full:   'Clique para Manual',
+              manual: lang === 'en' ? 'Switch to Auto Move' : 'Clique para Auto Move',
+              move:   lang === 'en' ? 'Switch to Full Auto' : 'Clique para Full Auto',
+              full:   lang === 'en' ? 'Switch to Manual' : 'Clique para Manual',
             }
             return (
               <button
@@ -403,7 +384,10 @@ export default function MapSection() {
           {autoExplore !== 'manual' && (
             <button
               onClick={toggleRiskMode}
-              title={riskMode
+              aria-pressed={riskMode}
+              title={lang === 'en'
+                ? (riskMode ? 'Risky: explore above your level. Switch to Safe' : 'Safe: respect the level limit. Switch to Risky')
+                : riskMode
                 ? 'Arriscado: explora tiles acima do nível. Clique para Seguro'
                 : 'Seguro: respeita limite de nível. Clique para Arriscado'}
               className={cn(
@@ -413,7 +397,7 @@ export default function MapSection() {
                   : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700',
               )}
             >
-              {riskMode ? '⚔ Arriscado' : '🛡 Seguro'}
+              {riskMode ? (lang === 'en' ? '⚔ Risky' : '⚔ Arriscado') : (lang === 'en' ? '🛡 Safe' : '🛡 Seguro')}
             </button>
           )}
 
@@ -422,6 +406,7 @@ export default function MapSection() {
           {/* Home button — goes to home scene */}
           <button
             onClick={goHome}
+            aria-label={t.goHome}
             title={t.goHome}
             className="w-6 h-6 rounded text-xs border transition-colors bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
           >⌂</button>

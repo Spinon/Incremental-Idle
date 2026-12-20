@@ -1,3 +1,4 @@
+import { useHeroStats } from '../lib/heroDerived'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   getKnownWordIds,
@@ -9,15 +10,10 @@ import {
   useSpellStore,
 } from '../store/spellStore'
 import { useHeroStore } from '../store/heroStore'
-import { useInventoryStore } from '../store/inventoryStore'
 import { ALL_WORDS } from '../data/words'
 import { findSpell, SPELL_ICONS, WORD_ICONS } from '../data/spells'
-import { getDerivedStats } from '../formulas/derived'
-import { getEquipmentBonuses } from '../formulas/items'
-import { getWeaponCombatProfile, getWeaponStatBonuses } from '../formulas/weapons'
-import { applySpellBuffs } from '../formulas/spells'
+import { spellCosts } from '../modules/hero/stats'
 import { cn } from '../lib/utils'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
 import { WordSandIcon, WordBitIcon } from './icons/ArcaneIcons'
 import type { Word, Spell, SpellRarity, AutoCastConfig } from '../types/spell'
 import { ELEMENT_PRISM } from '../types/element'
@@ -201,6 +197,7 @@ function spellEffectSummary(spell: Spell, derived: DerivedStats, isEn: boolean, 
       } else {
         details.push(isEn ? `Teleport to explored tile (${radius})` : `Teleporte para tile explorado (${radius})`)
       }
+      details.push(isEn ? 'Flee combat without rewards' : 'Foge do combate sem recompensas')
     }
     if (duration) details.push(`${duration}t`)
     return {
@@ -703,20 +700,20 @@ function WordProgressCard({ word, displayName, subtitle, progressLabel, progress
 // ─── Spell card ───────────────────────────────────────────────────────────────
 function SpellCard({
   spell,
-  effectiveCooldown,
+  costs,
   derived,
   onAssign,
   isAssigning,
 }: {
   spell: Spell
-  effectiveCooldown: number
+  costs: ReturnType<typeof spellCosts>
   derived: DerivedStats
   onAssign: () => void
   isAssigning: boolean
 }) {
   const isEn = useSettingsStore(s => s.lang === 'en')
   const tx = SPELLBOOK_TEXT[isEn ? 'en' : 'pt']
-  const summary = spellEffectSummary(spell, derived, isEn, effectiveCooldown)
+  const summary = spellEffectSummary(spell, derived, isEn, costs.cooldown)
   return (
     <div className={cn(
       'rounded-xl border-2 px-3 py-2.5 flex items-start gap-3',
@@ -741,6 +738,9 @@ function SpellCard({
           </span>
           <span className={cn('text-[8px] uppercase tracking-widest font-semibold opacity-60', RARITY_TEXT[spell.rarity])}>
             {(isEn ? RARITY_LABEL_EN : RARITY_LABEL)[spell.rarity]}
+          </span>
+          <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+            {costs.mana} {tx.mana}
           </span>
         </div>
         <div className="flex items-center gap-2 mt-0.5">
@@ -939,7 +939,13 @@ function ElementPrismPanel({ selected, onSelect }: {
                   }
                   const badgeHalf = badgeSize / 2
                   return (
-                    <g key={element} role="button" tabIndex={0} onClick={() => onSelect(element)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onSelect(element) }} className="cursor-pointer outline-none">
+                    <g key={element} role="button" tabIndex={0} aria-label={label} aria-pressed={isSelected}
+                      onClick={() => onSelect(element)} onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          onSelect(element)
+                        }
+                      }} className="cursor-pointer">
                       {isSelected && (
                         <circle cx={badgeCenter.x} cy={badgeCenter.y} r="27" fill="none" stroke={PRISM_RELATION.absorb.color} strokeWidth="1.15" strokeDasharray="3 6" opacity="0.5" />
                       )}
@@ -1051,9 +1057,6 @@ export default function SpellbookPanel() {
   const level      = useHeroStore(s => s.level)
   const attrs      = useHeroStore(s => s.attributes)
   const mana       = useHeroStore(s => s.mana)
-  const equipment  = useInventoryStore(s => s.equipment)
-  const weaponProgress = useInventoryStore(s => s.weaponProgress)
-  const equippedWeapons = useInventoryStore(s => s.equippedWeapons)
 
   const earnedWordIds = useSpellStore(s => s.earnedWordIds)
   const wordBits     = useSpellStore(s => s.wordBits)
@@ -1065,23 +1068,14 @@ export default function SpellbookPanel() {
   const spellSlots    = useSpellStore(s => s.spellSlots)
   const cooldowns     = useSpellStore(s => s.cooldowns)
   const setSpellSlot  = useSpellStore(s => s.setSpellSlot)
-  const activeBuffs   = useSpellStore(s => s.activeBuffs)
   const spellAutoSlots = useSpellStore(s => s.autoSlots)
   const setAutoSlot    = useSpellStore(s => s.setAutoSlot)
 
-  const partyAttributes = usePartyEffectiveAttributes(attrs, level)
+  const { derived: spellDerived, weaponProfile } = useHeroStats()
   const knownWordIds    = getKnownWordIds(earnedWordIds, wordBits)
   const availableSpells = getPlayerSpells(knownWordIds, craftedSpellIds)
-  const equipBonuses = getEquipmentBonuses(equipment)
-  const weaponStats = getWeaponStatBonuses(weaponProgress, equippedWeapons)
-  const weaponProfile = getWeaponCombatProfile(weaponProgress, equippedWeapons)
-  const baseDerived = getDerivedStats(partyAttributes, equipBonuses, level)
-  const spellDerived: DerivedStats = applySpellBuffs({
-    ...baseDerived,
-    magicDamage: baseDerived.magicDamage + weaponStats.magicDamage,
-  }, activeBuffs)
 
-  const wordSandRate = getWordSandPerSecond(level, partyAttributes.inteligencia, partyAttributes.sabedoria)
+  const wordSandRate = getWordSandPerSecond(level, attrs.inteligencia, attrs.sabedoria)
 
   const [tab, setTab]           = useState<'words' | 'spells' | 'elements'>('words')
   const [selectedWords, setSelectedWords] = useState<string[]>([])
@@ -1584,7 +1578,7 @@ export default function SpellbookPanel() {
                 <SpellCard
                   key={spell.id}
                   spell={spell}
-                  effectiveCooldown={Math.max(1, Math.ceil(spell.cooldown * (1 - weaponProfile.staffCooldownReduction)))}
+                  costs={spellCosts(spell, weaponProfile, spellSlots[0], spellDerived)}
                   derived={spellDerived}
                   onAssign={() => setAssigningSpell(a => a === spell.id ? null : spell.id)}
                   isAssigning={assigningSpell === spell.id}

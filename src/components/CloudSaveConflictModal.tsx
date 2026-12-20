@@ -1,3 +1,5 @@
+import DecisionDialog from './DecisionDialog'
+import { saveStorage } from '../store/save'
 import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { SAVE_KEYS } from '../store/save'
@@ -22,17 +24,17 @@ export default function CloudSaveConflictModal() {
   if (!pendingRemote) return null
 
   const isEn = lang === 'en'
-  const localLevel = readLevel(localStorage.getItem(SAVE_KEYS.hero))
+  const localLevel = readLevel(saveStorage.getItem(SAVE_KEYS.hero))
   const remoteLevel = readLevel(pendingRemote.save_data.entries[SAVE_KEYS.hero])
 
   return (
-    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/80 px-4 backdrop-blur-sm">
+    <DecisionDialog titleId="save-choice" descriptionId="save-warning">
       <div className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl">
         <div className="border-b border-slate-800 px-5 py-4">
           <p className="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-300">
             {isEn ? 'Cloud save conflict' : 'Conflito de save'}
           </p>
-          <h2 className="mt-2 text-xl font-black">
+          <h2 id="save-choice" tabIndex={-1} className="mt-2 text-xl font-black">
             {isEn ? 'Choose which progress to keep' : 'Escolha qual progresso manter'}
           </h2>
         </div>
@@ -43,7 +45,7 @@ export default function CloudSaveConflictModal() {
               ? 'The cloud save and this device are different enough that the game will not overwrite either one automatically.'
               : 'O save da nuvem e o deste dispositivo estão diferentes. O jogo não vai sobrescrever nenhum deles automaticamente.'}
           </p>
-          <p className="mt-3 rounded-md border border-amber-800/70 bg-amber-950/30 px-3 py-2 text-xs leading-5 text-amber-200">
+          <p id="save-warning" className="mt-3 rounded-md border border-amber-800/70 bg-amber-950/30 px-3 py-2 text-xs leading-5 text-amber-200">
             {isEn
               ? 'Keeping local replaces the cloud save. Restoring cloud reloads the game with the cloud progress.'
               : 'Manter local substitui o save da nuvem. Restaurar nuvem recarrega o jogo com o progresso salvo na nuvem.'}
@@ -77,6 +79,6 @@ export default function CloudSaveConflictModal() {
           </div>
         </div>
       </div>
-    </div>
+    </DecisionDialog>
   )
 }

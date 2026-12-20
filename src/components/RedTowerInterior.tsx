@@ -1,11 +1,8 @@
-import { useEffect } from 'react'
+import { useInteriorTimer } from '../hooks/useInteriorTimer'
 import { useHeroStore } from '../store/heroStore'
 import { useMapStore } from '../store/mapStore'
-import { usePartyStore } from '../store/partyStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
-
-const AUTO_RETURN_MS = 6000
 
 export default function RedTowerInterior() {
   const isEn = useSettingsStore(s => s.lang === 'en')
@@ -14,22 +11,12 @@ export default function RedTowerInterior() {
   const returnFromRedTower = useMapStore(s => s.returnFromRedTower)
   const tile = useMapStore(s => s.grid[`${s.playerPos.x},${s.playerPos.y}`])
   const setActiveTab = useUIStore(s => s.setActiveTab)
-  const resetExplorerPositions = usePartyStore(s => s.resetExplorerPositions)
-  const sceneAuto = useUIStore(s => s.sceneAuto)
-  const configureSceneAuto = useUIStore(s => s.configureSceneAuto)
-  const setSceneAutoElapsed = useUIStore(s => s.setSceneAutoElapsed)
-  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-  const clearSceneAuto = useUIStore(s => s.clearSceneAuto)
+  const { paused, pauseSceneAuto, pct, sec } = useInteriorTimer('redTower')
   const explored = tile?.content.type === 'redTower' && tile.explored
-  const elapsed = sceneAuto.kind === 'redTower' ? sceneAuto.elapsedMs : 0
-  const paused = sceneAuto.kind === 'redTower' ? sceneAuto.paused : false
-  const pct = Math.min(100, (elapsed / AUTO_RETURN_MS) * 100)
-  const sec = Math.ceil(Math.max(0, (AUTO_RETURN_MS - elapsed) / 1000))
 
   function handleEnter() {
     const entered = enterRedTowerDungeon(heroLevel)
     if (entered) {
-      resetExplorerPositions({ x: 1, y: 1 })
       setActiveTab('map')
     }
   }
@@ -38,26 +25,6 @@ export default function RedTowerInterior() {
     returnFromRedTower()
     setActiveTab('map')
   }
-
-  useEffect(() => {
-    configureSceneAuto('redTower', AUTO_RETURN_MS, true)
-    return () => clearSceneAuto('redTower')
-  }, [clearSceneAuto, configureSceneAuto])
-
-  useEffect(() => {
-    if (paused) return
-    const startedAt = Date.now() - elapsed
-    const id = setInterval(() => {
-      const current = Date.now() - startedAt
-      if (current >= AUTO_RETURN_MS) {
-        clearInterval(id)
-        returnFromRedTower()
-      } else {
-        setSceneAutoElapsed(current)
-      }
-    }, 50)
-    return () => clearInterval(id)
-  }, [paused]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="rounded-xl border border-red-900/50 bg-slate-950/70 overflow-hidden" onPointerDown={() => pauseSceneAuto()}>

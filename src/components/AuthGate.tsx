@@ -29,6 +29,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const cloudError = useCloudSaveStore(s => s.error)
   const clearCloudMessage = useCloudSaveStore(s => s.clearMessage)
   const initCloudSave = useCloudSaveStore(s => s.init)
+  const authRetry = useCloudSaveStore(s => s.authRetry)
+  const retryAuth = useCloudSaveStore(s => s.retryAuth)
   const setAuthMode = useCloudSaveStore(s => s.setAuthMode)
   const requestPasswordRecovery = useCloudSaveStore(s => s.requestPasswordRecovery)
   const signInWithPassword = useCloudSaveStore(s => s.signInWithPassword)
@@ -42,7 +44,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [recoveryCode, setRecoveryCode] = useState('')
   const [localError, setLocalError] = useState<string | null>(null)
-  const [localPlay, setLocalPlay] = useState(() => localStorage.getItem(LOCAL_PLAY_KEY) === '1')
+  const [localPlay] = useState(() => localStorage.getItem(LOCAL_PLAY_KEY) === '1')
 
   useEffect(() => {
     if (localPlay) return
@@ -51,7 +53,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
-  }, [theme])
+    document.documentElement.lang = lang === 'en' ? 'en' : 'pt-BR'
+  }, [theme, lang])
 
   const busy = cloudStatus === 'loading' || cloudStatus === 'syncing'
   const mode = authMode
@@ -62,6 +65,24 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const isPasswordReset = mode === 'password-reset'
 
   if ((cloudUser && !isPasswordReset) || localPlay) return <>{children}</>
+
+  if (authRetry) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-5">
+        <section className="max-w-sm text-center space-y-4">
+          <h1 role="alert" className="text-xl font-bold">
+            {authRetry === 'init'
+              ? (isEn ? 'Could not verify your session.' : 'Não foi possível verificar sua sessão.')
+              : (isEn ? 'Could not finish signing in.' : 'Não foi possível concluir o login.')}
+          </h1>
+          <button type="button" disabled={busy} onClick={() => void retryAuth()}
+            className="rounded-md bg-indigo-500 px-4 py-2 text-white font-bold hover:bg-indigo-400 disabled:opacity-50">
+            {isEn ? 'Try again' : 'Tentar novamente'}
+          </button>
+        </section>
+      </main>
+    )
+  }
 
   function clearSecrets() {
     setPassword('')
@@ -80,7 +101,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     setLocalError(null)
 
     const cleanEmail = email.trim().toLowerCase()
-    const recoveryEmail = (cleanEmail || recoveryEmailValue || '').trim().toLowerCase()
+    const recoveryEmail = (recoveryEmailValue || cleanEmail).trim().toLowerCase()
     const emailError = !isPasswordReset ? validateEmail(cleanEmail, isEn) : null
     if (emailError && mode !== 'password-recovery-verify') return setLocalError(emailError)
 
@@ -133,10 +154,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   function handleLocalPlay() {
     localStorage.setItem(LOCAL_PLAY_KEY, '1')
-    clearSecrets()
-    setLocalError(null)
-    clearCloudMessage()
-    setLocalPlay(true)
+    // Validate and hydrate the guest save in its own session.
+    window.location.reload()
   }
 
   return (
@@ -204,7 +223,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
-                  disabled={busy}
+                  disabled={busy || isRecoveryVerify}
                   className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
                 />
               </label>

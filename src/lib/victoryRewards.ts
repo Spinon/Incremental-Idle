@@ -11,20 +11,8 @@ import type { MonsterRarity } from '../types/monster'
 import type { DerivedStats } from '../types/hero'
 import type { SpecialVictoryScript } from '../types/map'
 
-const ARCANE_DROP_CHANCE: Partial<Record<MonsterRarity, number>> = {
-  rare: 0.08,
-  epic: 0.16,
-  unique: 0.32,
-}
-
-const WORD_SAND_DROP_MULT: Partial<Record<MonsterRarity, number>> = {
-  rare: 1,
-}
-
-const WORD_BIT_DROP_AMOUNT: Partial<Record<MonsterRarity, number>> = {
-  epic: 1,
-  unique: 3,
-}
+import { rollArcaneReward, towerReward } from '../modules/loot/encounters'
+import { usePartyStore } from '../store/partyStore'
 
 const RARITY_LABEL_PT: Record<string, string> = {
   common: 'Comum', uncommon: 'Incomum', rare: 'Raro',
@@ -35,29 +23,33 @@ const RARITY_LABEL_EN: Record<string, string> = {
   epic: 'Epic', set: 'Set', unique: 'Unique',
 }
 
+// One drop of each kind per victory. Use the pre-roll cursor, not wall time.
+function rewardId(kind: 'item' | 'chest') {
+  return kind + '_fight_' + useBattleStore.getState().combatRng.map(n => (n >>> 0).toString(36)).join('_')
+}
+
 type VictoryScriptHandler = (derived: DerivedStats) => boolean
 
 const VICTORY_SCRIPT_HANDLERS: Record<SpecialVictoryScript, VictoryScriptHandler> = {
   redTowerDungeonSuccess: (derived) => {
     const gainXp = useHeroStore.getState().gainXp
     const earnGold = useHeroStore.getState().earnGold
-    const defeatedEnemy = useBattleStore.getState().enemy
+    const { enemy: defeatedEnemy, rollCombatRandom } = useBattleStore.getState()
     const level = Math.max(1, defeatedEnemy.level)
-    const gold = Math.round((220 + level * 55) * derived.goldMultiplier)
-    const xp = Math.round((defeatedEnemy.maxHp * 1.4 + level * 35))
-    const item = generateItem(level + 8)
-    const material = pickWeaponMaterialDrop(level)
-    const wordSand = Math.round(160 + level * 16)
+    const { gold, xp, wordSand, itemLevel } = towerReward(level, defeatedEnemy.maxHp, derived.goldMultiplier)
+    const item = generateItem(itemLevel, false, rollCombatRandom, rewardId('item'))
+    const material = pickWeaponMaterialDrop(level, rollCombatRandom)
 
     earnGold(gold)
-    gainXp(xp, derived.xpBonus)
-    useInventoryStore.getState().addItem(item)
+    const actualXp = gainXp(xp, derived.xpBonus)
+    const itemReceived = useInventoryStore.getState().addItem(item)
     useInventoryStore.getState().addWeaponMaterial(material.tier, Math.max(1, material.count))
     useSpellStore.getState().addWordSand(wordSand)
     useMapStore.getState().completeRedTowerDungeon(true, {
       gold,
-      xp,
+      xp: actualXp,
       wordSand,
+      itemReceived,
       itemName: getItemDisplayName(item, false),
       itemNameEn: getItemDisplayName(item, true),
       itemRarity: item.rarity,
@@ -68,8 +60,8 @@ const VICTORY_SCRIPT_HANDLERS: Record<SpecialVictoryScript, VictoryScriptHandler
     useNotifStore.getState().push({
       title: 'Boss derrotado!',
       titleEn: 'Boss defeated!',
-      body: `+${gold} ouro, +${wordSand} AP, item e Aco de Forja T${material.tier}`,
-      bodyEn: `+${gold} gold, +${wordSand} WS, item and Forge Steel T${material.tier}`,
+      body: `+${gold} ouro, +${wordSand} AP, Aço de Forja T${material.tier}. ${itemReceived ? 'Equipamento recebido.' : 'Equipamento perdido: inventário cheio.'}`,
+      bodyEn: `+${gold} gold, +${wordSand} WS, Forge Steel T${material.tier}. ${itemReceived ? 'Equipment received.' : 'Equipment lost: inventory full.'}`,
       rarity: item.rarity,
       scrollTo: 'equips',
       actions: [{ label: 'Ver Inventario', labelEn: 'View Inventory', kind: 'scroll', payload: 'equips' }],
@@ -88,28 +80,29 @@ function runVictoryScript(script: SpecialVictoryScript | undefined, derived: Der
  * treasure-chest claim, quest kill hooks, tile/monster XP, weapon XP,
  * item drop and arcane word-resource rewards.
  */
-export function grantVictoryRewards(derived: DerivedStats): void {
-  const gainXp = useHeroStore.getState().gainXp
-  const defeatedEnemy = useBattleStore.getState().enemy
+export function grantVictoryRewards(derived: DerivedStats): boolean {
+  const battle = useBattleStore.getState()
+  if (battle.phase !== 'over' || battle.winner !== 'player' || battle.rewardsClaimed) return false
+  // Mark before any reward, quest hook or notification can re-enter settlement.
+  useBattleStore.setState({ rewardsClaimed: true, encounterReward: null })
+  const defeatedEnemy = battle.enemy
+  const { gainXp, earnGold } = useHeroStore.getState()
+  const map = useMapStore.getState()
+  const rescuedNpc = map.drainNpcRecruit()
+  if (rescuedNpc) usePartyStore.getState().addRecruitOffer({
+    ...rescuedNpc, discoveredAt: rescuedNpc.discoveredAt || Date.now(),
+  })
 
-  if (runVictoryScript(defeatedEnemy.specialVictoryScript, derived)) return
+  // v2 saves from before LOOT may already have drained the gold but not the XP.
+  const legacy = map.drainLegacyEncounter()
+  const gold = battle.encounterReward?.gold ?? legacy.gold
+  if (gold > 0) earnGold(gold)
 
+  if (runVictoryScript(defeatedEnemy.specialVictoryScript, derived)) return true
+
+  const { x, y } = battle.encounterOrigin ?? map.playerPos
   if (defeatedEnemy.monsterVariant === 'golden') {
-    const pos = useMapStore.getState().playerPos
-    useMapStore.getState().claimTreasureAt(pos.x, pos.y)
-  }
-
-  {
-    const bs = useBattleStore.getState()
-    const playerPos = useMapStore.getState().playerPos
-    const monsterType = defeatedEnemy.monsterType ?? bs.enemy.monsterType ?? ''
-    const questId = bs.activeEnemyQuestId
-    if (questId) {
-      useQuestStore.getState().onBountyDefeated(questId)
-    } else {
-      useQuestStore.getState().onBountyDefeatedAt(playerPos.x, playerPos.y)
-    }
-    useQuestStore.getState().onMonsterKill(monsterType, playerPos.x, playerPos.y)
+    map.claimTreasureAt(x, y, battle.rollCombatRandom, rewardId('chest'))
   }
 
   {
@@ -123,7 +116,7 @@ export function grantVictoryRewards(derived: DerivedStats): void {
   const tileXp = useMapStore.getState().drainXp()
   if (tileXp > 0) gainXp(tileXp, derived.xpBonus)
 
-  const monsterRewards = useMapStore.getState().drainMonsterXp()
+  const monsterRewards = battle.encounterReward ? [battle.encounterReward] : legacy.rewards
   if (monsterRewards.length > 0) {
     const heroLevel = useHeroStore.getState().level
     for (const reward of monsterRewards) {
@@ -133,12 +126,19 @@ export function grantVictoryRewards(derived: DerivedStats): void {
     }
   }
 
+  // A quest level-up must not move this kill outside the XP eligibility window.
+  const completed = useQuestStore.getState().applyEvent({
+    type: 'kill', x, y, monsterType: defeatedEnemy.monsterType ?? '',
+    bountyId: battle.activeEnemyQuestId, inDungeon: !!map.dungeonRun,
+  })
+  if (!map.dungeonRun && completed.length) map.releaseBounty(x, y, completed)
+
   useInventoryStore.getState().grantWeaponXp(
     Math.max(5, Math.round(defeatedEnemy.maxHp * 0.25 + defeatedEnemy.level * 8)),
   )
 
-  if (Math.random() < derived.dropChance) {
-    const item = generateItem(Math.max(1, defeatedEnemy.level))
+  if (battle.rollCombatRandom() < derived.dropChance) {
+    const item = generateItem(Math.max(1, defeatedEnemy.level), false, battle.rollCombatRandom, rewardId('item'))
     const added = useInventoryStore.getState().addItem(item)
 
     if (added) {
@@ -164,36 +164,20 @@ export function grantVictoryRewards(derived: DerivedStats): void {
   }
 
   const monsterRarity = defeatedEnemy.rarity as MonsterRarity | undefined
-  const dropChance = monsterRarity ? ARCANE_DROP_CHANCE[monsterRarity] : undefined
-
-  if (dropChance && Math.random() < dropChance) {
-    if (monsterRarity === 'epic' || monsterRarity === 'unique') {
-      const amount = WORD_BIT_DROP_AMOUNT[monsterRarity] ?? 1
-      useSpellStore.getState().grantWordBitCredits(amount)
-
-      useNotifStore.getState().push({
-        title: 'Pedaço de palavra!',
-        titleEn: 'Word Bit!',
-        body: `+${amount} PB`,
-        bodyEn: `+${amount} WB`,
-        rarity: monsterRarity,
-        scrollTo: 'spells',
-        actions: [{ label: 'Ver Grimorio', labelEn: 'View Spellbook', kind: 'scroll', payload: 'spells' }],
-      })
-    } else {
-      const mult = WORD_SAND_DROP_MULT[monsterRarity!] ?? 1
-      const amount = Math.round((18 + defeatedEnemy.level * 3) * mult)
-      useSpellStore.getState().addWordSand(amount)
-
-      useNotifStore.getState().push({
-        title: 'Areia de palavra!',
-        titleEn: 'Word Sand!',
-        body: `+${amount} AP`,
-        bodyEn: `+${amount} WS`,
-        rarity: 'rare',
-        scrollTo: 'spells',
-        actions: [{ label: 'Ver Grimorio', labelEn: 'View Spellbook', kind: 'scroll', payload: 'spells' }],
-      })
-    }
+  const arcane = rollArcaneReward(monsterRarity, defeatedEnemy.level, battle.rollCombatRandom)
+  if (arcane) {
+    const credits = arcane.kind === 'credits'
+    if (credits) useSpellStore.getState().grantWordBitCredits(arcane.amount)
+    else useSpellStore.getState().addWordSand(arcane.amount)
+    useNotifStore.getState().push({
+      title: credits ? 'Créditos de Pedaço de Palavra' : 'Areia de Palavra',
+      titleEn: credits ? 'Word Bit credits' : 'Word Sand',
+      body: `+${arcane.amount} ${credits ? 'PB' : 'AP'}`,
+      bodyEn: `+${arcane.amount} ${credits ? 'WB' : 'WS'}`,
+      rarity: monsterRarity === 'unique' || monsterRarity === 'epic' ? monsterRarity : 'rare',
+      scrollTo: 'spells',
+      actions: [{ label: 'Ver Grimório', labelEn: 'View Spellbook', kind: 'scroll', payload: 'spells' }],
+    })
   }
+  return true
 }

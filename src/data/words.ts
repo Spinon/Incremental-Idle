@@ -1,9 +1,7 @@
 import type { Word } from '../types/spell'
+import { indexContent } from '../core/content.ts'
 
-// ─── All 22 words ─────────────────────────────────────────────────────────────
-// Elements (12): what the spell is made of
-// Forms (10): how the spell manifests
-// Rarity distribution: common(8), uncommon(5), rare(4), epic(3), unique(2)
+// Keep the order stable: seeded word rolls use the array index.
 
 export const ALL_WORDS: Word[] = [
   // ── Common elements ──────────────────────────────────────────────────────
@@ -42,7 +40,7 @@ export const ALL_WORDS: Word[] = [
   { id: 'mutare',  nameEn: 'Mutare',  namePt: 'Mutar',     rarity: 'unique',   category: 'form',    description: 'Transforma a natureza do golpe' },
 ]
 
-export const WORD_MAP = new Map(ALL_WORDS.map(w => [w.id, w]))
+export const WORD_MAP = indexContent(ALL_WORDS)
 
 // Words that can be auto-unlocked by leveling / attributes (common + uncommon only)
 // Ordered as they unlock: interleaved elements and forms so combos unlock early

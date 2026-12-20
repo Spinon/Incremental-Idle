@@ -1,44 +1,26 @@
-import { useEffect } from 'react'
+import { useInteriorTimer } from '../hooks/useInteriorTimer'
+import { automaticTower } from '../modules/scene/interiors'
 import { useMapStore, gridKey } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
 
-const AUTO_TELEPORT_MS = 6000
-
 export default function TowerInterior() {
   const exitBlueTower = useMapStore(s => s.exitBlueTower)
-  const autoExitBlueTower = useMapStore(s => s.autoExitBlueTower)
   const holdBlueTower = useMapStore(s => s.holdBlueTower)
-  const blueTowerAutoTarget = useMapStore(s => s.blueTowerAutoTarget)
+  const hasTeleportTarget = useMapStore(s => !!automaticTower(s))
   const playerPos = useMapStore(s => s.playerPos)
   const grid = useMapStore(s => s.grid)
   const lang = useSettingsStore(s => s.lang)
-  const sceneAuto = useUIStore(s => s.sceneAuto)
-  const configureSceneAuto = useUIStore(s => s.configureSceneAuto)
-  const setSceneAutoElapsed = useUIStore(s => s.setSceneAutoElapsed)
-  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-  const clearSceneAuto = useUIStore(s => s.clearSceneAuto)
+  const { paused, pauseSceneAuto, pct, sec } = useInteriorTimer('tower')
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const setBlueTowerTeleportSelecting = useUIStore(s => s.setBlueTowerTeleportSelecting)
   const setBlueTowerTeleportOrigin = useUIStore(s => s.setBlueTowerTeleportOrigin)
 
   const isEn = lang === 'en'
   const currentTile = grid[gridKey(playerPos.x, playerPos.y)]
-  const activeTowers = Object.values(grid).filter(t => t.content.type === 'blueTower' && t.explored)
-  const hasTeleportTarget = !!blueTowerAutoTarget && activeTowers.some(t => !(t.x === playerPos.x && t.y === playerPos.y))
-  const elapsed = sceneAuto.kind === 'tower' ? sceneAuto.elapsedMs : 0
-  const paused = sceneAuto.kind === 'tower' ? sceneAuto.paused : false
-  const pct = Math.min(100, (elapsed / AUTO_TELEPORT_MS) * 100)
-  const sec = Math.ceil(Math.max(0, (AUTO_TELEPORT_MS - elapsed) / 1000))
 
   function returnToMap() {
     exitBlueTower()
-  }
-
-  function autoLeaveTower() {
-    // Uses the auto variant: hops to the tower closest to the pending
-    // destination when that gets the hero closer, otherwise exits normally.
-    autoExitBlueTower()
   }
 
   function startTeleportSelection() {
@@ -48,26 +30,6 @@ export default function TowerInterior() {
     setBlueTowerTeleportSelecting(true)
     setActiveTab('map')
   }
-
-  useEffect(() => {
-    configureSceneAuto('tower', AUTO_TELEPORT_MS, true)
-    return () => clearSceneAuto('tower')
-  }, [clearSceneAuto, configureSceneAuto])
-
-  useEffect(() => {
-    if (paused) return
-    const startedAt = Date.now() - elapsed
-    const id = setInterval(() => {
-      const current = Date.now() - startedAt
-      if (current >= AUTO_TELEPORT_MS) {
-        clearInterval(id)
-        autoLeaveTower()
-      } else {
-        setSceneAutoElapsed(current)
-      }
-    }, 50)
-    return () => clearInterval(id)
-  }, [paused]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div

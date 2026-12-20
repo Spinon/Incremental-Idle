@@ -1,5 +1,6 @@
 export type Direction = 'N' | 'S' | 'E' | 'W'
-export type Biome = 'forest'
+export const BIOMES = ['forest'] as const
+export type Biome = typeof BIOMES[number]
 
 import type { PartyNpc } from './party'
 import type { MonsterRarity } from './monster'
@@ -8,6 +9,7 @@ export type SpecialEncounterVariant = 'normal' | 'golden' | 'predator' | 'boss'
 export type SpecialVictoryScript = 'redTowerDungeonSuccess'
 
 export interface RedTowerVictoryRewards {
+  itemReceived?: boolean
   gold: number
   xp: number
   wordSand: number
@@ -64,4 +66,5 @@ export interface PlacedTile extends MapTile {
   x: number
   y: number
   explored: boolean
+  retryEncounter?: boolean
 }

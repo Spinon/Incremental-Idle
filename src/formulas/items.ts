@@ -11,7 +11,7 @@ const RARITY_MULT: Record<ItemRarity, number> = {
   unique:   12.0,   // orange — top tier
 }
 
-export function pickItemRarity(level: number): ItemRarity {
+export function pickItemRarity(level: number, random = Math.random): ItemRarity {
   // Set/unique deliberately rare: with endgame dropChance (~30 % per kill)
   // the old caps (4 % / 1.5 %) handed out a set every ~50 kills.
   // Now: unique ≈ 1 in 1 250 drops, set ≈ 1 in 280 at the cap.
@@ -20,7 +20,7 @@ export function pickItemRarity(level: number): ItemRarity {
   const epicChance     = Math.min(12,   1    + level * 0.4)
   const rareChance     = Math.min(28,   5    + level * 0.9)
   const uncommonChance = Math.min(42,   18   + level * 0.5)
-  const roll = Math.random() * 100
+  const roll = random() * 100
   if (roll < uniqueChance)                                                             return 'unique'
   if (roll < uniqueChance + setChance)                                                 return 'set'
   if (roll < uniqueChance + setChance + epicChance)                                    return 'epic'
@@ -173,17 +173,17 @@ const FLOAT_STATS = new Set<keyof ItemStats>(
   ALL_SUB_ATTRIBUTES.filter(s => SUB_ATTRIBUTES[s].float),
 )
 
-/** Fisher-Yates — the `sort(() => Math.random() - 0.5)` idiom is biased. */
-function shuffled<T>(arr: readonly T[]): T[] {
+/** Fisher-Yates — the `sort(() => random() - 0.5)` idiom is biased. */
+function shuffled<T>(arr: readonly T[], random: () => number): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(random() * (i + 1))
     ;[a[i], a[j]] = [a[j], a[i]]
   }
   return a
 }
 
-function pickStats(slot: EquipSlot, rarity: ItemRarity): (keyof ItemStats)[] {
+function pickStats(slot: EquipSlot, rarity: ItemRarity, random: () => number): (keyof ItemStats)[] {
   const possible  = SLOT_STATS[slot]
   // Stat count by rarity (acc slots have a wide pool, so unique caps at 4)
   const count =
@@ -192,7 +192,7 @@ function pickStats(slot: EquipSlot, rarity: ItemRarity): (keyof ItemStats)[] {
     rarity === 'epic'   ? Math.min(3, possible.length) :
     rarity === 'rare'   ? Math.min(2, possible.length) :
     1
-  return shuffled(possible).slice(0, count)
+  return shuffled(possible, random).slice(0, count)
 }
 
 // ─── Generator ────────────────────────────────────────────────────────────────
@@ -203,11 +203,11 @@ const ITEM_PRICE_MULT: Record<ItemRarity, number> = {
   common: 1, uncommon: 2.5, rare: 6, epic: 16, set: 30, unique: 60,
 }
 
-export function generateItem(level: number, forMarket = false): Item {
-  const slot   = ALL_SLOTS[Math.floor(Math.random() * ALL_SLOTS.length)]
-  const rarity = pickItemRarity(level)
+export function generateItem(level: number, forMarket = false, random = Math.random, id?: string): Item {
+  const slot   = ALL_SLOTS[Math.floor(random() * ALL_SLOTS.length)]
+  const rarity = pickItemRarity(level, random)
   const mult   = RARITY_MULT[rarity]
-  const chosen = pickStats(slot, rarity)
+  const chosen = pickStats(slot, rarity, random)
 
   // ── Sub-attribute stats ───────────────────────────────────────────────────
   const stats: ItemStats = {}
@@ -220,23 +220,23 @@ export function generateItem(level: number, forMarket = false): Item {
 
   // ── Name ──────────────────────────────────────────────────────────────────
   const baseNames = ITEM_NAMES[slot]
-  const baseIdx = Math.floor(Math.random() * baseNames.pt.length)
+  const baseIdx = Math.floor(random() * baseNames.pt.length)
   const baseNamePt = baseNames.pt[baseIdx]
   const baseNameEn = baseNames.en[baseIdx]
   let name: string
   let nameEn: string
   if (rarity === 'unique') {
     const pool = UNIQUE_NAMES[slot]
-    const idx = Math.floor(Math.random() * pool.pt.length)
+    const idx = Math.floor(random() * pool.pt.length)
     name = pool.pt[idx]
     nameEn = pool.en[idx]
   } else if (rarity === 'set') {
-    const idx = Math.floor(Math.random() * SET_PREFIXES.pt.length)
+    const idx = Math.floor(random() * SET_PREFIXES.pt.length)
     name = `${baseNamePt} ${SET_PREFIXES.pt[idx]}`
     nameEn = `${SET_PREFIXES.en[idx]} ${baseNameEn}`
   } else {
     const prefixes = RARITY_PREFIXES[rarity as 'common' | 'uncommon' | 'rare' | 'epic']
-    const idx = Math.floor(Math.random() * prefixes.pt.length)
+    const idx = Math.floor(random() * prefixes.pt.length)
     name = `${baseNamePt} ${prefixes.pt[idx]}`
     nameEn = `${prefixes.en[idx]} ${baseNameEn}`
   }
@@ -244,7 +244,7 @@ export function generateItem(level: number, forMarket = false): Item {
   // ── Set bonus (set items only) ─────────────────────────────────────────────
   let setBonus: Item['setBonus']
   if (rarity === 'set') {
-    const stat  = chosen[Math.floor(Math.random() * chosen.length)]
+    const stat  = chosen[Math.floor(random() * chosen.length)]
     const value = FLOAT_STATS.has(stat)
       ? Math.round(statBase(stat, level) * 0.35 * 1000) / 1000
       : Math.max(1, Math.round(statBase(stat, level) * 0.4))
@@ -254,9 +254,9 @@ export function generateItem(level: number, forMarket = false): Item {
   // ── Attribute bonus (unique items only) ───────────────────────────────────
   let attrBonus: Item['attrBonus']
   if (rarity === 'unique') {
-    const numAttrs   = Math.random() < 0.6 ? 2 : 1   // 60% chance of 2 attrs
-    const picked     = shuffled(ALL_ATTRS).slice(0, numAttrs)
-    const perAttr    = Math.random() < 0.5 ? 2 : 1
+    const numAttrs   = random() < 0.6 ? 2 : 1   // 60% chance of 2 attrs
+    const picked     = shuffled(ALL_ATTRS, random).slice(0, numAttrs)
+    const perAttr    = random() < 0.5 ? 2 : 1
     attrBonus = {}
     for (const a of picked) attrBonus[a] = perAttr
   }
@@ -266,7 +266,7 @@ export function generateItem(level: number, forMarket = false): Item {
     : undefined
 
   return {
-    id:     `item_${Date.now()}_${_idSeq++}`,
+    id:     id ?? `item_${Date.now()}_${_idSeq++}`,
     name,
     nameEn,
     slot,
@@ -375,12 +375,12 @@ const CONSUMABLE_FALLBACK_NAMES: Record<ConsumableEffect, [string, string]> = {
   enemyDebuff: ['Frasco Debilitante', 'Weakening Flask'],
 }
 
-export function generateConsumable(level: number): Consumable {
+export function generateConsumable(level: number, random = Math.random, id?: string): Consumable {
   // consumables only use common-epic rarity logic
-  const rolled = pickItemRarity(level)
+  const rolled = pickItemRarity(level, random)
   const rarity = rolled === 'unique' || rolled === 'set' ? 'epic' : rolled
   const mult   = CONSUMABLE_RARITY_MULT[rarity]
-  const effect = ALL_EFFECTS[Math.floor(Math.random() * ALL_EFFECTS.length)]
+  const effect = ALL_EFFECTS[Math.floor(random() * ALL_EFFECTS.length)]
 
   let magnitude: number
   let stat: keyof ItemStats | undefined
@@ -410,7 +410,7 @@ export function generateConsumable(level: number): Consumable {
       cooldownTurns = 4
       break
     case 'statBuff': {
-      stat = BUFF_STATS[Math.floor(Math.random() * BUFF_STATS.length)]
+      stat = BUFF_STATS[Math.floor(random() * BUFF_STATS.length)]
       const scalar = 1 + level * 0.04
       magnitude = PERCENT_STATS.has(stat)
         ? parseFloat((0.03 * mult * scalar).toFixed(3))
@@ -441,25 +441,11 @@ export function generateConsumable(level: number): Consumable {
   const price = Math.round(CONSUMABLE_PRICE_BASE[effect] * mult * (1 + level * 0.15))
 
   return {
-    id:        `con_${Date.now()}_${_idSeq++}`,
+    id:        id ?? `con_${Date.now()}_${_idSeq++}`,
     name, nameEn,
     icon:      CONSUMABLE_ICONS[effect] ?? '*',
     effect, magnitude, stat, durationTurns, durationUnit, cooldownTurns, rarity, level, price,
   }
-}
-
-/**
- * Price for a word of the given rarity at the current market tile level.
- * Uses the same base as items (20 + level*6) with a 1.5× premium — words
- * unlock multiple spells simultaneously, so they're worth more than one item.
- *
- *   rare   × 9  (items × 6)
- *   epic   × 24 (items × 16)
- *   unique × 90 (items × 60)
- */
-export function wordPrice(rarity: 'rare' | 'epic' | 'unique', tileLevel: number): number {
-  const base: Record<string, number> = { rare: 9, epic: 24, unique: 90 }
-  return Math.round((20 + tileLevel * 6) * base[rarity])
 }
 
 export function wordSandPrice(amount: number, tileLevel: number): number {
@@ -483,15 +469,21 @@ export function wordBitOfferAmount(tileLevel: number, tilesPlaced = 0): number {
   return Math.max(1, Math.min(5, Math.floor(1 + tileLevel / 18 + tilesPlaced / 90)))
 }
 
-export function generateMarketOffer(level: number): MarketOffer {
-  const sandAmount = wordSandOfferAmount(level)
-  const bitAmount = wordBitOfferAmount(level)
+export function marketBundles(level: number, tilesPlaced: number, key: string) {
+  const sand = wordSandOfferAmount(level, tilesPlaced)
+  const bits = wordBitOfferAmount(level, tilesPlaced)
   return {
-    consumables: [generateConsumable(level), generateConsumable(level)],
-    equipment:   [generateItem(level, true), generateItem(level, true)],
-    words:       [],   // legacy: markets no longer sell full words
-    wordSand:    [{ id: `ws_${Date.now()}_${_idSeq++}`, amount: sandAmount, price: wordSandPrice(sandAmount, level) }],
-    wordBits:    [{ id: `wb_${Date.now()}_${_idSeq++}`, amount: bitAmount, price: wordBitPrice(bitAmount, level) }],
+    wordSand: [{ id: 'ws_' + key, amount: sand, price: wordSandPrice(sand, level) }],
+    wordBits: [{ id: 'wb_' + key, amount: bits, price: wordBitPrice(bits, level) }],
+  }
+}
+
+export function generateMarketOffer(level: number, tilesPlaced: number, key: string, random = Math.random, id?: string): MarketOffer {
+  return {
+    consumables: [0, 1].map(i => generateConsumable(level, random, id && `con_${id}_${i}`)),
+    equipment: [0, 1].map(i => generateItem(level, true, random, id && `item_${id}_${i}`)),
+    words: [],
+    ...marketBundles(level, tilesPlaced, key),
   }
 }
 

@@ -12,7 +12,7 @@ export default function BottomNav() {
   const activeQuestCount = useQuestStore(s => s.quests.filter(q => q.status === 'active').length)
 
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]">
+    <nav id="bottom-nav" className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-stretch">
         {APP_TABS.map(tab => {
           const active = activeTab === tab.id
@@ -20,6 +20,9 @@ export default function BottomNav() {
           return (
             <button
               key={tab.id}
+              aria-current={active ? 'page' : undefined}
+              data-tab={tab.id}
+              aria-label={tab.id === 'consumables' ? (isEn ? 'Items: Consumables' : 'Itens: Consumíveis') : undefined}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
                 'relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 transition-colors',
@@ -28,9 +31,9 @@ export default function BottomNav() {
                   : 'text-slate-400 dark:text-slate-500 active:bg-slate-200/60 dark:active:bg-slate-800/60',
               )}
             >
-              <span className="text-lg leading-none">{tab.icon}</span>
+              <span aria-hidden="true" className="text-lg leading-none">{tab.icon}</span>
               <span className="text-[9px] font-semibold leading-none truncate max-w-full px-0.5">
-                {isEn ? tab.labelEn : tab.label}
+                {tab.id === 'consumables' ? (isEn ? 'Items' : 'Itens') : (isEn ? tab.labelEn : tab.label)}
               </span>
               {active && <span className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-indigo-500" />}
               {badge !== null && (

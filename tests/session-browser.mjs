@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict'
+import { setup } from './scene-browser.mjs'
+
+export async function testSessionReplay(page, url) {
+  await setup(page, url)
+  for (const profile of ['route', 'auto', 'defeat', 'full', 'boss', 'skip']) {
+    await replay(page, profile, 20260617, 90000)
+  }
+}
+
+export async function testLongReplay(page, url) {
+  await setup(page, url)
+  for (const seed of [17, 431, 20260617]) {
+    for (const profile of ['full', 'caster', 'dungeon']) {
+      await replay(page, profile, seed, 600000, 123400)
+    }
+  }
+}
+
+export async function testResourceBoundaries(page, url) {
+  await setup(page, url)
+  for (const profile of ['mana', 'stamina']) {
+    await replay(page, profile, 17, 3600, 1000)
+  }
+  for (const profile of ['dungeon-blocked', 'dungeon-manual']) {
+    await replay(page, profile, 17, 1600, 600)
+  }
+}
+
+async function replay(page, profile, runSeed, duration, split = 0) {
+  const result = await page.evaluate(async ({ profile, runSeed, totalMs, split }) => {
+    const { map, battle, grid, tile, enter } = window.scenes
+    const { useHeroStore: hero } = await import('/src/store/heroStore.ts')
+    const { useInventoryStore: bag } = await import('/src/store/inventoryStore.ts')
+    const { useSpellStore: spells } = await import('/src/store/spellStore.ts')
+    const { usePartyStore: party } = await import('/src/store/partyStore.ts')
+    const { createSession, ensureCurrentTileEncounter } = await import('/src/lib/session.ts')
+    const { initialRandomState } = await import('/src/core/simulation.ts')
+    const { captureSession, loadSession } = await import('/src/lib/sessionSnapshot.ts')
+    const { default: WorkerClass } = await import('/src/lib/session.worker.ts?worker')
+    if (!window.baseSession) spells.getState().advanceProgression(0)
+    window.baseSession ??= structuredClone(captureSession())
+    loadSession(structuredClone(window.baseSession))
+    const seed = n => initialRandomState(runSeed + n)
+    battle.getState().reset()
+    hero.setState({ xpToNext: 20, mana: 5, stamina: 40, skipCharges: 2,
+      attributes: { ...hero.getState().attributes, forca: profile === 'defeat' ? 0 : 100, vitalidade: 30 } })
+    const cells = ['empty', 'monster', 'quest', 'market', 'tileMarket', 'blueTower', 'treasure', 'redTower', 'monster'].map(
+      (type, i) => tile(i, type, i === 0 ? 'E' : i === 8 ? 'W' : 'WE', 0, i === 0))
+    map.setState({ scene: 'map', grid: grid(...cells), worldRng: seed(1), fogSeed: split ? runSeed : 4242, deck: [], sightedCells: {},
+      playerPos: { x: 0, y: 0 }, destination: { x: 8, y: 0 }, autoExplore: profile === 'full' ? 'full' : 'move' })
+    spells.setState({ progression: undefined })
+    spells.getState().advanceProgression(0)
+    battle.setState({ speed: profile === 'auto' ? 3 : 1, combatRng: seed(2) })
+    party.setState({ partyRng: seed(3) })
+    if (profile === 'stamina' || profile === 'mana') {
+      hero.setState({ stamina: 26, mana: 11.3, attributes: { ...hero.getState().attributes,
+        forca: 0, vitalidade: 0, sabedoria: 2 } })
+      battle.setState({ speed: profile === 'stamina' ? 3 : 1 })
+      spells.setState({ craftedSpellIds: ['ignis_sagitta'], spellSlots: ['ignis_sagitta'],
+        autoSlots: [{ enabled: true, hpThreshold: 1 }] })
+    }
+    party.getState().assignToSlot('slot_2', party.getState().knownNpcs[0].id)
+    if (profile === 'caster') {
+      hero.setState({ mana: 40, attributes: { ...hero.getState().attributes, forca: 1, inteligencia: 8 } })
+      spells.setState({ craftedSpellIds: ['ignis_sagitta'], spellSlots: ['ignis_sagitta'],
+        autoSlots: [{ enabled: true, hpThreshold: 1 }] })
+      battle.setState({ speed: 4 })
+    }
+    if (profile === 'auto') {
+      const drink = { id: 'drink', name: 'Mana', nameEn: 'Mana', effect: 'mana', magnitude: 1, icon: 'M' }
+      bag.getState().addConsumable(drink)
+      bag.getState().assignQuickslot(0, drink.id)
+      bag.getState().setConsumableAutoSlot(0, { enabled: true, threshold: 0.8 })
+      spells.setState({ craftedSpellIds: ['ignis_sagitta'], spellSlots: ['ignis_sagitta'],
+        autoSlots: [{ enabled: true, hpThreshold: 1 }] })
+    }
+    bag.setState({ openingChest: { id: 'abc', level: 2, rarity: 'common', qty: 1 }, chestProgressMs: 5000 })
+    let capacity
+    if (profile === 'dungeon-blocked' || profile === 'dungeon-manual') {
+      const { getHeroDerived } = await import('/src/lib/heroDerived.ts')
+      const { getMaxDeck } = await import('/src/formulas/derived.ts')
+      const { tileGenerationIntervalMs } = await import('/src/modules/world/deck.ts')
+      enter()
+      const manual = profile === 'dungeon-manual'
+      map.getState().setAutoExplore(manual ? 'manual' : 'full')
+      // Seal the four exits with legal dead ends, regardless of the next draw.
+      for (const [x, y, dir] of [[1, 0, 'S'], [1, 2, 'N'], [0, 1, 'E'], [2, 1, 'W']]) {
+        const end = tile(x, 'empty', dir, y, false)
+        map.getState().addDeckTile(end)
+        if (!map.getState().placeTile(end.id, x, y)) throw Error('Cannot seal exit ' + end.id)
+      }
+      const { vision, moveSpeed } = getHeroDerived()
+      capacity = getMaxDeck(vision)
+      const level = hero.getState().level
+      map.getState().generateSpellTiles(capacity - (manual ? 2 : 1), level)
+      const interval = tileGenerationIntervalMs(moveSpeed, map.getState().tilesPlaced)
+      // Due at 1100 ms, between world ticks and after the Worker restart.
+      map.getState().tickMap(interval - 1100, moveSpeed, capacity, vision, level)
+      if (map.getState().canAutoPlace()) throw Error('Dungeon still has an open exit')
+    } else if (profile === 'dungeon') {
+      enter()
+      map.setState({ autoExplore: 'full' })
+    } else if (profile === 'boss') {
+      enter()
+      const { dungeonRun, sightedCells } = map.getState()
+      const boss = { ...tile(2, 'dungeonEvent', 'W', 1, false), content: sightedCells[dungeonRun.bossKey] }
+      map.setState({ grid: grid(tile(1, 'empty', 'E', 1), boss),
+        dungeonRun: { ...dungeonRun, bossKey: '2,1' }, destination: { x: 2, y: 1 } })
+    } else if (profile === 'defeat') {
+      battle.getState().startBattle({ level: 100, monsterType: 'wolf', monsterRarity: 'rare' })
+    } else {
+      ensureCurrentTileEncounter()
+    }
+    if (profile === 'caster' || profile === 'mana' || profile === 'stamina') {
+      const enemy = { ...battle.getState().enemy, hp: 20000, maxHp: 20000, atk: 1, dodgeChance: 0 }
+      battle.setState({ enemy, enemyBase: { ...enemy }, hitsLeft: 1, comboSize: 1 })
+    }
+    if (profile === 'skip' && !battle.getState().skipBattle(battle.getState().encounterId)) throw Error('skip rejected')
+    // Pause the real pump with Playwright; both engines see the same cloned snapshot.
+    party.getState().ensureStarterNpcs(hero.getState().level)
+    const start = captureSession()
+    async function simulate(session, duration) {
+      const worker = new WorkerClass()
+      try {
+        return await new Promise((resolve, reject) => {
+          worker.onerror = e => reject(Error(e.message))
+          worker.onmessage = ({ data }) => {
+            if (data.type === 'ready') resolve(data)
+            if (data.type === 'error') reject(Error(data.message))
+          }
+          worker.postMessage({ session, totalMs: duration, trace: true })
+        })
+      } finally {
+        worker.terminate()
+      }
+    }
+    const response = simulate(start, totalMs)
+    const events = []
+    let casts = 0
+    const live = createSession(false, e => events.push(e))
+    for (let t = 0; t < totalMs; t += 200) {
+      const mana = hero.getState().mana
+      live.advance()
+      if (hero.getState().mana < mana) casts++
+    }
+    const snapshot = captureSession()
+    const offline = await response
+    if (!split) return { events, snapshot, offline, casts }
+    const first = await simulate(start, split)
+    const second = await simulate(first.session, totalMs - split)
+    const resumed = { session: second.session,
+      events: first.events.concat(second.events.map(e => ({ ...e, at: e.at + split }))) }
+    return { events, snapshot, offline, casts, resumed, capacity }
+  }, { profile, runSeed, totalMs: duration, split })
+  const { events, snapshot, offline, resumed, casts } = result
+  const diffs = []
+  function compare(a, b, key) {
+    if (a === b || diffs.length >= 5) return
+    if (typeof a === 'number' && typeof b === 'number' && /\.(mana|stamina|wordSand|skipCharges|sand|skips|deckAccum)$/.test(key)
+      && Math.abs(a - b) < 1e-6) return
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (/^(last(Gold|Xp)Gain(At)?|createdAt|discoveredAt|rescuedAt)$/.test(name)) continue
+        if (name === 'id' && key.includes('deathHistory')) continue
+        compare(a[name], b[name], key + '.' + name)
+      }
+    } else diffs.push([key, String(a), String(b)])
+  }
+  compare(events, offline.events, 'events')
+  compare(snapshot, offline.session, 'state')
+  if (resumed) {
+    compare(events, resumed.events, 'resumed.events')
+    compare(snapshot, resumed.session, 'resumed.state')
+  }
+  assert.deepEqual(diffs, [], profile + ' seed ' + runSeed + ': ' + JSON.stringify(diffs))
+  if (result.capacity !== undefined) {
+    const manual = profile === 'dungeon-manual'
+    assert.ok(snapshot.map.dungeonRun)
+    assert.equal(snapshot.map.deck.length, result.capacity - (manual ? 1 : 0))
+    assert.equal(snapshot.map.scene, manual ? 'map' : 'redTowerBlocked')
+    assert.deepEqual(events.filter(e => e.event === 'arrival').map(e => [e.at, e.scene]),
+      manual ? [] : [[1200, 'redTowerBlocked']])
+    for (const worker of [offline, resumed]) {
+      assert.deepEqual(worker.events, events)
+      assert.deepEqual(worker.session.map, snapshot.map)
+    }
+  } else if (profile === 'mana') assert.equal(casts, 1)
+  else if (profile === 'stamina') {
+    assert.equal(snapshot.battle.speed, 1)
+    assert.ok(Math.abs(snapshot.hero.stamina - 10.4) < 1e-6, String(snapshot.hero.stamina))
+  } else if (profile === 'caster') assert.ok(casts > 1)
+  else assert.ok(offline.battles > 0)
+  if (split && profile === 'full') assert.ok(snapshot.map.tilesPlaced > 0 && snapshot.hero.level > 1)
+  if (profile === 'dungeon') assert.ok(snapshot.map.dungeonRun || snapshot.map.scene.startsWith('redTower'))
+  if (split && (profile === 'dungeon' || profile === 'full')) {
+    assert.ok(offline.steps < duration / 200 / 2, profile + ' no longer groups idle world ticks')
+  }
+  if (profile === 'route') assert.ok(['tower', 'market', 'tileMarket', 'redTower'].every(scene => events.some(e => e.scene === scene)))
+  if (profile === 'auto') assert.equal(snapshot.inventory.consumables.some(c => c.id === 'drink'), false)
+  if (profile === 'boss') assert.equal(snapshot.map.scene, 'redTowerVictory')
+  if (profile === 'defeat') assert.ok(events.some(e => e.scene === 'home'))
+  console.log('PASS: session', profile, runSeed, events.length, 'events,', offline.battles, 'settlements,', casts, 'mana spends')
+}
+
+export async function testPreviewOwner(page, url) {
+  await page.addInitScript(() => {
+    localStorage['incremental-idle-local-play'] = '1'
+    localStorage['incremental-idle-settings'] = JSON.stringify({ version: 2, state: { lang: 'en' } })
+    localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000)
+  })
+  await page.goto(url)
+  const accept = page.getByRole('button', { name: 'Use progress' })
+  await accept.waitFor()
+  await page.evaluate(async () => {
+    const { useCloudSaveStore } = await import('/src/store/cloudSaveStore.ts')
+    useCloudSaveStore.setState({ user: { id: 'another-account' } })
+  })
+  await accept.click()
+  await page.getByText('Your session changed.', { exact: false }).waitFor()
+  assert.equal(await page.getByRole('button', { name: 'Discard' }).count(), 0)
+  assert.equal(await page.evaluate(() => localStorage['incremental-idle-spells']), undefined)
+  console.log('PASS: a changed account cannot commit or discard another preview')
+}
+
+export async function testWorkerFailure(page, url) {
+  await page.addInitScript(() => {
+    if (localStorage.seeded) return
+    localStorage.seeded = '1'
+    localStorage['incremental-idle-local-play'] = '1'
+    localStorage['incremental-idle-settings'] = JSON.stringify({ version: 2, state: { lang: 'en' } })
+    localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000)
+    window.Worker = class { constructor() { throw Error('Synthetic startup failure') } }
+  })
+  await page.goto(url)
+  const button = name => page.getByRole('button', { name, exact: true })
+  await button('Retry').waitFor()
+  assert.equal(await page.evaluate(() => localStorage['incremental-idle-spells']), undefined)
+  await button('Retry').click()
+  await button('Use progress').waitFor()
+  assert.equal(await page.evaluate(() => localStorage['incremental-idle-spells']), undefined)
+  await button('Discard').click()
+  await page.locator('#hero-panel').waitFor({ state: 'attached' })
+  await page.evaluate(() => {
+    localStorage['incremental-idle-battle'] = JSON.stringify({ version: 2, state: { speed: 0 } })
+    localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000)
+  })
+  await page.reload()
+  await button('Use progress').waitFor()
+  const expected = await page.evaluate(async () =>
+    (await import('/src/store/spellStore.ts')).useSpellStore.getState().wordSand)
+  assert.ok(expected > 0)
+  await button('Use progress').evaluate(button => { button.click(); button.click() })
+  await page.locator('#hero-panel').waitFor({ state: 'attached' })
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage['incremental-idle-spells']).state.wordSand), expected)
+  console.log('PASS: EN worker failure, retry, discard and single commit on repeated acceptance')
+}

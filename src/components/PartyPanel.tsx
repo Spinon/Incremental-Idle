@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useHeroStore } from '../store/heroStore'
 import { usePartyStore } from '../store/partyStore'
 import { useSettingsStore } from '../store/settingsStore'
@@ -52,7 +52,6 @@ export default function PartyPanel() {
   const heroLevel = useHeroStore(s => s.level)
   const knownNpcs = usePartyStore(s => s.knownNpcs)
   const slots = usePartyStore(s => s.slots)
-  const ensureStarterNpcs = usePartyStore(s => s.ensureStarterNpcs)
   const assignToSlot = usePartyStore(s => s.assignToSlot)
   const removeFromSlot = usePartyStore(s => s.removeFromSlot)
   const setSlotMode = usePartyStore(s => s.setSlotMode)
@@ -64,9 +63,11 @@ export default function PartyPanel() {
   const partyBonus = usePartyAttributeBonus(heroLevel)
   const attrLabels = isEn ? ATTR_LABEL_EN : ATTR_LABEL_PT
 
-  useEffect(() => {
-    ensureStarterNpcs(heroLevel)
-  }, [ensureStarterNpcs, heroLevel])
+  function rewardText(text: string) {
+    if (isEn && text === 'patrulhando') return 'patrolling'
+    if (isEn && text === 'recuperando') return 'recovering'
+    return text
+  }
 
   const selectedNpc = useMemo(() => knownNpcs.find(npc => npc.id === selectedNpcId) ?? knownNpcs[0] ?? null, [knownNpcs, selectedNpcId])
   const selectedNpcAttributes = selectedNpc ? npcEffectiveAttributes(heroLevel, selectedNpc) : null
@@ -124,10 +125,10 @@ export default function PartyPanel() {
               </div>
               {npc && slot.mode === 'explore' && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-slate-100 dark:bg-slate-800/70 px-2 py-1.5 text-[10px] text-slate-500 dark:text-slate-400">
-                  <span title={isEn ? 'Current map position' : 'Posição atual no mapa'}>📍 {npc.explorerPos.x},{npc.explorerPos.y}</span>
+                  {npc.explorerPos && <span title={isEn ? 'Current map position' : 'Posição atual no mapa'}>📍 {npc.explorerPos.x},{npc.explorerPos.y}</span>}
                   <span className="text-emerald-500 font-bold" title={isEn ? 'Wins' : 'Vitórias'}>✓ {npc.explorerWins}</span>
                   <span className="text-rose-500 font-bold" title={isEn ? 'Losses' : 'Derrotas'}>✗ {npc.explorerLosses}</span>
-                  {npc.lastRewardText && <span className="font-semibold text-slate-600 dark:text-slate-300">{npc.lastRewardText}</span>}
+                  {npc.lastRewardText && <span className="font-semibold text-slate-600 dark:text-slate-300">{rewardText(npc.lastRewardText)}</span>}
                 </div>
               )}
               {!npc && selectedNpc && <button type="button" onClick={() => assignToSlot(slot.id, selectedNpc.id)} className="mt-3 w-full rounded-md bg-indigo-600 px-3 py-2 text-xs font-black text-white hover:bg-indigo-500">{isEn ? 'Assign selected' : 'Inserir selecionado'}</button>}
@@ -271,7 +272,7 @@ export default function PartyPanel() {
             ))}
           </div>
           <p className="mt-3 text-xs text-slate-500">{isEn ? 'Spells' : 'Magias'}: {selectedNpc.spellIds.join(', ')}</p>
-          {selectedNpc.lastRewardText && <p className="mt-1 text-xs font-bold text-emerald-500">{selectedNpc.lastRewardText}</p>}
+          {selectedNpc.lastRewardText && <p className="mt-1 text-xs font-bold text-emerald-500">{rewardText(selectedNpc.lastRewardText)}</p>}
         </section>
       )}
     </div>

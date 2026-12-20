@@ -1,21 +1,29 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
-import { immer } from 'zustand/middleware/immer'
-import { ALL_WORDS, WORD_MAP } from '../data/words'
+import { persist, immer } from './sessionStore'
+import { WORD_MAP } from '../data/words'
+import { getWordBitRequirement, knownWords, type WordProgress } from '../modules/magic/words'
+import { progression, resumeProgress, saveCursor, advancePassive } from '../modules/progression/simulation'
+import type { ProgressionCursor } from '../core/progressionCursor'
 import { SPELL_MAP, SPELL_ICONS, findSpell, getAvailableSpells } from '../data/spells'
-import { calcSpellDamage, calcSpellHeal, getSpellManaCost } from '../formulas/spells'
+import { calcSpellDamage, calcSpellHeal } from '../formulas/spells'
 import { useHeroStore } from './heroStore'
 import { useBattleStore } from './battleStore'
+import { canTargetSpell, liveFight as isLiveBattle } from '../modules/fight/combat'
 import { useMapStore } from './mapStore'
 import { useInventoryStore } from './inventoryStore'
+import { spellCosts } from '../modules/hero/stats'
 import { getWeaponCombatProfile } from '../formulas/weapons'
 import { getHeroDerived } from '../lib/heroDerived'
 import type { ActiveBuff, ActiveDebuff, AutoCastConfig } from '../types/spell'
 import type { ElementType } from '../types/element'
 import { ELEMENT_DEFAULT_STATUS, makeStatus } from '../types/element'
 import type { Spell } from '../types/spell'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './save'
+import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
 import { requestCriticalCloudSave } from '../lib/cloudAutosave'
+
+export {
+  getWordBitCost, getWordBitRequirement, getWordSandPerSecond, WORD_BIT_BASE_COST, WORD_BIT_REQUIREMENTS,
+} from '../modules/magic/words'
 
 /** Returns the primary element word from a spell (word1 first, then word2). */
 function getSpellElement(spell: Spell): ElementType | null {
@@ -29,16 +37,6 @@ function getSpellElement(spell: Spell): ElementType | null {
 export const SPELL_SLOT_COUNT = 6
 
 const DEFAULT_AUTO: AutoCastConfig = { enabled: false, hpThreshold: 0.7 }
-export const WORD_BIT_BASE_COST = 180
-
-export const WORD_BIT_REQUIREMENTS: Record<string, number> = {
-  common: 2,
-  uncommon: 4,
-  rare: 6,
-  epic: 10,
-  unique: 20,
-}
-
 export const SPELL_CREATION_COST: Record<string, number> = {
   common: 80,
   uncommon: 140,
@@ -47,31 +45,13 @@ export const SPELL_CREATION_COST: Record<string, number> = {
   unique: 750,
 }
 
-export function getWordBitRequirement(wordId: string): number {
-  const rarity = WORD_MAP.get(wordId)?.rarity ?? 'common'
-  return WORD_BIT_REQUIREMENTS[rarity] ?? 2
-}
-
-export function getWordBitCost(knownWordCount: number): number {
-  const known = Math.max(0, knownWordCount)
-  return Math.round(WORD_BIT_BASE_COST + Math.pow(known, 1.45) * 55)
-}
-
 export function getSpellCreationCost(spell: Spell, knownSpellCount = 0): number {
   const base = SPELL_CREATION_COST[spell.rarity] ?? 100
   return Math.round(base * (1 + Math.max(0, knownSpellCount) * 0.32))
 }
 
-export function getWordSandPerSecond(level: number, inteligencia: number, sabedoria: number): number {
-  return 0.06 + Math.max(1, level) * 0.013 + Math.max(0, inteligencia) * 0.02 + Math.max(0, sabedoria) * 0.028
-}
-
-interface SpellStore {
-  earnedWordIds:  string[]
-  wordBits:       Record<string, number>
-  wordSand:       number
-  /** Free uses of the "generate word bit" button (bought as WB in the market). */
-  wordBitCredits: number
+interface SpellStore extends WordProgress {
+  progression?: ProgressionCursor
   craftedSpellIds: string[]
   spellSlots:     (string | null)[]
   // Cooldowns in battle TURNS (integer ≥ 0; key absent = ready)
@@ -86,7 +66,7 @@ interface SpellStore {
   grantRandomWordBits(count: number): void
   /** Grants `count` free uses of the generate-word-bit button (market WB purchase). */
   grantWordBitCredits(count: number): void
-  tickWordSand(deltaS: number, level: number, inteligencia: number, sabedoria: number): void
+  advanceProgression(deltaMs: number): number
   generateWordBit(): string | null
   createSpellFromWords(wordId1: string, wordId2: string): boolean
   setSpellSlot(slotIndex: number, spellId: string | null): void
@@ -98,10 +78,33 @@ interface SpellStore {
    * (and its per-turn decrement in onBattleTurn). Key format: consumable_cd_*.
    */
   startConsumableCooldown(key: string, turns: number): void
-  onBattleTurn(): void       // called each time battleStore.turn increments
+  onBattleTurn(): void       // once after each player action, including a killing blow
   onBattleEnd(): void
-  clearEnemyDebuff(): void   // called when a new enemy spawns
+  clearEnemyDebuff(): void   // discard on encounter change or reset
   tick(deltaS: number): void // only for buff/debuff durations (seconds)
+}
+
+export function hasSpellTurn(spells: SpellStore) {
+  return !!spells.activeDebuff || spells.activeBuffs.length > 0 || Object.keys(spells.cooldowns).length > 0
+    || spells.spellSlots.some((id, i) => id && spells.autoSlots[i]?.enabled)
+}
+
+// Branch a missing legacy cursor from the persisted world without consuming a draw.
+const newSeed = () => (useMapStore.getState().fogSeed ^ 0x9e3779b9) >>> 0
+
+function drawBits(spells: SpellStore, source: 'purchase' | 'reward', count: number) {
+  const { checkpoint, seed } = resumeProgress(useHeroStore.getState(), spells, newSeed)
+  const commands = Array.from({ length: count }, () => ({
+    atMs: checkpoint.nowMs, value: { type: 'wordBit' as const, source },
+  }))
+  const result = progression.run(checkpoint, commands, checkpoint.nowMs)
+  const first = result.events[0]?.value
+  if (first?.type !== 'wordBit') return null
+  const { wordBits, earnedWordIds, wordSand, wordBitCredits } = result.checkpoint.state
+  return {
+    id: first.id,
+    changes: { wordBits, earnedWordIds, wordSand, wordBitCredits, progression: saveCursor(result.checkpoint, seed) },
+  }
 }
 
 export const useSpellStore = create<SpellStore>()(
@@ -135,17 +138,10 @@ export const useSpellStore = create<SpellStore>()(
     }),
 
     grantRandomWordBits: (count) => {
-      set((st) => {
-        for (let i = 0; i < Math.max(0, Math.floor(count)); i++) {
-          const word = ALL_WORDS[Math.floor(Math.random() * ALL_WORDS.length)]
-          const req = getWordBitRequirement(word.id)
-          const next = Math.min(req, (st.wordBits[word.id] ?? 0) + 1)
-          st.wordBits[word.id] = next
-          if (next >= req && !st.earnedWordIds.includes(word.id)) {
-            st.earnedWordIds.push(word.id)
-          }
-        }
-      })
+      if (!Number.isFinite(count) || count < 1) return
+      const draw = drawBits(get(), 'reward', Math.floor(count))
+      if (!draw) return
+      set(draw.changes)
       requestCriticalCloudSave()
     },
 
@@ -156,28 +152,19 @@ export const useSpellStore = create<SpellStore>()(
       requestCriticalCloudSave()
     },
 
-    tickWordSand: (deltaS, level, inteligencia, sabedoria) => set((st) => {
-      st.wordSand += Math.max(0, deltaS) * getWordSandPerSecond(level, inteligencia, sabedoria)
-    }),
+    advanceProgression: deltaMs => {
+      const { checkpoint, seed } = resumeProgress(useHeroStore.getState(), get(), newSeed)
+      const next = advancePassive(checkpoint, deltaMs)
+      set({ wordSand: next.state.wordSand, progression: saveCursor(next, seed) })
+      return next.state.skipCharges
+    },
 
     generateWordBit: () => {
-      const useCredit = get().wordBitCredits > 0
-      const cost = getWordBitCost(getKnownWordIds(get().earnedWordIds, get().wordBits).length)
-      // A free credit skips the sand cost; otherwise the player must afford it.
-      if (!useCredit && get().wordSand < cost) return null
-      const word = ALL_WORDS[Math.floor(Math.random() * ALL_WORDS.length)]
-      set((st) => {
-        if (useCredit) st.wordBitCredits -= 1
-        else st.wordSand -= cost
-        const req = getWordBitRequirement(word.id)
-        const next = Math.min(req, (st.wordBits[word.id] ?? 0) + 1)
-        st.wordBits[word.id] = next
-        if (next >= req && !st.earnedWordIds.includes(word.id)) {
-          st.earnedWordIds.push(word.id)
-        }
-      })
+      const draw = drawBits(get(), 'purchase', 1)
+      if (!draw) return null
+      set(draw.changes)
       requestCriticalCloudSave()
-      return word.id
+      return draw.id
     },
 
     createSpellFromWords: (wordId1, wordId2) => {
@@ -214,21 +201,20 @@ export const useSpellStore = create<SpellStore>()(
 
       // ── Guards ──────────────────────────────────────────────────────
       if ((get().cooldowns[spellId] ?? 0) > 0) return
+      const battleStore = useBattleStore.getState()
+      if (!canTargetSpell(battleStore, spell.effect.type)) return
 
       const heroState = useHeroStore.getState()
       const weaponState = useInventoryStore.getState()
       const weaponProfile = getWeaponCombatProfile(weaponState.weaponProgress, weaponState.equippedWeapons)
-      const isSlotOneSpell = get().spellSlots[0] === spellId
-      const manaCost = Math.max(1, Math.round(
-        getSpellManaCost(spell) * (isSlotOneSpell ? (1 - weaponProfile.staffSlotOneManaDiscount) : 1),
-      ))
+      const derived = getHeroDerived()
+      const { mana: manaCost, cooldown: effectiveCooldown } = spellCosts(spell, weaponProfile, get().spellSlots[0], derived)
       if (heroState.mana < manaCost) return
 
       // ── Consume mana (outside Immer) ─────────────────────────────────
       heroState.consumeMana(manaCost)
 
       const { effect } = spell
-      const derived = getHeroDerived()
 
       // ── Compute values that require derived stats ─────────────────────
       let dmg  = 0
@@ -236,7 +222,7 @@ export const useSpellStore = create<SpellStore>()(
       let shouldDebuff = false
 
       if (effect.type === 'damage') {
-        dmg = calcSpellDamage(spell, derived)
+        dmg = calcSpellDamage(spell, derived, battleStore.rollCombatRandom)
         if (effect.lifesteal) heal = Math.round(dmg * effect.lifesteal)
         if (effect.enemyAtkMult !== undefined || effect.enemyAtkSpeedMult !== undefined) {
           shouldDebuff = true
@@ -248,8 +234,6 @@ export const useSpellStore = create<SpellStore>()(
       }
 
       // ── Apply battle effects BEFORE Immer set (no side effects inside set) ──
-      const battleStore = useBattleStore.getState()
-
       // Log the spell before applying so the float triggers together with the hit
       battleStore.logSpell({
         casterName: heroState.name,
@@ -267,11 +251,13 @@ export const useSpellStore = create<SpellStore>()(
       if (dmg  > 0) battleStore.applyMagicDamage(dmg, spellElement ?? undefined)
       if (heal > 0) battleStore.healPlayer(heal)
 
+      // A lethal hit still earns its lifesteal and cooldown, but has no target left.
+      const stillFighting = isLiveBattle(useBattleStore.getState())
+      if (!stillFighting) shouldDebuff = false
+
       // ── Elemental status application ──────────────────────────────────
-      if (spellElement && effect.type !== 'fizzle' && !effect.attackElement && !effect.elementalForm) {
-        const cfg = ELEMENT_DEFAULT_STATUS[spellElement]
-        const chance = cfg.chance
-        if (Math.random() < chance) {
+      if (stillFighting && spellElement && effect.type !== 'fizzle' && !effect.attackElement && !effect.elementalForm) {
+        if (battleStore.rollCombatRandom() < ELEMENT_DEFAULT_STATUS[spellElement].chance) {
           const status = makeStatus(spellElement, derived.magicDamage, heroState.level)
           // Damage/debuff spells → apply to enemy; heal/buff → apply to hero
           const target = (effect.type === 'damage' || effect.type === 'debuff') ? 'enemy' : 'hero'
@@ -290,10 +276,6 @@ export const useSpellStore = create<SpellStore>()(
         }
       }
 
-      // ── Debuff: save current enemy stats, apply multipliers ───────────
-      // Restore any previous debuff BEFORE capturing savedAtk — otherwise a
-      // chained debuff records the already-debuffed value as "original" and
-      // the enemy never recovers its true stats.
       if (effect.mapAction === 'teleportExplored' || effect.mapAction === 'teleportBlueTower') {
         useMapStore.getState().teleportBySpell(
           effect.teleportRadius ?? 4,
@@ -301,6 +283,7 @@ export const useSpellStore = create<SpellStore>()(
         )
       }
 
+      // Restore the current enemy's base stats before replacing a debuff.
       if (shouldDebuff) {
         const prev = get().activeDebuff
         if (prev) useBattleStore.getState().restoreEnemyStats(prev.savedAtk, prev.savedAtkSpeed)
@@ -318,7 +301,6 @@ export const useSpellStore = create<SpellStore>()(
       // ── Update spellStore state (Immer set — no side effects here) ────
       set((st) => {
         // Cooldown in turns
-        const effectiveCooldown = Math.max(1, Math.ceil(spell.cooldown * (1 - weaponProfile.staffCooldownReduction)))
         st.cooldowns[spellId] = effectiveCooldown
 
         // Buff / utility side-effects
@@ -359,7 +341,7 @@ export const useSpellStore = create<SpellStore>()(
     },
 
     addConsumableBuff: (statAdds, duration, durationUnit) => set((st) => {
-      const id = `consumable_${Date.now()}`
+      const id = 'consumable_buff'
       st.activeBuffs = st.activeBuffs.filter(b => !b.spellId.startsWith('consumable_'))
       st.activeBuffs.push({
         spellId: id,
@@ -375,6 +357,8 @@ export const useSpellStore = create<SpellStore>()(
 
     // Decrement cooldowns + buff/debuff durations by 1 turn, then process auto-cast
     onBattleTurn: () => {
+      const spells = get()
+      if (!hasSpellTurn(spells)) return
       // Capture expired debuff BEFORE mutating
       const expiredDebuff = (() => {
         const d = get().activeDebuff
@@ -389,7 +373,7 @@ export const useSpellStore = create<SpellStore>()(
           else st.cooldowns[id] = next
         }
         // Buff durations
-        st.activeBuffs = st.activeBuffs
+        if (st.activeBuffs.length) st.activeBuffs = st.activeBuffs
           .map(b => b.durationUnit === 'battle' ? b : { ...b, remaining: b.remaining - 1 })
           .filter(b => b.remaining > 0)
         // Debuff duration
@@ -399,42 +383,37 @@ export const useSpellStore = create<SpellStore>()(
         }
       })
 
+      // The turn still counts for cooldowns and durations when the action ended the fight.
+      if (!isLiveBattle(useBattleStore.getState())) return
+
       // Restore enemy stats after expired debuff
       if (expiredDebuff) {
         useBattleStore.getState().restoreEnemyStats(expiredDebuff.savedAtk, expiredDebuff.savedAtkSpeed)
       }
 
       // Auto-cast
-      const battleState = useBattleStore.getState()
-      if (battleState.phase === 'over' || battleState.phase === 'empty') return
-
-      const { spellSlots, autoSlots, cooldowns } = get()
-      const hpRatio = battleState.player.hp / battleState.player.maxHp
-
-      spellSlots.forEach((sid, i) => {
-        if (!sid) return
-        const cfg = autoSlots[i] ?? DEFAULT_AUTO
-        if (!cfg.enabled) return
-        if ((cooldowns[sid] ?? 0) > 0) return
+      const { spellSlots, autoSlots } = get()
+      for (const [i, sid] of spellSlots.entries()) {
+        const battle = useBattleStore.getState()
+        if (!isLiveBattle(battle)) break
+        const cfg = autoSlots[i]
+        if (!sid || !cfg?.enabled || (get().cooldowns[sid] ?? 0) > 0) continue
         const spell = getSpellById(sid)
-        if (!spell) return
-        if (spell.effect.type === 'heal' && hpRatio >= cfg.hpThreshold) return
+        if (!spell) continue
+        if (spell.effect.type === 'heal' && battle.player.hp / battle.player.maxHp >= cfg.hpThreshold) continue
         get().castSpell(sid)
-      })
+      }
     },
 
     onBattleEnd: () => set((st) => {
-      st.activeBuffs = st.activeBuffs
+      if (st.activeBuffs.length) st.activeBuffs = st.activeBuffs
         .map(b => b.durationUnit === 'battle' ? { ...b, remaining: b.remaining - 1 } : b)
         .filter(b => b.remaining > 0)
     }),
 
     clearEnemyDebuff: () => {
-      const debuff = get().activeDebuff
-      if (debuff) {
-        useBattleStore.getState().restoreEnemyStats(debuff.savedAtk, debuff.savedAtkSpeed)
-      }
-      set((st) => { st.activeDebuff = null })
+      // The replacement enemy may already be installed. Never write the old stats into it.
+      if (get().activeDebuff) set({ activeDebuff: null })
     },
 
     // Buff/debuff durations are now turn-based (decremented in onBattleTurn).
@@ -451,6 +430,7 @@ export const useSpellStore = create<SpellStore>()(
       earnedWordIds: s.earnedWordIds,
       wordBits:      s.wordBits,
       wordSand:      s.wordSand,
+      progression:   s.progression,
       wordBitCredits: s.wordBitCredits,
       craftedSpellIds: s.craftedSpellIds,
       spellSlots:    s.spellSlots,
@@ -477,10 +457,7 @@ export function getKnownWordIds(
   const wordBits = typeof wordBitsOrInt === 'object' && !Array.isArray(wordBitsOrInt)
     ? wordBitsOrInt
     : {}
-  const fromBits = ALL_WORDS
-    .filter(w => (wordBits[w.id] ?? 0) >= getWordBitRequirement(w.id))
-    .map(w => w.id)
-  return [...new Set([...earnedWordIds, ...fromBits])]
+  return knownWords(earnedWordIds, wordBits)
 }
 
 export function getPlayerSpells(knownWordIds: string[], craftedSpellIds: string[] = []) {

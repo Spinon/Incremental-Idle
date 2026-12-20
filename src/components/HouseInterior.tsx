@@ -1,8 +1,6 @@
-import { useEffect } from 'react'
 import { useMapStore } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
 import { useBattleStore } from '../store/battleStore'
-import { usePartyStore } from '../store/partyStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
 import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
@@ -10,7 +8,7 @@ import { MONSTER_RARITY_COLOR, MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN } f
 import type { MonsterRarity } from '../types/monster'
 import { cn } from '../lib/utils'
 
-const AUTO_RESTART_MS = 10_000
+import { HOME_MS as AUTO_RESTART_MS } from '../lib/session'
 
 export default function HouseInterior() {
   const leaveScene     = useMapStore(s => s.leaveScene)
@@ -20,14 +18,12 @@ export default function HouseInterior() {
   const heroName       = useHeroStore(s => s.name)
   const heroLevel      = useHeroStore(s => s.level)
   const resetBattle    = useBattleStore(s => s.reset)
-  const resetExplorerPositions = usePartyStore(s => s.resetExplorerPositions)
   const defeatSnapshot = useBattleStore(s => s.defeatSnapshot)
   const lang           = useSettingsStore(s => s.lang)
   const sceneAuto      = useUIStore(s => s.sceneAuto)
-  const configureSceneAuto = useUIStore(s => s.configureSceneAuto)
-  const setSceneAutoElapsed = useUIStore(s => s.setSceneAutoElapsed)
+
   const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
-  const clearSceneAuto = useUIStore(s => s.clearSceneAuto)
+
 
   // ── Auto-restart timer ─────────────────────────────────────────────────────
   // Counts down when the player is on the defeat screen or stuck screen.
@@ -36,30 +32,12 @@ export default function HouseInterior() {
   const elapsed = sceneAuto.kind === 'home' ? sceneAuto.elapsedMs : 0
   const paused  = sceneAuto.kind === 'home' ? sceneAuto.paused : false
 
-  // Reset when entering/leaving auto-restart state
-  useEffect(() => {
-    configureSceneAuto('home', AUTO_RESTART_MS, shouldAutoRestart)
-    return () => clearSceneAuto('home')
-  }, [clearSceneAuto, configureSceneAuto, shouldAutoRestart])
-
-  useEffect(() => {
-    if (!shouldAutoRestart || paused) return
-    const startedAt = Date.now() - elapsed
-    const id = setInterval(() => {
-      const cur = Date.now() - startedAt
-      if (cur >= AUTO_RESTART_MS) { clearInterval(id); startJourney() }
-      else setSceneAutoElapsed(cur)
-    }, 50)
-    return () => clearInterval(id)
-  }, [paused, shouldAutoRestart]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const autoRestartPct = Math.min(100, (elapsed / AUTO_RESTART_MS) * 100)
   const autoRestartSec = Math.ceil(Math.max(0, (AUTO_RESTART_MS - elapsed) / 1000))
 
   function startJourney() {
     resetBattle()
     resetMap(heroLevel)
-    resetExplorerPositions({ x: 0, y: 0 })
     leaveScene()
   }
 
