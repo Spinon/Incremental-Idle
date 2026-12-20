@@ -51,7 +51,10 @@ const server = await createServer({
 let browser
 try {
   await server.listen()
-  browser = await chromium.launch()
+  browser = await chromium.launch({
+    // PERF-01 deliberately crashes a renderer. Do not collect crash dumps on Linux CI.
+    args: process.platform === 'linux' ? ['--disable-crashpad-for-testing'] : [],
+  })
   const tests = [testLegacyRestore, testSandbox, testSandboxManagement, testProgressionWorker, testRecovery, testCloudUploads, testTabOwnership,
     testSessionFailures, testDungeonRestore, testInvalidRemote, testSaveRecovery, testOfflinePreview, testLegacyImport,
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,

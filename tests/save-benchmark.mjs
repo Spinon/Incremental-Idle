@@ -161,9 +161,16 @@ async function interrupt(page, url, confirmed) {
   // reload/close may run pagehide and save. Crash only this isolated renderer.
   const cdp = await page.context().newCDPSession(page)
   // The OS crash handler uses real time, independent of the frozen simulation.
-  const crashed = page.waitForEvent('crash', { timeout: 30000 })
-  void cdp.send('Page.crash').catch(() => {}) // Chromium can drop the command response.
-  await crashed
+  const crashed = page.waitForEvent('crash', { timeout: 90000 })
+  let commandError
+  // A dropped CDP response is normal on crash, but is not proof of a crash.
+  void cdp.send('Page.crash').catch(error => { commandError = error })
+  try {
+    await crashed
+  } catch (error) {
+    if (commandError) console.error('Page.crash:', commandError.message)
+    throw error
+  }
   await page.close()
   const reopened = await page.context().newPage()
   await reopened.goto(url)

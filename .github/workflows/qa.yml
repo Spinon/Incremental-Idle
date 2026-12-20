@@ -32,7 +32,10 @@ jobs:
       - name: Run automated QA
         env:
           PGLITE_DEPS: ${{ runner.temp }}/ii-db-auth-pglite
-        run: npm run qa:full
+        # PERF-01 crashes two isolated Chromium renderers. No OS core dumps needed.
+        run: |
+          ulimit -c 0
+          npm run qa:full
       - name: Upload stage results
         if: ${{ !cancelled() && hashFiles('.qa/report.json') != '' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
