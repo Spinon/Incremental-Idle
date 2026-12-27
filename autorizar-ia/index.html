@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://fcybfujexrgpvmulgsts.supabase.co; base-uri 'none'; form-action 'none'">
+  <title>Editor 2D</title>
+  <style>
+    :root { color-scheme: dark; --muted: #9db0c3; --accent: #6fd3ff }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: #0b121b; color: #eaf2fa; font: 16px/1.5 system-ui, sans-serif }
+    main { width: 100%; max-width: 440px; padding: 24px; background: #142131; border: 1px solid #2b3f55; border-radius: 12px }
+    h1 { margin: 0 0 12px; font-size: 22px; line-height: 1.25 }
+    p { margin: 0 0 12px; overflow-wrap: anywhere }
+    label { display: block; margin-bottom: 12px; color: var(--muted) }
+    input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 12px; background: #0c1520; color: inherit; border: 1px solid #3a526b; border-radius: 8px; font: inherit }
+    ul { margin: 0 0 12px; padding-left: 20px }
+    button { min-height: 44px; padding: 8px 16px; border: 1px solid #3a526b; border-radius: 8px; background: #1d2f43; color: inherit; font: inherit; cursor: pointer }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #06121c; font-weight: 600 }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+    .row { display: flex; flex-wrap: wrap; gap: 8px }
+    #lang { float: right; min-height: 32px; padding: 2px 10px }
+    #status:empty { display: none }
+  </style>
+</head>
+<body>
+<main>
+  <button id="lang" type="button">EN</button>
+  <h1 data-text="title"></h1>
+  <p id="status" role="status"></p>
+  <form id="login" hidden>
+    <p data-text="intro"></p>
+    <label><span data-text="cloudEmail"></span><input id="email" type="email" autocomplete="username" required></label>
+    <label><span data-text="cloudPassword"></span><input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary" data-text="cloudEnter"></button>
+  </form>
+  <section id="consent" hidden>
+    <p><strong id="client"></strong> <span data-text="asks"></span></p>
+    <ul><li data-text="can"></li><li data-text="cannot"></li></ul>
+    <p><span data-text="returns"></span> <strong id="target"></strong></p>
+    <p data-text="warning"></p>
+    <div class="row">
+      <button class="primary" id="approve" type="button" data-text="approve"></button>
+      <button id="deny" type="button" data-text="deny"></button>
+    </div>
+  </section>
+</main>
+<script>(() => {
+  // <define:CLOUD>
+  var define_CLOUD_default = { url: "https://fcybfujexrgpvmulgsts.supabase.co", key: "sb_publishable_enFPDlMIAirNMxzUfSkpkw_z1oCaCOI" };
+
+  // src/cloud.mjs
+  var failure = (code, message = code) => Object.assign(new Error(message), { code });
+  function createCloud({ url, key }, request = (...args) => fetch(...args)) {
+    let session = null;
+    async function send(path, { method = "GET", body, token, headers } = {}) {
+      let response;
+      try {
+        response = await request(url + path, {
+          method,
+          headers: { apikey: key, "Content-Type": "application/json", ...headers, ...token && { Authorization: "Bearer " + token } },
+          body: body && JSON.stringify(body),
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer"
+        });
+      } catch {
+        throw failure("OFFLINE");
+      }
+      const text = await response.text();
+      let data = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        if (response.ok) throw failure("CLOUD_ERROR");
+      }
+      if (response.ok) return data;
+      const code = data?.error_code ?? data?.code;
+      if (code === "42501") throw failure("NOT_ALLOWED");
+      if (code === "54000") throw failure("PROJECT_LIMIT");
+      if (code === "23514") throw failure("TOO_LARGE");
+      if (code === "40001") throw failure("STALE_REVISION");
+      if (response.status === 401) throw failure("SIGNED_OUT");
+      throw Object.assign(failure("CLOUD_ERROR", String(data?.message ?? data?.msg ?? response.status)), { status: response.status });
+    }
+    const keep = (data) => {
+      session = { token: data.access_token, refresh: data.refresh_token, ends: Date.now() + data.expires_in * 1e3, email: data.user.email, id: data.user.id };
+    };
+    async function signed(path, options) {
+      if (!session) throw failure("SIGNED_OUT");
+      if (session.ends - Date.now() < 6e4) {
+        try {
+          keep(await send("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: session.refresh } }));
+        } catch (error) {
+          if (error.code === "OFFLINE") throw error;
+          session = null;
+          throw failure("SIGNED_OUT");
+        }
+      }
+      return send(path, { ...options, token: session.token });
+    }
+    const table = "/rest/v1/editor_projects";
+    const one = (id2) => table + "?id=eq." + encodeURIComponent(id2);
+    const returned = { Prefer: "return=representation" };
+    const authorization = (id2) => "/auth/v1/oauth/authorizations/" + encodeURIComponent(id2);
+    return {
+      email: () => session?.email ?? null,
+      async signIn(email, password) {
+        try {
+          keep(await send("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } }));
+        } catch (error) {
+          throw error.status === 400 ? failure("BAD_LOGIN") : error;
+        }
+      },
+      /** End this session only. The game stays signed in. */
+      async signOut() {
+        const token = session?.token;
+        session = null;
+        if (token) await send("/auth/v1/logout?scope=local", { method: "POST", token }).catch(() => {
+        });
+      },
+      allowed: async () => (await signed("/rest/v1/editor_members?select=user_id")).length === 1,
+      list: () => signed(table + "?select=id,name,revision,updated_at&order=updated_at.desc"),
+      async load(id2) {
+        const [item] = await signed(one(id2) + "&select=name,document");
+        if (!item) throw failure("UNKNOWN_PROJECT");
+        return item;
+      },
+      create: async (name, document2) => (await signed(table + "?select=id", { method: "POST", body: { name, document: document2 }, headers: returned }))[0].id,
+      async save(id2, baseRevision, document2) {
+        const saved = await signed(one(id2) + "&revision=eq." + Number(baseRevision) + "&select=id", { method: "PATCH", body: { document: document2 }, headers: returned });
+        if (!saved.length) throw failure("STALE_REVISION");
+      },
+      remove: (id2) => signed(one(id2), { method: "DELETE" }),
+      authorization: (id2) => signed(authorization(id2)),
+      decide: (id2, approve) => signed(authorization(id2) + "/consent", { method: "POST", body: { action: approve ? "approve" : "deny" } })
+    };
+  }
+
+  // app/cloud.mjs
+  var cloudErrors = {
+    cloudBadLogin: ["E-mail ou senha incorretos.", "Wrong email or password."],
+    cloudSignedOut: ["A sess\xE3o terminou. Entre de novo.", "The session ended. Sign in again."],
+    cloudOffline: ["Sem conex\xE3o com a nuvem. Verifique a internet.", "No connection to the cloud. Check the internet."],
+    cloudNotAllowed: ["Esta conta ainda n\xE3o foi liberada para a nuvem do Editor 2D.", "This account is not released to use the Editor 2D cloud yet."],
+    cloudError: ["A nuvem n\xE3o respondeu como esperado. Tente de novo.", "The cloud gave an unexpected answer. Try again."]
+  };
+  var errorKeys = {
+    BAD_LOGIN: "cloudBadLogin",
+    SIGNED_OUT: "cloudSignedOut",
+    OFFLINE: "cloudOffline",
+    NOT_ALLOWED: "cloudNotAllowed",
+    PROJECT_LIMIT: "cloudLimit",
+    TOO_LARGE: "cloudTooLarge",
+    STALE_REVISION: "cloudStale",
+    UNKNOWN_PROJECT: "cloudGone"
+  };
+  var cloudErrorKey = (error) => errorKeys[error.code] ?? "cloudError";
+  var cloudLabels = {
+    ...cloudErrors,
+    cloudTitle: ["Nuvem e IA", "Cloud and AI"],
+    cloudIntro: [
+      "Entre com a conta do Incremental Idle. S\xF3 v\xE3o para a internet os projetos que voc\xEA salvar aqui.",
+      "Sign in with your Incremental Idle account. Only projects you save here go to the internet."
+    ],
+    cloudEmail: ["E-mail", "Email"],
+    cloudPassword: ["Senha", "Password"],
+    cloudEnter: ["Entrar", "Sign in"],
+    cloudLeave: ["Sair", "Sign out"],
+    cloudSave: ["Salvar na nuvem", "Save to cloud"],
+    cloudSaveNew: ["Salvar como novo", "Save as new"],
+    cloudOpen: ["Abrir", "Open"],
+    cloudDelete: ["Excluir", "Delete"],
+    cloudDeleteAsk: ["Excluir da nuvem? Isso n\xE3o pode ser desfeito.", "Delete from the cloud? This cannot be undone."],
+    cloudEmpty: ["Nenhum projeto na nuvem.", "No projects in the cloud."],
+    cloudSaved: ["Salvo na nuvem", "Saved to cloud"],
+    cloudOpened: ["Aberto da nuvem", "Opened from cloud"],
+    cloudBusy: ["Aguarde\u2026", "Please wait\u2026"],
+    cloudDraft: ["Aplique ou descarte a edi\xE7\xE3o em andamento antes de salvar.", "Apply or discard the edit in progress before saving."],
+    cloudStale: [
+      "O projeto mudou na nuvem depois que voc\xEA abriu. Abra a vers\xE3o nova ou salve como novo.",
+      "The project changed in the cloud after you opened it. Open the new version or save as new."
+    ],
+    cloudGone: ["O projeto n\xE3o est\xE1 mais na nuvem.", "The project is no longer in the cloud."],
+    cloudLimit: ["O limite de 50 projetos na nuvem foi atingido.", "The limit of 50 cloud projects was reached."],
+    cloudTooLarge: ["O projeto passa do limite de 8 MB da nuvem.", "The project exceeds the 8 MB cloud limit."],
+    cloudAi: ["Endere\xE7o para conectar sua IA", "Address to connect your AI"],
+    cloudAiNote: [
+      "Adicione o endere\xE7o como conector na sua IA. Ela v\xEA e edita os projetos desta lista, mas n\xE3o pode excluir.",
+      "Add the address as a connector in your AI. It can view and edit the projects in this list, but cannot delete them."
+    ]
+  };
+
+  // app/authorize.mjs
+  var labels = {
+    ...cloudErrors,
+    title: ["Autorizar IA no Editor 2D", "Authorize AI in Editor 2D"],
+    intro: ["Entre com a conta do Incremental Idle para continuar.", "Sign in with your Incremental Idle account to continue."],
+    cloudEmail: ["E-mail", "Email"],
+    cloudPassword: ["Senha", "Password"],
+    cloudEnter: ["Entrar", "Sign in"],
+    asks: ["pede acesso ao Editor 2D na sua conta.", "asks for access to Editor 2D in your account."],
+    can: ["Pode ver, criar e editar seus projetos salvos na nuvem do Editor 2D.", "It can view, create and edit your projects saved in the Editor 2D cloud."],
+    cannot: ["N\xE3o pode excluir projetos nem ler ou mudar seu progresso no jogo.", "It cannot delete projects, or read or change your game progress."],
+    returns: ["Depois de autorizar, voc\xEA volta para", "After you authorize, you return to"],
+    warning: [
+      "O nome acima \xE9 informado pelo pr\xF3prio aplicativo. Autorize s\xF3 se foi voc\xEA quem come\xE7ou esta conex\xE3o.",
+      "The name above is given by the application itself. Authorize only if you started this connection."
+    ],
+    approve: ["Autorizar", "Authorize"],
+    deny: ["Recusar", "Deny"],
+    wait: ["Aguarde\u2026", "Please wait\u2026"],
+    done: ["Pronto. Voltando ao aplicativo\u2026", "Done. Returning to the application\u2026"],
+    expired: ["Este pedido expirou ou j\xE1 foi usado. Comece a conex\xE3o de novo na sua IA.", "This request expired or was already used. Start the connection again in your AI."],
+    missing: ["Esta p\xE1gina s\xF3 funciona quando aberta pela sua IA durante a conex\xE3o.", "This page only works when your AI opens it during the connection."],
+    framed: ["Abra esta p\xE1gina em uma aba pr\xF3pria.", "Open this page in its own tab."]
+  };
+  var el = (id2) => document.getElementById(id2);
+  var cloud = createCloud(define_CLOUD_default);
+  var id = new URLSearchParams(location.search).get("authorization_id");
+  var language = /^pt/i.test(navigator.language) ? 0 : 1;
+  var status = "";
+  var unnamed = false;
+  function translate() {
+    document.documentElement.lang = language ? "en" : "pt-BR";
+    document.title = labels.title[language];
+    el("lang").textContent = language ? "PT" : "EN";
+    for (const node of document.querySelectorAll("[data-text]")) node.textContent = labels[node.dataset.text][language];
+    el("status").textContent = status && labels[status][language];
+    if (unnamed) el("client").textContent = language ? "An unnamed application" : "Um aplicativo sem nome";
+  }
+  function show(step, message = "") {
+    for (const name of ["login", "consent"]) el(name).hidden = name !== step;
+    status = message;
+    translate();
+  }
+  function leave(target) {
+    show(null, "done");
+    location.assign(target);
+  }
+  var reason = (error) => error.code === "CLOUD_ERROR" && error.status >= 400 && error.status < 500 ? "expired" : cloudErrorKey(error);
+  el("lang").onclick = () => {
+    language = 1 - language;
+    translate();
+  };
+  el("login").onsubmit = async (event) => {
+    event.preventDefault();
+    const password = el("password").value;
+    el("password").value = "";
+    show(null, "wait");
+    try {
+      await cloud.signIn(el("email").value.trim(), password);
+      if (!await cloud.allowed()) throw Object.assign(new Error(), { code: "NOT_ALLOWED" });
+    } catch (error) {
+      await cloud.signOut();
+      return show("login", cloudErrorKey(error));
+    }
+    try {
+      const request = await cloud.authorization(id);
+      if (!request.authorization_id) return leave(request.redirect_url);
+      el("client").textContent = request.client.name ?? "";
+      unnamed = !request.client.name;
+      const target = new URL(request.redirect_uri ?? request.redirect_url);
+      el("target").textContent = target.host || target.protocol;
+      show("consent");
+    } catch (error) {
+      show(null, reason(error));
+    }
+  };
+  async function decide(approve) {
+    show(null, "wait");
+    try {
+      const { redirect_url: target } = await cloud.decide(id, approve);
+      await cloud.signOut();
+      leave(target);
+    } catch (error) {
+      show(null, reason(error));
+    }
+  }
+  el("approve").onclick = () => decide(true);
+  el("deny").onclick = () => decide(false);
+  if (window.top !== window.self) show(null, "framed");
+  else if (!id) show(null, "missing");
+  else show("login");
+})();
+</script>
+</body>
+</html>
