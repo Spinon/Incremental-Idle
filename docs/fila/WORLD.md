@@ -1,8 +1,8 @@
 # [DEV] WORLD | Grid, deck, fog e exploração
 
 Validação local no worktree `codex/ii-modular`. Sem alteração de banco.
-Biomas: `forest` e `desert` ([BIOME-01](BIOME-01.md)). O jogo normal só abre
-`forest` até a Torre Branca existir.
+Biomas: `forest` e `desert` ([BIOME-01](BIOME-01.md)). O jogo começa em
+`forest`; `desert` abre pela [Torre Branca](WHITE-01.md).
 
 ## Regras e extensão
 

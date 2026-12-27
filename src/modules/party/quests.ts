@@ -1,3 +1,4 @@
+import type { Biome } from '../../types/map.ts'
 import type { Quest } from '../../types/quest.ts'
 import type { Point } from '../world/grid.ts'
 
@@ -7,12 +8,14 @@ export type QuestEvent = Point & (
 )
 
 // Apply one world event to the draft. Payment belongs to the store, after this update.
-export function advanceQuests(quests: Quest[], event: QuestEvent): string[] {
+export function advanceQuests(quests: Quest[], event: QuestEvent, biome: Biome = 'forest'): string[] {
   const completed: string[] = []
   let claimedBounty = false
   for (const quest of quests) {
     if (quest.status !== 'active') continue
     const obj = quest.objective
+    // The same coordinates exist on every floor.
+    if (obj.type !== 'collection' && (quest.biome ?? 'forest') !== biome) continue
     const { x, y } = event
     if (event.type === 'arrival') {
       if ((obj.type === 'escort' || obj.type === 'delivery') && !obj.reached && obj.targetX === x && obj.targetY === y) {

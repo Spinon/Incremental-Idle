@@ -4,7 +4,7 @@ Estado: Proposta. Pedida em 27/12/2026. Escopo e recompensas a definir por Lucas
 
 Prioridade sugerida: normal
 
-Depende de: [BIOME-01](BIOME-01.md) e acesso ao Deserto (WORLD-02 e WHITE-01).
+Depende de: [BIOME-01](BIOME-01.md) e acesso ao Deserto por [WHITE-01](WHITE-01.md), ambos em DEV.
 
 ## Objetivo
 

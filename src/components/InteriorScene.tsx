@@ -56,7 +56,7 @@ export function Countdown({ paused, pct, sec, label, pausedLabel, hint }: {
   )
 }
 
-export function ExitClock({ kind, teleport }: { kind: 'market' | 'tower' | 'redTower'; teleport?: boolean }) {
+export function ExitClock({ kind, teleport }: { kind: 'market' | 'tower' | 'redTower' | 'whiteTower'; teleport?: boolean }) {
   const en = useSettingsStore(s => s.lang === 'en')
   const timer = useInteriorTimer(kind)
   const label = teleport ? (en ? 'Auto-teleport in' : 'Teleporte automático em')

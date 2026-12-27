@@ -3,7 +3,7 @@ import { setup } from './scene-browser.mjs'
 
 export async function testSessionReplay(page, url) {
   await setup(page, url)
-  for (const profile of ['route', 'auto', 'defeat', 'full', 'gap', 'boss', 'skip']) {
+  for (const profile of ['route', 'auto', 'defeat', 'full', 'gap', 'boss', 'skip', 'whiteTower']) {
     await replay(page, profile, 20260617, 90000)
   }
 }
@@ -113,6 +113,12 @@ async function replay(page, profile, runSeed, duration, split = 0) {
       const boss = { ...tile(2, 'dungeonEvent', 'W', 1, false), content: sightedCells[dungeonRun.bossKey] }
       map.setState({ grid: grid(tile(1, 'empty', 'E', 1), boss),
         dungeonRun: { ...dungeonRun, bossKey: '2,1' }, destination: { x: 2, y: 1 } })
+    } else if (profile === 'whiteTower') {
+      const { newFloor } = await import('/src/modules/world/floors.ts')
+      map.setState({ scene: 'whiteTower', autoExplore: 'full', destination: null, tilesPlaced: 200,
+        grid: grid(tile(0, 'whiteTower', 'E'), tile(1, 'empty', 'WE')),
+        floors: { desert: newFloor({ worldRng: seed(4) }, 1, 'desert') } })
+      if (!map.getState().challengeGuardian(1)) throw Error('guardian refused')
     } else if (profile === 'defeat') {
       battle.getState().startBattle({ level: 100, monsterType: 'wolf', monsterRarity: 'rare' })
     } else {
@@ -249,6 +255,12 @@ async function replay(page, profile, runSeed, duration, split = 0) {
     assert.ok(cycle.journey.tilesExplored > 0)
   }
   if (profile === 'auto') assert.equal(snapshot.inventory.consumables.some(c => c.id === 'drink'), false)
+  if (profile === 'whiteTower') {
+    // Unattended play opens the passage and goes on, but never changes floor.
+    const { biome, guardianDefeated, floors } = snapshot.map
+    assert.deepEqual([biome, guardianDefeated, Object.keys(floors)], ['forest', true, ['desert']])
+    assert.ok(events.some(e => e.scene === 'whiteTower') && events.at(-1).scene !== 'whiteTower')
+  }
   if (profile === 'boss') assert.equal(snapshot.map.scene, 'redTowerVictory')
   if (profile === 'gap') {
     assert.equal(snapshot.map.autoLevelGap, 1)

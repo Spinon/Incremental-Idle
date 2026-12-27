@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 export type AppTab = 'battle' | 'map' | 'party' | 'equips' | 'spells' | 'consumables' | 'quests' | 'achievements'
-export type SceneAutoKind = 'home' | 'market' | 'tower' | 'redTower'
+export type SceneAutoKind = 'home' | 'market' | 'tower' | 'redTower' | 'whiteTower'
 type InventoryPage = 'bag' | 'hero' | 'weapons' | 'chests'
 
 interface SceneAutoState {

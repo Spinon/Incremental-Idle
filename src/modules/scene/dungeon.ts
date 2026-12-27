@@ -75,7 +75,7 @@ export function restoreDungeonCells(run: DungeonRun, grid: MapSnapshot['grid'], 
   }
 }
 
-function pickDungeonBossSpells(tileLevel: number, random: () => number): string[] {
+export function pickBossSpells(tileLevel: number, random: () => number): string[] {
   const rarityCap = tileLevel >= 35 ? 4 : tileLevel >= 24 ? 3 : tileLevel >= 12 ? 2 : tileLevel >= 6 ? 1 : 0
   const rank: Record<string, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, unique: 4 }
   const pool = ALL_SPELLS.filter(spell => spell.effect.type === 'damage' && rank[spell.rarity] <= rarityCap)
@@ -115,7 +115,7 @@ export function makeDungeonRun(
   const bossLevel = Math.max(1, heroLevel + 1 + Math.floor(random() * 3))
   const { biome } = snapshot.grid[gridKey(origin.x, origin.y)]
   const bossMonsterType = pickMonsterForBiome(biome, random).id
-  const bossSpellIds = pickDungeonBossSpells(tileLevel, random)
+  const bossSpellIds = pickBossSpells(tileLevel, random)
 
   const grid: Record<string, PlacedTile> = {
     [gridKey(entrance.x, entrance.y)]: makeDungeonTile(biome, 'dungeon_entrance', entrance.x, entrance.y, Math.max(1, tileLevel), { type: 'empty' }, ['N', 'S', 'E', 'W']),

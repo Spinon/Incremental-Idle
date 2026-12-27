@@ -7,19 +7,21 @@ import { useBattleStore } from './battleStore'
 import { usePartyStore } from './partyStore'
 import { useQuestStore } from './questStore'
 import { isPendingScene, planInteriorExit } from '../modules/scene/interiors'
-import { hasBossRoute, makeDungeonRun, restoreDungeon, restoreDungeonCells, type DungeonRun, type MapSnapshot } from '../modules/scene/dungeon'
+import { hasBossRoute, makeDungeonRun, pickBossSpells, restoreDungeon, restoreDungeonCells, type DungeonRun, type MapSnapshot } from '../modules/scene/dungeon'
 import {
   DUNGEON_BOUNDS, gridKey, type Point, samePoint,
   findNearestUnexplored, findNextStep, findTeleportCandidates, findValidPlacements, validPlacements, canPlaceTile,
 } from '../modules/world/grid'
 import { advanceDeck, addSpellTiles, createJourney, generateTile, withWorldRandom } from '../modules/world/deck'
 import { autoTileLimit, restoreAutoGap, validAutoGap } from '../modules/world/exploration'
+import { changeFloor, floorAbove, initialTile, newFloor, type Floors } from '../modules/world/floors'
 import { getVisionRadius, revealFog } from '../modules/world/fog'
 import {
   processTileEntry, contentFromBounty, reopenEncounter, type MapScene, type TileEntryResult, type TileEnemyQueue,
 } from '../modules/world/encounters'
 import { liveFight } from '../modules/fight/combat'
 import { generateQuest } from '../formulas/quests'
+import { rollEncounterReward } from '../modules/loot/encounters'
 import { createTreasureChest } from '../formulas/chests'
 import { pickItemRarity } from '../formulas/items'
 import type { BountyTileEntry } from '../formulas/quests'
@@ -41,7 +43,8 @@ function prepareInteriorLanding(
   from: Point,
   target: Point | null = null,
 ): void {
-  if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'redTower') {
+  if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'redTower'
+    || tile.content.type === 'whiteTower') {
     st.interiorEntryFrom = { ...from }
     return
   }
@@ -72,12 +75,13 @@ function applyBountyToTile(tile: PlacedTile | undefined, bounty: BountyTileEntry
   tile.level = Math.max(tile.level, bounty.targetLevel)
 }
 
-function reconcileActiveBounties(st: Pick<MapStore, 'bountyTiles' | 'grid' | 'dungeonRun'>): void {
+function reconcileActiveBounties(st: Pick<MapStore, 'bountyTiles' | 'grid' | 'dungeonRun' | 'biome'>): void {
   if (st.dungeonRun) return
   const activeBountyKeys = new Set<string>()
   const quests = useQuestStore.getState().quests
   for (const quest of quests) {
-    if (quest.status !== 'active' || quest.objective.type !== 'bounty') continue
+    if (quest.status !== 'active' || quest.objective.type !== 'bounty'
+      || (quest.biome ?? 'forest') !== st.biome) continue
     const objective = quest.objective as QuestObjectiveBounty
     const key = gridKey(objective.targetX, objective.targetY)
     const bounty = st.bountyTiles[key] ?? bountyFromQuest(quest.id, objective)
@@ -90,6 +94,9 @@ function reconcileActiveBounties(st: Pick<MapStore, 'bountyTiles' | 'grid' | 'du
     if (!activeBountyKeys.has(key)) delete st.bountyTiles[key]
   }
 }
+
+/** How far the guardian is above the hero, or above the tower if that is higher. */
+const GUARDIAN_LEVELS = 3
 
 function startTileBattle(enemy: TileEnemyQueue | null): void {
   if (!enemy) return
@@ -111,12 +118,12 @@ function startTileBattle(enemy: TileEnemyQueue | null): void {
   })
 }
 
-type Movement = 'step' | 'teleport' | 'interior' | 'dungeon-enter' | 'dungeon-return' | 'new-journey'
+type Movement = 'step' | 'teleport' | 'interior' | 'dungeon-enter' | 'dungeon-return' | 'floor' | 'new-journey'
 
 // Publish only committed position changes. Restoring a map is not a second arrival.
 function publishMovement(kind: Movement) {
   const { playerPos, dungeonRun } = useMapStore.getState()
-  if (kind === 'dungeon-enter' || kind === 'dungeon-return' || kind === 'new-journey') {
+  if (kind === 'dungeon-enter' || kind === 'dungeon-return' || kind === 'floor' || kind === 'new-journey') {
     if (kind === 'new-journey') useQuestStore.getState().failAllQuests()
     usePartyStore.getState().resetExplorerPositions(playerPos)
     return
@@ -125,7 +132,7 @@ function publishMovement(kind: Movement) {
 }
 
 function createQuestFromTile(tileLevel: number): void {
-  const { grid, playerPos, worldRng, sightedCells, bountyTiles } = useMapStore.getState()
+  const { biome, grid, playerPos, worldRng, sightedCells, bountyTiles } = useMapStore.getState()
   const reserved = new Set(Object.keys(bountyTiles))
   for (const [key, cell] of Object.entries(sightedCells)) {
     if (!grid[key] && cell.type !== 'empty' && cell.type !== 'monster') reserved.add(key)
@@ -137,7 +144,7 @@ function createQuestFromTile(tileLevel: number): void {
   if (quest.objective.type === 'bounty') {
     useMapStore.getState().registerBountyTile(quest.id, quest.objective)
   }
-  useQuestStore.getState().addQuest(quest)
+  useQuestStore.getState().addQuest({ ...quest, biome })
 }
 
 function normalizeTileToLevel(tile: MapTile | PlacedTile | undefined, heroLevel: number): boolean {
@@ -156,14 +163,6 @@ export function generateTileMarketOffer(level: number, count = 4, random = Math.
   return { tiles }
 }
 
-const INITIAL_TILE: PlacedTile = {
-  id: 't0', x: 0, y: 0,
-  connections: ['N', 'S', 'E', 'W'],
-  biome: 'forest', level: 1,
-  content: { type: 'empty' },
-  explored: true,
-}
-
 interface MapStore {
   cycle: Cycle
   recordProgress(event: ProgressEvent, amount?: number): void
@@ -173,6 +172,10 @@ interface MapStore {
   worldRng: number[]
   /** Biome of the current map: new deck, market and spell tiles are drawn for it. */
   biome: Biome
+  /** The other floors of this journey, kept as they were left. */
+  floors: Floors
+  /** Opens every White Tower until the journey ends. */
+  guardianDefeated: boolean
   fogSeed: number
   grid: Record<string, PlacedTile>
   deck: MapTile[]
@@ -254,6 +257,10 @@ interface MapStore {
   exitMarket(): void
   autoExitInterior(heroLevel: number): void
   returnFromRedTower(): void
+  exitWhiteTower(): void
+  challengeGuardian(heroLevel: number): boolean
+  /** Take the open White Tower to the other floor, leaving this one as it is. */
+  travelFloor(heroLevel: number): boolean
   enterRedTowerDungeon(heroLevel: number): boolean
   beginRedTowerDungeonFailure(maxDeck: number): boolean
   completeRedTowerDungeon(success: boolean, rewards?: RedTowerVictoryRewards): void
@@ -294,7 +301,7 @@ interface MapStore {
   tickMap(deltaMs: number, moveSpeed: number, maxDeck: number, vision: number, heroLevel: number): void
 }
 
-function leaveInterior(kind: 'market' | 'tower' | 'redTower', automatic = false, maxLevel?: number) {
+function leaveInterior(kind: 'market' | 'tower' | 'redTower' | 'whiteTower', automatic = false, maxLevel?: number) {
   const map = useMapStore.getState()
   if (map.scene !== kind && !(kind === 'market' && map.scene === 'tileMarket')
     && !(kind === 'redTower' && map.scene === 'redTowerVictory')) return
@@ -371,8 +378,10 @@ export const useMapStore = create<MapStore>()(
       buySkin: id => commitCycle(set, buySkin(get().cycle, id)),
       equipSkin: id => commitCycle(set, equipSkin(get().cycle, id)),
       equipTitle: id => commitCycle(set, equipTitle(get().cycle, id)),
-      grid: { [gridKey(0, 0)]: { ...INITIAL_TILE } },
+      grid: { [gridKey(0, 0)]: initialTile() },
       ...createJourney(Math.floor(Math.random() * 0x100000000)),
+      floors: {},
+      guardianDefeated: false,
       playerPos: { x: 0, y: 0 },
       destination: null,
       deckAccum: 0,
@@ -458,6 +467,42 @@ export const useMapStore = create<MapStore>()(
         st.redTowerVictoryRewards = null
       }),
       returnFromRedTower: () => leaveInterior('redTower'),
+      exitWhiteTower: () => leaveInterior('whiteTower'),
+      challengeGuardian: heroLevel => {
+        const { scene, guardianDefeated, biome } = get()
+        if (scene !== 'whiteTower' || guardianDefeated || !floorAbove(biome)) return false
+        let enemy: TileEnemyQueue | null = null
+        set(st => {
+          const { x, y } = st.playerPos
+          const baseLevel = Math.max(heroLevel, st.grid[gridKey(x, y)]?.level ?? 1)
+          const level = baseLevel + GUARDIAN_LEVELS
+          enemy = withWorldRandom(st, random => ({
+            level, baseLevel, type: 'white_guardian', rarity: 'rare', variant: 'boss', enraged: false,
+            tilesPlaced: st.tilesPlaced, bossSpellIds: pickBossSpells(level, random),
+            encounterReward: rollEncounterReward('blueTower', level, st.tilesPlaced, random),
+          }))
+          // Settled with the Blue Tower bosses: escaping or dying clears it.
+          st.blueTowerBossPending[gridKey(x, y)] = true
+          st.destination = null
+          st.scene = 'map'
+        })
+        startTileBattle(enemy)
+        return true
+      },
+      travelFloor: heroLevel => {
+        let moved = false
+        set(st => {
+          if (st.scene !== 'whiteTower' || st.dungeonRun) return
+          moved = changeFloor(st, heroLevel)
+          if (!moved) return
+          st.destination = null
+          st.blueTowerAutoTarget = null
+          st.blueTowerEntryFrom = null
+          st.interiorEntryFrom = null
+        })
+        if (moved) publishMovement('floor')
+        return moved
+      },
       enterRedTowerDungeon: (heroLevel): boolean => {
         let entered = false
         let tileResult: TileEntryResult = { enemy: null, questTileLevel: null }
@@ -595,7 +640,7 @@ export const useMapStore = create<MapStore>()(
       autoExitInterior: heroLevel => {
         const { scene, autoLevelGap } = get()
         const kind = scene === 'tileMarket' ? 'market' : scene
-        if (kind === 'market' || kind === 'tower' || kind === 'redTower') {
+        if (kind === 'market' || kind === 'tower' || kind === 'redTower' || kind === 'whiteTower') {
           leaveInterior(kind, true, autoTileLimit(heroLevel, autoLevelGap))
         }
       },
@@ -647,7 +692,11 @@ export const useMapStore = create<MapStore>()(
           if (!st.blueTowerBossPending[key]) return
           delete st.blueTowerBossPending[key]
           const tile = st.grid[key]
-          if (tile?.content.type === 'blueTower') {
+          if (tile?.content.type === 'whiteTower') {
+            st.guardianDefeated = true
+            st.scene = 'whiteTower'
+            activated = true
+          } else if (tile?.content.type === 'blueTower') {
             if (!tile.explored) recordProgress(st.cycle, 'tilesExplored')
             tile.explored = true
             if (!samePoint(st.playerPos, origin)) return
@@ -824,37 +873,25 @@ export const useMapStore = create<MapStore>()(
       resetMap: (startLevel, biome = 'forest') => {
         set(st => {
           endJourney(st.cycle, st.defeatPending ? 'defeat' : st.stuckPending ? 'stuck' : 'manual')
-          // First tiles are always 5 levels below the hero to avoid defeat loops
-          const deckLevel = Math.max(1, (startLevel ?? 1) - 5)
-          st.grid               = { [gridKey(0, 0)]: { ...INITIAL_TILE, biome, level: deckLevel } }
-          const seed = withWorldRandom(st, random => Math.floor(random() * 0x100000000))
-          Object.assign(st, createJourney(seed, deckLevel, biome))
-          st.playerPos          = { x: 0, y: 0 }
+          Object.assign(st, newFloor(st, startLevel, biome))
+          st.floors             = {}
+          st.guardianDefeated   = false
           st.destination        = null
-          st.deckAccum          = 0
           st.pendingXp          = 0
           st.pendingGold        = 0
           st.pendingWeaponMaterials = []
           st.pendingChests      = []
           st.pendingMonsterXp   = []
           st.pendingNpcRecruit  = null
-          st.sightedCells       = {}
-          st.blueTowerBossPending = {}
           st.blueTowerAutoTarget = null
           st.blueTowerEntryFrom = null
           st.interiorEntryFrom = null
           st.dungeonRun        = null
           st.redTowerVictoryRewards = null
           st.scene              = 'map'
-          st.tilesPlaced        = 0
           st.defeatPending      = false
           st.stuckPending       = false
           st.levelOffset        = 0
-          st.marketOffers       = {}   // new journey → fresh shops
-          st.tileMarketOffers   = {}
-          st.bountyTiles        = {}
-          // 5 more easy tiles generated by tickMap after the 3 initial deck tiles
-          st.easyTilesRemaining = 5
         })
         publishMovement('new-journey')
       },
@@ -892,6 +929,8 @@ export const useMapStore = create<MapStore>()(
         merged.cycle = restoreCycle(cycle)
         // Maps saved before biomes existed are forests, whatever was open before.
         merged.biome = rest.biome ?? 'forest'
+        merged.floors = rest.floors ?? {}
+        merged.guardianDefeated = rest.guardianDefeated ?? false
         merged.autoLevelGap = restoreAutoGap(rest.autoLevelGap, riskMode)
         if (grid && typeof grid === 'object' && !Array.isArray(grid)) merged.grid = grid
         if (merged.dungeonRun) {

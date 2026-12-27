@@ -76,7 +76,7 @@ export const useQuestStore = create<QuestStore>()(
       applyEvent: (event) => {
         if (!get().quests.some(q => q.status === 'active')) return []
         let completed: string[] = []
-        set(st => { completed = advanceQuests(st.quests, event) })
+        set(st => { completed = advanceQuests(st.quests, event, useMapStore.getState().biome) })
         completed.forEach(id => get().completeQuest(id))
         return completed
       },

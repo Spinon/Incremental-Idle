@@ -11,7 +11,7 @@ Pedido no chat DEV em 27/12/2026. Faz parte de [FUTURE-01](FUTURE-01.md#proposta
 | BIOME-01B | Validado localmente | Cinco inimigos com atributos, elemento, fraquezas e uma dinâmica própria cada. |
 | BIOME-01C | Placeholder | Cor do tile e quatro props do mapa. |
 | BIOME-01D | Placeholder | Fundo e título da arena e do miniplayer. |
-| BIOME-01E | A fazer | Chegar ao Deserto jogando, pela Torre Branca, que começa a surgir após 200 peças colocadas na Floresta. Depende de WORLD-02 (andares) e WHITE-01 (Torre Branca). |
+| BIOME-01E | Validado localmente | Chegar ao Deserto jogando, pela Torre Branca, que começa a surgir após 200 peças colocadas na Floresta. Ver [WHITE-01](WHITE-01.md). |
 | BIOME-01F | Bloqueado pela ART | Trocar os placeholders pela arte aprovada. |
 
 Propostas separadas para este bioma: [ARENA-01](ARENA-01.md) e [OASIS-01](OASIS-01.md).
@@ -58,7 +58,8 @@ Nenhuma usa sorteio novo, então a Floresta mantém os mesmos resultados.
 | Djinn de Fogo | `kindling` | A Fúria enche duas vezes mais rápido enquanto o herói queima | Gelo; encerrar antes da Fúria |
 
 A recuperação da Múmia aparece no registro da batalha como **Bandagens**.
-As outras aparecem só pelo efeito: falta um texto que explique a regra ao jogador.
+Um texto em PT/EN (`src/data/traits.ts`) explica cada regra na aba
+**Estatísticas** da batalha e nos detalhes da casa no mapa.
 
 ### Medição
 
@@ -116,6 +117,6 @@ no build publicado. Morrer leva de volta à Floresta.
 - `npm test`, com [regressões do bioma](../../tests/biomes.mjs).
 - `node tests/sandbox.mjs testBiome`: mercado, recarga, save antigo e derrota.
 - Suítes de navegador do `npm run qa`, uma a uma, e as duas simulações de 24 h.
-  Batalha em 899.454 de 900.000 bytes de JS: a próxima entrega precisa
-  aliviar o pacote ou rever o limite ([PERF-02](PERF-02.md)).
+  Histórico de mortes e atributos do inimigo agora carregam ao abrir a aba.
+  Batalha em 898.812 de 900.000 bytes de JS ([PERF-02](PERF-02.md)).
 - Chromium em 1280 e 390 px, em PT. Sem aparelho físico, Supabase real ou deploy.

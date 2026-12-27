@@ -62,7 +62,7 @@ Use `node scripts/devtools.mjs content ...` para JSON sem cabeçalho do npm.
 
 - [Magia](../../tests/content-magic.mjs): 24 palavras, 126 magias explícitas,
   150 resultados padrão, nos dois sentidos, além de erros injetados.
-- [Mundo](../../tests/content-world.mjs): 11 monstros, 5 classes, 8 regras de
+- [Mundo](../../tests/content-world.mjs): 12 monstros, 5 classes, 8 regras de
   fog. Ativação sintética por regra e bioma no limiar de elegibilidade;
   diagnóstico de referências quebradas, pesos, regras e entradas sem efeito.
   Não cobre todos os sorteios, traduções da interface ou balanceamento.

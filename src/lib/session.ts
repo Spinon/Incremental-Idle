@@ -135,6 +135,7 @@ function interiorDuration() {
     case 'market':
     case 'tileMarket':
     case 'tower':
+    case 'whiteTower':
     case 'redTower': return INTERIOR_MS
     default: return 0
   }
@@ -168,6 +169,7 @@ function updateInterior(clock: Timeline, deltaMs: number, offline: boolean) {
     case 'market':
     case 'tileMarket':
     case 'tower':
+    case 'whiteTower':
     case 'redTower': map.autoExitInterior(useHeroStore.getState().level); break
     case 'home':
       useBattleStore.getState().reset()

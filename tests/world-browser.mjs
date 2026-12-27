@@ -311,3 +311,116 @@ export async function testBiome(page, url) {
   })
   assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
 }
+
+export async function testWhiteTower(page, url) {
+  await setup(page, url)
+  const button = name => page.locator('.ii-white').getByRole('button', { name, exact: true })
+  const read = () => page.evaluate(() => {
+    const { biome, scene, playerPos, floors, guardianDefeated, tilesPlaced } = window.world.map.getState()
+    return { biome, scene, playerPos, floors: Object.keys(floors), guardianDefeated, tilesPlaced }
+  })
+  await page.evaluate(() => {
+    const { map, hero, cell, flushLocalSave } = window.world
+    const quest = { id: 'far', status: 'active', biome: 'forest', type: 'delivery', difficulty: 'easy', tileLevel: 1,
+      title: 'Entrega', titleEn: 'Delivery', description: '', descriptionEn: '', rewards: { xp: 1, gold: 1 },
+      objective: { type: 'delivery', targetX: 0, targetY: 0, reached: false } }
+    hero.setState({ level: 10, attributes: { ...hero.getState().attributes, forca: 200, vitalidade: 200 } })
+    map.setState({ tilesPlaced: 200, playerPos: { x: 0, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower', false) } })
+    return import('/src/store/questStore.ts').then(({ useQuestStore }) => {
+      useQuestStore.setState({ quests: [quest] })
+      map.getState().setDestination(1, 0)
+      map.getState().moveOneStep()
+      flushLocalSave()
+    })
+  })
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
+    guardianDefeated: false, tilesPlaced: 200 })
+  // React reveals the lazy room on a timer, and the clock is paused.
+  await page.clock.runFor(400)
+  // The tower is closed: neither the store nor the room can skip the guardian.
+  await button('Enfrentar').waitFor()
+  assert.equal(await button('Subir').count(), 0)
+  assert.equal(await page.evaluate(() => window.world.map.getState().travelFloor(10)), false)
+
+  await button('Enfrentar').click()
+  const fight = await page.evaluate(() => {
+    const { battle, map, settle } = window.world
+    const { enemy } = battle.getState()
+    battle.getState().simulateBattle()
+    settle()
+    map.getState().activatePendingBlueTower()
+    return [enemy.monsterType, enemy.level, enemy.monsterVariant, battle.getState().winner]
+  })
+  assert.deepEqual(fight, ['white_guardian', 13, 'boss', 'player'])
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
+    guardianDefeated: true, tilesPlaced: 200 })
+  const forest = await page.evaluate(() => JSON.stringify(window.world.map.getState().grid))
+
+  await button('Subir').click()
+  const arrived = { biome: 'desert', scene: 'whiteTower', playerPos: { x: 0, y: -1 }, floors: ['forest'],
+    guardianDefeated: true, tilesPlaced: 200 }
+  assert.deepEqual(await read(), arrived)
+  await page.evaluate(() => window.world.flushLocalSave())
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), arrived)
+
+  await page.clock.runFor(400)
+  // Leaving starts the desert at (0,0), the target of the forest quest.
+  await button('Sair').click()
+  const desert = await page.evaluate(async () => {
+    const { map, battle } = window.world
+    const { useQuestStore } = await import('/src/store/questStore.ts')
+    const { monstersForBiome } = await import('/src/data/monsters.ts')
+    const ids = monstersForBiome('desert').map(m => m.id)
+    return [map.getState().scene, map.getState().playerPos, ids.includes(battle.getState().enemy.monsterType),
+      useQuestStore.getState().quests[0].status]
+  })
+  assert.deepEqual(desert, ['map', { x: 0, y: 0 }, true, 'active'])
+
+  // Back down, the forest is exactly as it was and the passage stays open.
+  await page.evaluate(() => {
+    const { map, battle } = window.world
+    battle.getState().reset()
+    map.getState().setDestination(0, -1)
+    map.getState().moveOneStep()
+  })
+  await button('Descer').click()
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: ['desert'],
+    guardianDefeated: true, tilesPlaced: 200 })
+  assert.equal(await page.evaluate(() => JSON.stringify(window.world.map.getState().grid)), forest)
+  await button('Subir').click()
+  assert.equal((await read()).biome, 'desert')
+
+  // Dying on any floor closes the passage and erases every map, reload included.
+  await page.evaluate(() => {
+    const { map, flushLocalSave } = window.world
+    map.getState().handleDefeat()
+    map.getState().resetMap(10)
+    flushLocalSave()
+  })
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'map', playerPos: { x: 0, y: 0 }, floors: [],
+    guardianDefeated: false, tilesPlaced: 0 })
+  console.log('PASS: White Tower, guardian, both floors, reload, quest floor and defeat')
+}
+
+export async function testGuardianEscape(page, url) {
+  await setup(page, url)
+  const result = await page.evaluate(() => {
+    const { map, battle, cell } = window.world
+    map.setState({ tilesPlaced: 200, scene: 'whiteTower', playerPos: { x: 1, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower') } })
+    map.getState().challengeGuardian(10)
+    const pending = Object.keys(map.getState().blueTowerBossPending)
+    const escaped = map.getState().teleportBySpell(5, 'explored')
+    const { guardianDefeated, blueTowerBossPending, playerPos } = map.getState()
+    map.getState().activatePendingBlueTower()
+    return [pending, escaped, guardianDefeated, Object.keys(blueTowerBossPending), playerPos.x,
+      battle.getState().phase, map.getState().guardianDefeated]
+  })
+  assert.deepEqual(result, [['1,0'], true, false, [], 0, 'empty', false])
+  console.log('PASS: escaping the guardian leaves the passage closed')
+}

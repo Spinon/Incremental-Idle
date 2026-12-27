@@ -163,3 +163,6 @@
   box-shadow: inset 0 0 0 1px #321d45, 0 0 0 1px #321d45;
 }
 .ii-map-compact .ii-tile-destination { inset: -1px; box-shadow: none }
+
+/* Placeholder until ART delivers the White Tower: the Blue Tower without colour. */
+.ii-tile-icon[data-kind=whiteTower] { filter: grayscale(1) brightness(1.7) }

@@ -169,6 +169,21 @@ export const MONSTERS: MonsterTemplate[] = [
     trait: 'kindling',
     weakTo: ['glacies', 'abyssus'],
   },
+  {
+    id: 'white_guardian',
+    namePt: 'Guardião',
+    nameEn: 'Guardian',
+    name: 'Guardião',
+    emoji: '🗿',
+    basePoints: 7,
+    pointsPerLevel: 4,
+    // Guards the way to the next floor, never found on the map
+    biomes: [],
+    preferences: { forca: 4, vitalidade: 5, agilidade: 2, destreza: 3, inteligencia: 3, sabedoria: 2 },
+    element: 'lux',
+    statusChance: 0.2,
+    weakTo: ['umbra', 'abyssus'],
+  },
 ]
 
 export function monstersForBiome(biome: Biome): MonsterTemplate[] {

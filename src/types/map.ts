@@ -1,6 +1,11 @@
 export type Direction = 'N' | 'S' | 'E' | 'W'
 export const BIOMES = ['forest', 'desert'] as const
 export type Biome = typeof BIOMES[number]
+/** Map fields that each floor keeps for itself. The rest belongs to the journey. */
+export const FLOOR_KEYS = [
+  'biome', 'fogSeed', 'worldRng', 'grid', 'deck', 'deckAccum', 'playerPos', 'sightedCells',
+  'blueTowerBossPending', 'marketOffers', 'tileMarketOffers', 'bountyTiles', 'tilesPlaced', 'easyTilesRemaining',
+] as const
 
 import type { PartyNpc } from './party'
 import type { MonsterRarity } from './monster'
@@ -30,7 +35,7 @@ export interface SpecialEncounter {
 }
 
 export interface TileContent {
-  type: 'empty' | 'monster' | 'treasure' | 'market' | 'tileMarket' | 'quest' | 'blueTower' | 'redTower' | 'npcRescue' | 'dungeonObstacle' | 'dungeonEvent'
+  type: 'empty' | 'monster' | 'treasure' | 'market' | 'tileMarket' | 'quest' | 'blueTower' | 'redTower' | 'whiteTower' | 'npcRescue' | 'dungeonObstacle' | 'dungeonEvent'
   xpAmount?: number
   monsterLevel?: number
   /** Monster template ID (e.g. 'goblin', 'wolf') */

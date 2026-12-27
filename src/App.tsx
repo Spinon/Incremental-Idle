@@ -46,6 +46,7 @@ const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
 const QuestPanel = lazy(() => import('./components/QuestPanel'))
 const AchievementPanel = lazy(() => import('./components/AchievementPanel'))
+const WhiteTowerInterior = lazy(() => import('./components/WhiteTowerInterior'))
 const PartyPanel = lazy(() => import('./components/PartyPanel'))
 
 // Zustand catches merge/migration exceptions and leaves the store at defaults.
@@ -210,7 +211,7 @@ function GameRoot() {
   const heroLevel    = useHeroStore((s) => s.level)
   const syncFromHero = useBattleStore((s) => s.syncFromHero)
   const scene        = useMapStore((s) => s.scene)
-  const interiorKey = useMapStore(s => s.scene === 'market' || s.scene === 'tileMarket' || s.scene === 'tower' || s.scene === 'redTower'
+  const interiorKey = useMapStore(s => s.scene === 'market' || s.scene === 'tileMarket' || s.scene === 'tower' || s.scene === 'redTower' || s.scene === 'whiteTower'
     ? s.playerPos.x + ',' + s.playerPos.y : null)
   useSceneLifecycle(gamePausedForSync)
   const clearSightedCells = useMapStore((s) => s.clearSightedCells)
@@ -337,6 +338,7 @@ function GameRoot() {
                scene === 'market' ? <MarketInterior key={interiorKey} /> :
                scene === 'tileMarket' ? <TileMarketInterior key={interiorKey} /> :
                scene === 'tower'  ? <TowerInterior key={interiorKey} /> :
+               scene === 'whiteTower' ? <TabBoundary isEn={lang === 'en'}><WhiteTowerInterior key={interiorKey} /></TabBoundary> :
                scene === 'redTower' ? <RedTowerInterior key={interiorKey} /> :
                scene === 'redTowerVictory' ? <RedTowerVictory /> :
                scene === 'redTowerBlocked' ? <RedTowerBlockedTransition /> :

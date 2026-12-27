@@ -41,6 +41,7 @@ function buildTitle(tile: PlacedTile): string {
   if (tile.content.type === 'market')   return `${base} — Mercado`
   if (tile.content.type === 'tileMarket') return `${base} — Mercado de Tiles`
   if (tile.content.type === 'blueTower') return `${base} — Torre Azul`
+  if (tile.content.type === 'whiteTower') return `${base} — Torre Branca`
   if (tile.content.type === 'redTower') {
     return tile.explored
       ? `${base} - Uma torre vermelha, ela perdeu sua aura.`
@@ -64,9 +65,9 @@ export default function MapTileCell({
   const showContentIcon =
     visibility === 'clear' &&
     content.type !== 'empty' &&
-    (!tile.explored || content.type === 'market' || content.type === 'tileMarket' || content.type === 'quest' || content.type === 'blueTower' || content.type === 'redTower' || content.type === 'npcRescue' || content.type === 'dungeonObstacle' || content.type === 'dungeonEvent')
+    (!tile.explored || content.type === 'market' || content.type === 'tileMarket' || content.type === 'quest' || content.type === 'blueTower' || content.type === 'redTower' || content.type === 'whiteTower' || content.type === 'npcRescue' || content.type === 'dungeonObstacle' || content.type === 'dungeonEvent')
 
-  const centeredContentIcon = !isPlayer && (content.type === 'blueTower' || content.type === 'dungeonObstacle')
+  const centeredContentIcon = !isPlayer && (content.type === 'blueTower' || content.type === 'whiteTower' || content.type === 'dungeonObstacle')
   const coordinates = teleportRole === 'destination' ? `(${tile.x}, ${tile.y})` : null
   const inlineCoordinates = coordinates && tileSize < 44 ? `${tile.x},${tile.y}` : coordinates
 

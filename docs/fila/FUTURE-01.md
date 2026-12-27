@@ -67,12 +67,13 @@ abaixo substituem as sugestões anteriores em caso de conflito.
    Ativar marcos de Remort só quando o sistema existir.
 4. **[ACH-03](#menu-de-conquistas) implementado em DEV.** Oitava aba,
    estatísticas, filtros, títulos, loja de skins e notificações em PT/EN.
-5. **WORLD-02:** separar os andares da mesma jornada.
+5. **[WORLD-02](WHITE-01.md#andares-world-02) implementado em DEV:** separar os andares da mesma jornada.
    Guardar grid, fog, deck, posição, sorteios e ofertas por andar; identificar
    missões pelo andar. Simular só o ativo. Manter o sorteio especial no
    fog, nunca no encaixe. Não usar o contador local de peças como histórico.
 6. **FIGHT-02, WHITE-01 e [BIOME-01](BIOME-01.md):** base do Deserto
-   implementada em DEV com placeholders; falta o acesso pela torre. Primeiro percurso jogável Floresta →
+   e [Torre Branca](WHITE-01.md) implementadas em DEV com placeholders. Falta
+   FIGHT-02, a prova interativa. Primeiro percurso jogável Floresta →
    guardião → Deserto → retorno. Verificar que viajar não apaga o outro
    mapa e que morrer invalida todos, inclusive missões e posições antigas.
    Testar morte na Floresta e no Deserto após a primeira conquista. Mesmo
@@ -276,10 +277,8 @@ a distância do inimigo, as armas, o estoque e os prêmios de descoberta.
   Medir o impacto acumulado sobre XP ao longo de várias existências.
 - Definir o efeito futuro dos reinícios manuais e por falta de encaixes
   nos desbloqueios de andares e na elegibilidade para Ecos.
-- Definir a garantia de aparecimento da Torre Branca depois das 200 peças
-  e o limiar dos biomas seguintes. Definir se o contador atravessa derrotas
-  (proposta: não, conta só a jornada atual) e se a passagem exige novo
-  confronto em visitas posteriores sem morte entre elas.
+- Definir o limiar dos biomas seguintes. As escolhas atuais de aparecimento,
+  contagem e novo confronto estão em [WHITE-01](WHITE-01.md#regras).
 - Definir quais explorações contam para prestígio (grupo, dungeons e mapas
   regenerados). Evitar crédito duplicado por fuga, revisita ou recarga.
   Calibrar conversão e bônus de XP incluindo missões e caçadas após BAL-02.
