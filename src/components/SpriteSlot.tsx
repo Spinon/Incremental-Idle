@@ -5,6 +5,12 @@ import './SpriteSlot.css'
 const FILES = import.meta.glob<string>('../assets/sprites/*.png', { eager: true, query: '?url&no-inline', import: 'default' })
 const FRAME_MS = 120
 
+/** Fetch a sheet before the moment that plays it. */
+export function preloadSprite(name: string) {
+  const src = FILES[`../assets/sprites/${name}.png`]
+  if (src) new Image().src = src
+}
+
 interface Props {
   name: string
   size: number | string

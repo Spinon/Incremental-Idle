@@ -527,8 +527,13 @@ export async function testGuardianTrial(page, url) {
   assert.equal((await read()).trial.ended, false)
   await page.clock.runFor(150)
   await dialog.getByText('O golpe acertou!').waitFor()
+  // The guardian finishes the blow before the fight goes on, and the targets are gone.
+  await dialog.locator('img[src*="white_guardian-strike"]').waitFor()
+  assert.equal(await dialog.getByRole('button').count(), 0)
   const maxHp = await page.evaluate(() => window.world.battle.getState().player.maxHp)
   await page.clock.runFor(1000)
+  assert.equal((await read()).trial.ended, true)
+  await page.clock.runFor(800)
   const struck = await read()
   assert.deepEqual([struck.trial, struck.trialsDone, struck.log], [null, 2, 'Guardian Blow'])
   assert.equal(struck.hp, maxHp - Math.round(maxHp * 0.6))

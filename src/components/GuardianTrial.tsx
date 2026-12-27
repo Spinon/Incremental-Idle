@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { MONSTER_MAP } from '../data/monsters'
-import { TRIALS } from '../modules/fight/trial'
+import { STRIKE_MS, TRIALS } from '../modules/fight/trial'
 import { useBattleStore } from '../store/battleStore'
 import { useSettingsStore } from '../store/settingsStore'
 import DecisionDialog from './DecisionDialog'
-import SpriteSlot from './SpriteSlot'
+import SpriteSlot, { preloadSprite } from './SpriteSlot'
 import './GuardianTrial.css'
 
 /** One column per target keeps them apart; the rest of the position is only looks. */
@@ -37,6 +37,11 @@ export default function GuardianTrial() {
     }
   }, [])
 
+  useEffect(() => {
+    preloadSprite(monster + '-strike')
+    preloadSprite('trial_target-break')
+  }, [monster])
+
   // The keyboard goes from one target to the next, then waits for the result.
   useEffect(() => {
     if (running) stage.current?.querySelector<HTMLElement>('button:enabled')?.focus()
@@ -47,6 +52,11 @@ export default function GuardianTrial() {
   if (!trial || !rules || !template) return null
   const { broken, remaining, ended } = trial
   const started = remaining < rules.ms || left < broken.length
+  const cast = (
+    <SpriteSlot key="cast" name={monster + '-cast'} size="100%">
+      <span className="gt-emoji">{template.emoji}</span>
+    </SpriteSlot>
+  )
   const damage = Math.round(rules.damage * 100)
 
   return (
@@ -59,9 +69,11 @@ export default function GuardianTrial() {
         : `Quebre os ${broken.length} alvos a tempo. Cada um que sobrar tira ${damage}% da sua vida máxima.`}</p>
       <div ref={stage} className="gt-stage">
         <div className="gt-guardian">
-          <SpriteSlot name={monster + '-cast'} size="100%"><span className="gt-emoji">{template.emoji}</span></SpriteSlot>
+          {ended && left
+            ? <SpriteSlot key="strike" name={monster + '-strike'} size="100%" onceMs={STRIKE_MS}>{cast}</SpriteSlot>
+            : cast}
         </div>
-        {(running || ended) && broken.map((done, i) => (
+        {(ended ? !left : running) && broken.map((done, i) => (
           <button key={i} type="button" className="gt-target" style={spots[i]} disabled={done || ended}
             data-broken={done} onClick={() => breakTarget(i)}
             aria-label={(en ? 'Target ' : 'Alvo ') + (i + 1)}>

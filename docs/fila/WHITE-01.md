@@ -1,6 +1,7 @@
 # [DEV] WHITE-01 e WORLD-02 | Torre Branca e andares
 
-Estado: implementado em DEV, validado localmente, com placeholders de arte.
+Estado: implementado em DEV, validado localmente, com placeholders de arte. O
+Guardião e os alvos já têm [arte própria](../../src/assets/sprites/README.md).
 Faz parte de [FUTURE-01](FUTURE-01.md#torre-branca). Libera o acesso ao
 [Deserto](BIOME-01.md) no jogo normal.
 
@@ -46,7 +47,6 @@ escolhas abaixo são da DEV e podem mudar.
 | --- | --- |
 | Ícone no mapa | Torre Azul sem cor, em `tile-art.css` |
 | Sala | Fundos da Torre Azul, em `WhiteTowerInterior.tsx` |
-| Guardião (`white_guardian`) e alvos | Emoji e esferas, em [espaços de sprite](../../src/assets/sprites/README.md) |
 
 ## Pendências
 

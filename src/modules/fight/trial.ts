@@ -23,6 +23,8 @@ export const TRIALS: Record<string, TrialRules> = {
   white_guardian: { at: [0.6, 0.3], targets: 3, ms: 5000, damage: 0.2 },
 }
 const RESULT_MS = 900
+/** The guardian finishes the blow on screen when a target is left. */
+export const STRIKE_MS = 1600
 
 export type TrialFight = Fight & { trial: Trial | null; trialsDone: number }
 
@@ -50,7 +52,7 @@ export function tickTrial(st: TrialFight, ms: number) {
   trial.remaining = Math.max(0, trial.remaining - ms)
   if (trial.remaining) return false
   if (!trial.ended) {
-    Object.assign(trial, { ended: true, remaining: RESULT_MS })
+    Object.assign(trial, { ended: true, remaining: STRIKE_MS })
     return false
   }
   const rules = TRIALS[st.enemy.monsterType ?? '']
