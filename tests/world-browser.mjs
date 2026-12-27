@@ -280,7 +280,10 @@ export async function testBiome(page, url) {
     const { biome, grid, deck } = window.world.map.getState()
     return [biome, grid['0,0'].biome, ...new Set(deck.map(tile => tile.biome))]
   })
+  // The interface asks for the open biome on the root element.
+  const theme = biome => page.waitForFunction(biome => document.documentElement.dataset.uiBiome === biome, biome)
   assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+  await theme('forest')
   const offer = await page.evaluate(async () => {
     const { map, flushLocalSave } = window.world
     map.getState().resetMap(10, 'desert')
@@ -296,6 +299,21 @@ export async function testBiome(page, url) {
   await ready(page)
   assert.deepEqual(await read(), ['desert', 'desert', 'desert'])
   assert.equal(await page.locator('.arena-bg--desert .ii-arena-title').count(), 1)
+  await theme('desert')
+  // A theme only overrides tokens, and a later rule for the biome wins in both modes.
+  const accent = await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = ':root[data-ui-biome=desert], :root.dark[data-ui-biome=desert] { --ii-gold: #123456 }'
+    document.head.append(style)
+    const read = () => getComputedStyle(document.querySelector('.ii-shell')).getPropertyValue('--ii-gold').trim()
+    const themed = read()
+    document.documentElement.classList.toggle('dark')
+    const other = read()
+    document.documentElement.classList.toggle('dark')
+    style.remove()
+    return [themed, other, read() !== themed]
+  })
+  assert.deepEqual(accent, ['#123456', '#123456', true])
   // An older map has no biome. It must not inherit the one that was open.
   const legacy = await page.evaluate(() => {
     const { map } = window.world
@@ -310,6 +328,8 @@ export async function testBiome(page, url) {
     map.getState().resetMap(10)
   })
   assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+  await theme('forest')
+  console.log('PASS: biome journey, tile market, reload, older saves, defeat and interface theme')
 }
 
 export async function testWhiteTower(page, url) {

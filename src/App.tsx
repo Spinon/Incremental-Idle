@@ -1,6 +1,6 @@
 import { saveStorage } from './store/save'
 import './game-shell.css'
-import { lazy, useEffect, useRef } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import MiniBattlePlayer from './components/MiniBattlePlayer'
 import BattleArena from './components/BattleArena'
 import TabBoundary from './components/TabBoundary'
@@ -212,6 +212,12 @@ function GameRoot() {
   const heroLevel    = useHeroStore((s) => s.level)
   const syncFromHero = useBattleStore((s) => s.syncFromHero)
   const trial = useBattleStore(s => !!s.trial)
+  const biome        = useMapStore(s => s.biome)
+  // On the root, so that dialogs and portals follow the theme too.
+  useLayoutEffect(() => {
+    // A preview can still be rejected. Keep the look of the committed map.
+    if (!gamePausedForSync) document.documentElement.dataset.uiBiome = biome
+  }, [biome, gamePausedForSync])
   const scene        = useMapStore((s) => s.scene)
   const interiorKey = useMapStore(s => s.scene === 'market' || s.scene === 'tileMarket' || s.scene === 'tower' || s.scene === 'redTower' || s.scene === 'whiteTower'
     ? s.playerPos.x + ',' + s.playerPos.y : null)

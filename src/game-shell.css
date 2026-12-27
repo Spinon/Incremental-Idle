@@ -11,6 +11,9 @@
   font-display: swap;
 }
 
+/* Forest look, and the default everywhere. App keeps the open floor in data-ui-biome:
+   a biome overrides these with :root[data-ui-biome=<id>] and :root.dark[data-ui-biome=<id>],
+   placed after both blocks. See docs/fila/UI-BIOME-01.md. */
 :root {
   --ii-bg: #eeeae2;
   --ii-panel: #fffdf8;
