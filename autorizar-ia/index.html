@@ -100,7 +100,12 @@
           throw failure("SIGNED_OUT");
         }
       }
-      return send(path, { ...options, token: session.token });
+      try {
+        return await send(path, { ...options, token: session.token });
+      } catch (error) {
+        if (error.code === "SIGNED_OUT") session = null;
+        throw error;
+      }
     }
     const table = "/rest/v1/editor_projects";
     const one = (id2) => table + "?id=eq." + encodeURIComponent(id2);
@@ -241,7 +246,10 @@
     show(null, "done");
     location.assign(target);
   }
-  var reason = (error) => error.code === "CLOUD_ERROR" && error.status >= 400 && error.status < 500 ? "expired" : cloudErrorKey(error);
+  function fail(error, step) {
+    if (error.code === "CLOUD_ERROR" && error.status >= 400 && error.status < 500) return show(null, "expired");
+    show(cloud.email() ? step : "login", cloudErrorKey(error));
+  }
   el("lang").onclick = () => {
     language = 1 - language;
     translate();
@@ -267,7 +275,7 @@
       el("target").textContent = target.host || target.protocol;
       show("consent");
     } catch (error) {
-      show(null, reason(error));
+      fail(error, "login");
     }
   };
   async function decide(approve) {
@@ -277,7 +285,7 @@
       await cloud.signOut();
       leave(target);
     } catch (error) {
-      show(null, reason(error));
+      fail(error, "consent");
     }
   }
   el("approve").onclick = () => decide(true);
