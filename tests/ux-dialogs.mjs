@@ -26,7 +26,7 @@ try {
   for (const { mobile, lang, en, options } of matrix) {
     for (const scenario of [account, offline, recovery]) {
       const page = await browser.newPage(options)
-      await page.context().routeWebSocket('**/*', socket => socket.close())
+      await page.context().routeWebSocket('**/*', () => {})
       page.setDefaultTimeout(10000)
       const errors = []
       page.on('pageerror', error => errors.push(error.message))

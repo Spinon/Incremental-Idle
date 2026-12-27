@@ -75,7 +75,9 @@ try {
 
 async function runIsolated(test) {
   const page = await browser.newPage({ serviceWorkers: 'block' })
-  await page.context().routeWebSocket('**/*', socket => socket.close())
+  // Keep the mocked socket open. Vite's client reloads the page when it sees an
+  // open connection drop, which destroys the test's execution context.
+  await page.context().routeWebSocket('**/*', () => {})
   page.setDefaultTimeout(8000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

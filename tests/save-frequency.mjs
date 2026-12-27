@@ -118,7 +118,7 @@ export async function testSaveFrequency(page, url) {
     const browser = await chromium.launch()
     try {
       const context = await browser.newContext({ serviceWorkers: 'block' })
-      await context.routeWebSocket('**/*', socket => socket.close())
+      await context.routeWebSocket('**/*', () => {})
       context.setDefaultTimeout(8000)
       const errors = []
       context.on('weberror', error => errors.push(error.error().message))
