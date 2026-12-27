@@ -2,7 +2,7 @@ import type { MonsterTemplate } from '../types/monster'
 import type { Biome } from '../types/map'
 import { indexContent } from '../core/content.ts'
 
-export const FOREST_MONSTERS: MonsterTemplate[] = [
+export const MONSTERS: MonsterTemplate[] = [
   {
     id: 'goblin',
     namePt: 'Goblin',
@@ -92,14 +92,86 @@ export const FOREST_MONSTERS: MonsterTemplate[] = [
     statusChance: 0.22,
     weakTo: ['lux', 'caelum'],
   },
+  // Desert. Same point budget as the forest; sprites are placeholders (emoji).
+  {
+    id: 'scorpion',
+    namePt: 'Escorpião',
+    nameEn: 'Scorpion',
+    name: 'Escorpião',
+    emoji: '🦂',
+    basePoints: 5,
+    pointsPerLevel: 4,
+    // Armoured and precise, with a venomous sting
+    biomes: ['desert'],
+    preferences: { forca: 3, vitalidade: 4, agilidade: 3, destreza: 6, inteligencia: 1, sabedoria: 1 },
+    element: 'toxicum',
+    statusChance: 0.3,
+    weakTo: ['glacies'],
+  },
+  {
+    id: 'sand_serpent',
+    namePt: 'Serpente das Areias',
+    nameEn: 'Sand Serpent',
+    name: 'Serpente das Areias',
+    emoji: '🐍',
+    basePoints: 5,
+    pointsPerLevel: 4,
+    // Strikes hard and fast, but cannot take much
+    biomes: ['desert'],
+    preferences: { forca: 5, vitalidade: 2, agilidade: 7, destreza: 4, inteligencia: 1, sabedoria: 1 },
+    weakTo: ['glacies', 'fulgur'],
+  },
+  {
+    id: 'mummy',
+    namePt: 'Múmia',
+    nameEn: 'Mummy',
+    name: 'Múmia',
+    emoji: '🧟',
+    basePoints: 7,
+    pointsPerLevel: 4,
+    // Slow and sturdy; its curse weakens the hero's damage reduction
+    biomes: ['desert'],
+    preferences: { forca: 4, vitalidade: 7, agilidade: 1, destreza: 2, inteligencia: 2, sabedoria: 1 },
+    element: 'umbra',
+    statusChance: 0.2,
+    weakTo: ['ignis', 'lux'],
+  },
+  {
+    id: 'vulture',
+    namePt: 'Abutre',
+    nameEn: 'Vulture',
+    name: 'Abutre',
+    emoji: '🦅',
+    basePoints: 5,
+    pointsPerLevel: 4,
+    // The most evasive of the desert, light hits
+    biomes: ['desert'],
+    preferences: { forca: 3, vitalidade: 2, agilidade: 8, destreza: 5, inteligencia: 1, sabedoria: 1 },
+    weakTo: ['fulgur'],
+  },
+  {
+    id: 'fire_djinn',
+    namePt: 'Djinn de Fogo',
+    nameEn: 'Fire Djinn',
+    name: 'Djinn de Fogo',
+    emoji: '🔥',
+    basePoints: 5,
+    pointsPerLevel: 4,
+    // The caster: burns on hit and hits harder with Fury
+    biomes: ['desert'],
+    preferences: { forca: 4, vitalidade: 3, agilidade: 3, destreza: 2, inteligencia: 5, sabedoria: 2 },
+    element: 'ignis',
+    statusChance: 0.25,
+    weakTo: ['glacies', 'abyssus'],
+  },
 ]
 
 export function monstersForBiome(biome: Biome): MonsterTemplate[] {
-  return FOREST_MONSTERS.filter(m => m.biomes.includes(biome))
+  return MONSTERS.filter(m => m.biomes.includes(biome))
 }
 
 export const FOREST_RANDOM_MONSTERS = monstersForBiome('forest')
-export const FOREST_MONSTER_MAP = indexContent(FOREST_MONSTERS)
+export const MONSTER_MAP = indexContent(MONSTERS)
 
 export function monsterName(template: MonsterTemplate, isEn: boolean): string {
   return isEn ? template.nameEn : template.namePt

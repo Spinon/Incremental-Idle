@@ -1,4 +1,4 @@
-import { FOREST_MONSTER_MAP } from '../data/monsters'
+import { MONSTER_MAP } from '../data/monsters'
 import { cn } from '../lib/utils'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { useHeroStore } from '../store/heroStore'
@@ -47,7 +47,7 @@ export default function UnitSprite({ side, isHit, hitDuration, monsterType, mons
   function renderSprite() {
     if (side === 'player') return <HeroSvg attacking={attacking} attackDurationMs={attackDurationMs} />
 
-    const template = monsterType ? FOREST_MONSTER_MAP.get(monsterType) : null
+    const template = monsterType ? MONSTER_MAP.get(monsterType) : null
     if (!template) return <MonsterSprite monsterId="goblin" size={MONSTER_SPRITE_SIZE} />
 
     if (MONSTER_PIXEL_SPRITES[template.id]) {

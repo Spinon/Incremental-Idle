@@ -7,7 +7,7 @@ import { useHeroStore } from '../store/heroStore'
 import { useBattleStore, type DefeatSnapshot } from '../store/battleStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
-import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
+import { MONSTER_MAP, monsterName } from '../data/monsters'
 import { MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN } from '../formulas/monsters'
 import type { MonsterRarity } from '../types/monster'
 import { HOME_MS as AUTO_RESTART_MS } from '../lib/session'
@@ -72,7 +72,7 @@ export default function HouseInterior() {
 function Defeat({ snapshot, hero, en }: { snapshot: DefeatSnapshot | null; hero: string; en: boolean }) {
   const heading = <h2 className="ii-error"><Skull />{en ? 'Defeated' : 'Derrota'}</h2>
   if (!snapshot) return heading
-  const template = FOREST_MONSTER_MAP.get(snapshot.killerMonsterType)
+  const template = MONSTER_MAP.get(snapshot.killerMonsterType)
   const enemy = template ? monsterName(template, en) : snapshot.killerName.replace(/^\[[^\]]+\]\s*/, '')
   const rarity = (Object.keys(MONSTER_RARITY_LABEL) as MonsterRarity[]).find(key =>
     key !== 'normal' && [MONSTER_RARITY_LABEL[key], MONSTER_RARITY_LABEL_EN[key]]

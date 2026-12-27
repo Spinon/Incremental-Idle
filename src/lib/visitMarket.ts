@@ -24,7 +24,7 @@ export function marketStock() {
 
 export function tileStock() {
   const { map, key, level, random } = shop()
-  return map.tileMarketOffers[key] ?? generateTileMarketOffer(level, 4, random)
+  return map.tileMarketOffers[key] ?? generateTileMarketOffer(level, 4, random, map.biome)
 }
 
 export function visitMarket() {

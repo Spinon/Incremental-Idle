@@ -70,7 +70,8 @@ abaixo substituem as sugestões anteriores em caso de conflito.
    Guardar grid, fog, deck, posição, sorteios e ofertas por andar; identificar
    missões pelo andar. Simular só o ativo. Manter o sorteio especial no
    fog, nunca no encaixe. Não usar o contador local de peças como histórico.
-6. **FIGHT-02, WHITE-01 e BIOME-01:** primeiro percurso jogável Floresta →
+6. **FIGHT-02, WHITE-01 e [BIOME-01](BIOME-01.md):** base do Deserto
+   implementada em DEV com placeholders; falta o acesso pela torre. Primeiro percurso jogável Floresta →
    guardião → Deserto → retorno. Verificar que viajar não apaga o outro
    mapa e que morrer invalida todos, inclusive missões e posições antigas.
    Testar morte na Floresta e no Deserto após a primeira conquista. Mesmo

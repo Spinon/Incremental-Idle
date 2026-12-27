@@ -11,7 +11,8 @@ As três primeiras etapas independem da ART. A consolidação aprovada de UI-ART
 
 1. **Consolidar a branch DEV e validar [QA-01](docs/fila/QA-01.md) no GitHub.** Conferir os arquivos necessários em checkout limpo e registrar o resultado do QA remoto no PR de `codex/ii-modular`, com referência ao commit correspondente. Sem deploy.
 2. **[BAL-01](docs/fila/BAL-01.md) aplicado em DEV.** Limite de exploração escolhido pelo jogador, sem trocar peças bloqueadas. Curva de XP, fragmentos, mercado de peças e venda opcional revistos. Acompanhar descarte e comparar armas com magias antes de qualquer nova alteração.
-3. **[FUTURE-01 · Conquistas, torres e andares](docs/fila/FUTURE-01.md).** [BAL-02](docs/fila/FUTURE-01.md#bal-02--xp-acumulado) concluído sem alterar a curva. [CYCLE-01 e STATS-01](docs/fila/FUTURE-01.md#ciclos-e-estatísticas), [ACH-01 e ACH-02](docs/fila/FUTURE-01.md#motor-de-conquistas) e [ACH-03](docs/fila/FUTURE-01.md#menu-de-conquistas) implementados em DEV. Próximo: WORLD-02 (andares independentes da mesma jornada). Primeira expansão de mundo recomendada: Torre Branca e Deserto. Implementação sujeita a aprovação separada.
+3. **[FUTURE-01 · Conquistas, torres e andares](docs/fila/FUTURE-01.md).** [BAL-02](docs/fila/FUTURE-01.md#bal-02--xp-acumulado) concluído sem alterar a curva. [CYCLE-01 e STATS-01](docs/fila/FUTURE-01.md#ciclos-e-estatísticas), [ACH-01 e ACH-02](docs/fila/FUTURE-01.md#motor-de-conquistas) e [ACH-03](docs/fila/FUTURE-01.md#menu-de-conquistas) implementados em DEV. Próximo: WORLD-02 (andares independentes da mesma jornada). Primeira expansão de mundo: Torre Branca e Deserto. [BIOME-01](docs/fila/BIOME-01.md) pedido em 27/12/2026: base do Deserto em DEV, sem arte final. Torre Branca sujeita a aprovação separada.
+   Propostas para o Deserto, sem execução autorizada: [ARENA-01](docs/fila/ARENA-01.md) (luta contra personagens de outros jogadores; escopo e recompensas em aberto) e [OASIS-01](docs/fila/OASIS-01.md) (recupera toda a mana).
 4. **[UI-ART-01](docs/fila/UI-ART-01.md) integrada na DEV local.** Navegação, arena, ficha, painéis, interiores, tiles da grade e do deck e marcador do herói integrados. Slider BAL-01 mantido; oitava aba ativa com ACH-03. Personagens modulares e novas animações de cenário seguem no [bloco dependente da ART](#fim-da-fila-dev--dependências-da-art).
 
 ## Estado técnico atual
@@ -129,7 +130,7 @@ até decisão explícita. Não misturar refatoração de regras com o visual.
 | --- | --- | --- |
 | [QA-01](docs/fila/QA-01.md) | Validado localmente | Perfil completo: 10 etapas, 225 unitários, 67 verificações de integração e 12 cenários de diálogos. Consultar o check QA no PR para a execução remota do commit. |
 | [DEVTOOLS](docs/fila/DEVTOOLS.md) | Validado localmente | Comandos locais para cinco inspetores, consultas e testes. 222 testes aprovados em `npm test`. Build Pages e testes de navegador de PERF-02 aprovados em PT/EN. |
-| [CONTENT](docs/fila/CONTENT.md) | Validado localmente | Validação de 24 palavras, 126 magias, 6 monstros, 5 classes, 8 regras de fog e 18 conquistas. Consultas por ID e par, referências e efeitos de entrada. |
+| [CONTENT](docs/fila/CONTENT.md) | Validado localmente | Validação de 24 palavras, 126 magias, 11 monstros, 5 classes, 8 regras de fog e 18 conquistas. Consultas por ID e par, referências e efeitos de entrada. |
 
 ### Critérios incorporados aos módulos
 
@@ -176,4 +177,5 @@ As fichas de integração e referências a prévias locais ficam em `docs/fila/<
 - **UI-ART-01 · Continuação:** aguardar aprovação das animações ART-018. Antes de alterar a memória da névoa, confirmar a regra da seleção. Preservar a integração já validada e repetir UX-01 nos fluxos alterados.
 - TOOL-ART-01 · Editor de sprites e animação 2D. Arquitetura modular aprovada na ART. Começar pelo núcleo e pela spritesheet de ataque. Exigir cobertura por Codex e ChatGPT conectado em cada módulo.
 - UI-ART-02 · Herói modular e UI-ART-03 · Magias: integrar conforme cada entrega for liberada, com os mesmos critérios de autorização e QA.
+- [BIOME-01F](docs/fila/BIOME-01.md#entradas) · Arte do Deserto: substituir placeholders de inimigos, tile, props e arena quando a ART entregar.
 - **UX-02 · Proposta, sem autorização de execução.** Após estabilizar a UI e UX-01, testar a primeira sessão e identificar onde o jogador perde o próximo objetivo. Propor introdução, feedback e metas de médio prazo com base nesses pontos.

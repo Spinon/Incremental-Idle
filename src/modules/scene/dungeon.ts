@@ -2,7 +2,7 @@ import { pickMonsterForBiome } from '../../data/monsters.ts'
 import { ALL_SPELLS } from '../../data/spells.ts'
 import type { BountyTileEntry } from '../../formulas/quests.ts'
 import type { MarketOffer } from '../../types/item.ts'
-import type { Direction, PlacedTile, RedTowerVictoryRewards, TileContent, TileMarketOffer } from '../../types/map.ts'
+import type { Biome, Direction, PlacedTile, RedTowerVictoryRewards, TileContent, TileMarketOffer } from '../../types/map.ts'
 import { shuffle } from '../world/deck.ts'
 import type { MapScene } from '../world/encounters.ts'
 import { findNextStep, gridKey, samePoint, type Point } from '../world/grid.ts'
@@ -83,13 +83,13 @@ function pickDungeonBossSpells(tileLevel: number, random: () => number): string[
   return shuffled.slice(0, 3).map(spell => spell.id)
 }
 
-function makeDungeonTile(id: string, x: number, y: number, level: number, content: TileContent, connections: Direction[] = []): PlacedTile {
+function makeDungeonTile(biome: Biome, id: string, x: number, y: number, level: number, content: TileContent, connections: Direction[] = []): PlacedTile {
   return {
     id,
     x,
     y,
     connections,
-    biome: 'forest',
+    biome,
     level,
     content,
     explored: content.type === 'dungeonObstacle',
@@ -113,23 +113,24 @@ export function makeDungeonRun(
   const boss = farCells[Math.floor(random() * farCells.length)]
   const bossKey = gridKey(boss.x, boss.y)
   const bossLevel = Math.max(1, heroLevel + 1 + Math.floor(random() * 3))
-  const bossMonsterType = pickMonsterForBiome(snapshot.grid[gridKey(origin.x, origin.y)].biome, random).id
+  const { biome } = snapshot.grid[gridKey(origin.x, origin.y)]
+  const bossMonsterType = pickMonsterForBiome(biome, random).id
   const bossSpellIds = pickDungeonBossSpells(tileLevel, random)
 
   const grid: Record<string, PlacedTile> = {
-    [gridKey(entrance.x, entrance.y)]: makeDungeonTile('dungeon_entrance', entrance.x, entrance.y, Math.max(1, tileLevel), { type: 'empty' }, ['N', 'S', 'E', 'W']),
+    [gridKey(entrance.x, entrance.y)]: makeDungeonTile(biome, 'dungeon_entrance', entrance.x, entrance.y, Math.max(1, tileLevel), { type: 'empty' }, ['N', 'S', 'E', 'W']),
   }
 
   for (let x = -1; x <= size; x++) {
     for (const y of [-1, size]) {
       const key = gridKey(x, y)
-      grid[key] = makeDungeonTile(`dungeon_wall_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
+      grid[key] = makeDungeonTile(biome, `dungeon_wall_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
     }
   }
   for (let y = 0; y < size; y++) {
     for (const x of [-1, size]) {
       const key = gridKey(x, y)
-      grid[key] = makeDungeonTile(`dungeon_wall_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
+      grid[key] = makeDungeonTile(biome, `dungeon_wall_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
     }
   }
 
@@ -161,7 +162,7 @@ export function makeDungeonRun(
   }
   for (const key of obstacleKeys) {
     const [x, y] = key.split(',').map(Number)
-    grid[key] = makeDungeonTile(`dungeon_obstacle_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
+    grid[key] = makeDungeonTile(biome, `dungeon_obstacle_${key}`, x, y, tileLevel, { type: 'dungeonObstacle' })
   }
 
   const run: DungeonRun = {

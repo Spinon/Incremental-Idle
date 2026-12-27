@@ -15,7 +15,9 @@ import {
   damageTakenMult,
   defenderCannotDodge,
 } from '../formulas/statusEffects'
-import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
+import { MONSTER_MAP, monsterName } from '../data/monsters'
+import { BIOME_INFO } from '../data/biomes'
+import { useMapStore } from '../store/mapStore'
 import { partySlotColor } from '../lib/partySlots'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
@@ -195,7 +197,7 @@ function DeathLogPanel({ deaths, isEn }: { deaths: DeathRecord[]; isEn: boolean 
       ) : (
         <div className="max-h-64 overflow-y-auto p-2 flex flex-col gap-1.5">
           {deaths.map((death) => {
-            const template = FOREST_MONSTER_MAP.get(death.monsterType)
+            const template = MONSTER_MAP.get(death.monsterType)
             const deathMonsterName = template ? monsterName(template, isEn) : death.monsterName
             const rarityLabel = isEn
               ? DEATH_RARITY_LABEL_EN[death.monsterRarity]
@@ -413,6 +415,7 @@ export default function BattleArena() {
   const compactHistory = useMediaQuery('(orientation: landscape) and (max-height: 550px) and (max-width: 1023px)')
   const { store, mana, derivedStats, items, spells, autoSlots, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const deathHistory = useBattleStore(s => s.deathHistory)
+  const biome      = useMapStore(s => s.biome)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
@@ -421,7 +424,7 @@ export default function BattleArena() {
   const activeDebuff    = useSpellStore(s => s.activeDebuff)
   const heroLevel = useHeroStore(s => s.level)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
-  const currentEnemyTemplate = FOREST_MONSTER_MAP.get(store.enemy.monsterType ?? '')
+  const currentEnemyTemplate = MONSTER_MAP.get(store.enemy.monsterType ?? '')
   const enemyDisplayName = isEn
     ? (store.enemy.monsterVariant === 'golden' ? (store.enemy.nameEn ?? store.enemy.name) : (currentEnemyTemplate?.nameEn ?? store.enemy.nameEn ?? store.enemy.name))
     : (store.enemy.monsterVariant === 'golden' ? (store.enemy.namePt ?? store.enemy.name) : (currentEnemyTemplate?.namePt ?? store.enemy.namePt ?? store.enemy.name))
@@ -565,11 +568,11 @@ export default function BattleArena() {
 
   return (
     <div id="battle-panel">
-      <div ref={arenaRef} className="ii-arena arena-bg arena-bg--forest">
-        <ForestFrames motion={motion} />
+      <div ref={arenaRef} className={`ii-arena arena-bg arena-bg--${biome}`}>
+        {biome === 'forest' && <ForestFrames motion={motion} />}
         <div className="arena-forest-foreground-overlay" />
 
-        <div className="ii-arena-title">{isEn ? 'Ancient Forest' : 'Floresta Antiga'}</div>
+        <div className="ii-arena-title">{BIOME_INFO[biome].arena[lang]}</div>
         <div className="ii-arena-corners" aria-hidden><i /><i /><i /><i /></div>
 
         {partyFollowers.length > 0 && (

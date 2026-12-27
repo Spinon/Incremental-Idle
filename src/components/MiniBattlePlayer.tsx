@@ -20,7 +20,7 @@ import { useSpellStore } from '../store/spellStore'
 import { STATUS_ICONS, STATUS_LABEL_EN, STATUS_LABEL_PT } from '../types/element'
 import { SPELL_ICONS, SPELL_MAP } from '../data/spells'
 import { SpellGlyph } from './SpellGlyph'
-import { FOREST_MONSTER_MAP } from '../data/monsters'
+import { MONSTER_MAP } from '../data/monsters'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { MonsterSprite, MONSTER_PIXEL_SPRITES } from './icons/MonsterSprites'
 import { cn } from '../lib/utils'
@@ -146,6 +146,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const heroConfig = useHeroStore(s => s.heroConfig)
   const gold = useHeroStore(s => s.gold)
   const scene = useMapStore(s => s.scene)
+  const biome = useMapStore(s => s.biome)
   const art = useMapStore(interiorArt)
   const defeatPending = useMapStore(s => s.defeatPending)
   const stuckPending = useMapStore(s => s.stuckPending)
@@ -311,7 +312,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
     : (isEn ? 'Collapse mini player' : 'Recolher mini player')
   const closeLabel = isEn ? 'Close mini player' : 'Fechar mini player'
   const resizeLabel = isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'
-  const enemyTemplate = FOREST_MONSTER_MAP.get(enemy.monsterType ?? '')
+  const enemyTemplate = MONSTER_MAP.get(enemy.monsterType ?? '')
   const enemyName   = isEn ? (enemy.nameEn ?? enemy.name) : (enemy.namePt ?? enemy.name)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const heroName = player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : player.name
@@ -402,7 +403,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
             </div>
           ) : (
             <>
-              <div className="mini-arena">
+              <div className="mini-arena" data-biome={biome}>
                 {[player, enemy].map((unit, i) => {
                   const name = i ? enemyName : heroName
                   const statuses = i ? store.enemyStatuses : store.heroStatuses

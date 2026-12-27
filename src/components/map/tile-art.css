@@ -21,6 +21,16 @@
   background-image: url('../../assets/tiles/props.png');
   background-size: 400% 200%;
 }
+/* Desert placeholder: flat sand and simple props until the ART tiles exist. */
+.ii-tile-terrain[data-biome=desert] {
+  --tile-ground: #dcbf83;
+  background-color: var(--tile-ground);
+  background-image: url('../../assets/tiles/roads.png');
+}
+[data-biome=desert] > .ii-tile-prop {
+  background-image: url('../../assets/tiles/desert-props-placeholder.svg');
+  background-size: 400% 100%;
+}
 .ii-tile-top { left: 6.25%; top: 6.25% }
 .ii-tile-bottom { right: 6.25%; bottom: 6.25% }
 .ii-map-cell:not([data-visibility=clear]) .ii-tile-terrain::after {

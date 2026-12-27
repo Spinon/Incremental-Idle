@@ -11,7 +11,7 @@ import type { Point } from '../modules/world/grid'
 import { advanceCombatStage, applyHit, calcHits, liveFight, tickStatuses } from '../modules/fight/combat'
 import type { ConsumableLogLabel, Fight, LogEntry, Speed, SpellLogData, Unit } from '../modules/fight/combat'
 export type { ConsumableLogLabel, LogEntry, Phase, Side, Speed, SpellLogData, Unit } from '../modules/fight/combat'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters'
+import { MONSTER_MAP, MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters'
 import { useInventoryStore } from './inventoryStore'
 import { useSpellStore } from './spellStore'
 import { getWeaponCombatProfile } from '../formulas/weapons'
@@ -126,7 +126,7 @@ const INITIAL_PLAYER: Unit = {
 }
 
 function makeInitialEnemy(): Unit {
-  return buildMonster(FOREST_MONSTERS[0], 1, 'normal')
+  return buildMonster(MONSTERS[0], 1, 'normal')
 }
 
 function syncBattlePlayerFromStores() {
@@ -191,7 +191,7 @@ export const useBattleStore = create<BattleStore>()(
         const resolvedTilesPlaced = tilesPlaced ?? st.nextTilesPlaced
         const resolvedType = monsterType ?? FOREST_RANDOM_MONSTERS[Math.floor(rng.random() * FOREST_RANDOM_MONSTERS.length)].id
         const resolvedRarity = monsterRarity ?? pickMonsterRarity(resolvedTilesPlaced, rng.random)
-        const template = FOREST_MONSTER_MAP.get(resolvedType) ?? FOREST_MONSTERS[0]
+        const template = MONSTER_MAP.get(resolvedType) ?? MONSTERS[0]
         const isEnraged = enraged ?? false
         const resolvedBaseLevel = baseLevel ?? level
 

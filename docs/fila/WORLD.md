@@ -1,7 +1,8 @@
 # [DEV] WORLD | Grid, deck, fog e exploração
 
 Validação local no worktree `codex/ii-modular`. Sem alteração de banco.
-O bioma atual continua sendo `forest`.
+Biomas: `forest` e `desert` ([BIOME-01](BIOME-01.md)). O jogo normal só abre
+`forest` até a Torre Branca existir.
 
 ## Regras e extensão
 
@@ -39,13 +40,12 @@ peso, condição e, se necessário, fábrica em `SPECIAL_GRID_SPACE_RULES`.
 Use o gerador recebido, sem consultar relógio ou stores. Registre a entrada
 em `SPECIAL_SPACE_HANDLERS` ou forneça `specialEncounter` com o script de
 vitória pertinente. Teste os dois lados do limite e um retorno após fuga.
-Para um bioma novo, atualize também o catálogo de monstros, a origem das
-peças e os recursos PT/EN. Não adicione um segundo sorteio no encaixe.
+Para um bioma novo, siga [BIOME-01](BIOME-01.md#como-adicionar-outro-bioma). Não adicione um segundo sorteio no encaixe.
 
 ## Reprodução
 
-- `node scripts/inspect-world.mjs 42 200 10`: semente, peças já colocadas e
-  nível. Mostra deck, total de encaixes e cada especial com a mesma rotina
+- `node scripts/inspect-world.mjs 42 200 10 desert`: semente, peças já colocadas,
+  nível e bioma opcional (`forest`). Mostra deck, total de encaixes e cada especial com a mesma rotina
   de entrada, de forma isolada. Compare com `42 199 10`. Não lê saves.
 - `node --test tests/world-grid.mjs tests/world.mjs`: 17 testes, incluindo
   4.096 combinações de encaixe, 4.096 pares de rota, poda e retomada.

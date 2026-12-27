@@ -33,6 +33,11 @@
   image-rendering: pixelated;
 }
 
+/* Desert placeholder: sky, dunes and floor as flat bands. */
+.arena-bg.arena-bg--desert {
+  background: linear-gradient(#6f8fa8, #d9b98a 55%, #c99a5b 55% 72%, #b98344 72% 86%, #96652f 86%);
+}
+
 .arena-forest-frame {
   position: absolute;
   inset: 0;

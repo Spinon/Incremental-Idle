@@ -14,7 +14,7 @@ import { useUIStore } from '../../store/uiStore'
 import { usePartyStore } from '../../store/partyStore'
 import { getMaxDeck } from '../../formulas/derived'
 import { estimateMonster, MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN, MONSTER_RARITY_COLOR } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, monsterName } from '../../data/monsters'
+import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import MapViewport from './MapViewport'
@@ -595,7 +595,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       const fallback  = stableMonsterForTile(tile)
       const mType     = tile.content.monsterType ?? fallback.id
       const mRarity  = (tile.content.monsterRarity ?? 'normal') as MonsterRarity
-      const template = FOREST_MONSTER_MAP.get(mType) ?? FOREST_MONSTERS[0]
+      const template = MONSTER_MAP.get(mType) ?? MONSTERS[0]
       // estimateMonster: jitter-free preview — buildMonster rolls random
       // attribute jitter, making displayed stats shift on every recompute
       const monster  = estimateMonster(template, lvl, mRarity, tilesPlaced)
@@ -656,7 +656,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       {!collapsed && entries.length > 0 && (
         <div className="p-2 flex flex-col gap-1 overflow-y-auto min-h-0">
           {entries.map(e => {
-        const template    = FOREST_MONSTER_MAP.get(e.monsterType) ?? FOREST_MONSTERS[0]
+        const template    = MONSTER_MAP.get(e.monsterType) ?? MONSTERS[0]
         const rarityLabel = isEn ? MONSTER_RARITY_LABEL_EN[e.monsterRarity] : MONSTER_RARITY_LABEL[e.monsterRarity]
         const rarityColor = MONSTER_RARITY_COLOR[e.monsterRarity]
         const isSelected  = selectedPos?.x === e.x && selectedPos?.y === e.y
@@ -790,7 +790,7 @@ function ActiveTileInfoPanel({
         const lvl = enraged ? previewEnragedLevel(baseLevel, tilesPlaced) : baseLevel
         const rarity = (content.monsterRarity ?? 'normal') as MonsterRarity
         const template = content.monsterType
-          ? (FOREST_MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
+          ? (MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
           : stableMonsterForTile(tile)
         return {
           template,
@@ -981,7 +981,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
 
       {content.type === 'monster' && (() => {
         const lvl      = content.monsterLevel ?? level
-        const template = FOREST_MONSTER_MAP.get(content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+        const template = MONSTER_MAP.get(content.monsterType ?? '') ?? MONSTERS[0]
         const g        = estimateMonster(template, lvl, (content.monsterRarity ?? 'normal') as MonsterRarity, tilesPlaced)
         return (
           <div className="flex gap-4 text-[11px] text-slate-400">

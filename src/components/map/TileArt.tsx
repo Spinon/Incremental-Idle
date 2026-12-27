@@ -49,7 +49,7 @@ export function TileTerrain({ tile, dungeon, decorate, objective, ally }: Terrai
     <span className={`ii-tile-prop ii-tile-${corner}`} style={{ backgroundPosition: `${index * 100 / 3}% ${zone}` }} />
   )
   return (
-    <div aria-hidden className="ii-tile-terrain" style={{
+    <div aria-hidden className="ii-tile-terrain" data-biome={dungeon ? undefined : tile.biome} style={{
       backgroundPosition: `${mask * 100 / 15}% ${row * 100 / 3}%, ${seed % 4 * 100 / 3}% ${zone}`,
     }}>
       {decorate && !wall && !objective && prop(seed % 5, 'top')}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalog, checkContent } from '../scripts/content.mjs'
 import { validateWorld } from '../scripts/content-world.mjs'
-import { FOREST_MONSTER_MAP } from '../src/data/monsters.ts'
+import { MONSTER_MAP } from '../src/data/monsters.ts'
 
 test('real content activates every fog rule without modifying its inputs or using ambient randomness', () => {
   const before = JSON.stringify(catalog)
@@ -15,7 +15,7 @@ test('real content activates every fog rule without modifying its inputs or usin
     Math.random = random
   }
   assert.equal(JSON.stringify(catalog), before)
-  assert.deepEqual([...FOREST_MONSTER_MAP.values()], catalog.monsters)
+  assert.deepEqual([...MONSTER_MAP.values()], catalog.monsters)
 })
 
 test('unknown monsters in special encounters and empty regular pools are separate errors', () => {

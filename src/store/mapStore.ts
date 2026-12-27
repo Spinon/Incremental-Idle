@@ -24,7 +24,7 @@ import { createTreasureChest } from '../formulas/chests'
 import { pickItemRarity } from '../formulas/items'
 import type { BountyTileEntry } from '../formulas/quests'
 import type { MonsterRarity } from '../types/monster'
-import type { MapTile, PlacedTile, RedTowerVictoryRewards, TileContent, TileMarketOffer } from '../types/map'
+import type { Biome, MapTile, PlacedTile, RedTowerVictoryRewards, TileContent, TileMarketOffer } from '../types/map'
 import type { MarketOffer, TreasureChest } from '../types/item'
 import type { WeaponMaterialDrop } from '../types/weapon'
 import type { PartyNpc } from '../types/party'
@@ -148,9 +148,9 @@ function normalizeTileToLevel(tile: MapTile | PlacedTile | undefined, heroLevel:
   return true
 }
 
-export function generateTileMarketOffer(level: number, count = 4, random = Math.random): TileMarketOffer {
+export function generateTileMarketOffer(level: number, count = 4, random = Math.random, biome: Biome = 'forest'): TileMarketOffer {
   const tiles = Array.from({ length: count }, () => {
-    const tile = generateTile(level, random)
+    const tile = generateTile(level, random, biome)
     return { ...tile, price: tileMarketPrice(tile) }
   })
   return { tiles }
@@ -171,6 +171,8 @@ interface MapStore {
   equipSkin(id: string | null): boolean
   equipTitle(id: string | null): boolean
   worldRng: number[]
+  /** Biome of the current map: new deck, market and spell tiles are drawn for it. */
+  biome: Biome
   fogSeed: number
   grid: Record<string, PlacedTile>
   deck: MapTile[]
@@ -287,7 +289,8 @@ interface MapStore {
    */
   refreshSpellDeck(count: number, heroLevel: number): void
   moveOneStep(heroLevel?: number): void
-  resetMap(startLevel?: number): void
+  /** Every new journey starts in the forest unless a biome is given. */
+  resetMap(startLevel?: number, biome?: Biome): void
   tickMap(deltaMs: number, moveSpeed: number, maxDeck: number, vision: number, heroLevel: number): void
 }
 
@@ -818,14 +821,14 @@ export const useMapStore = create<MapStore>()(
         if (tileResult.questTileLevel !== null) createQuestFromTile(tileResult.questTileLevel)
       },
 
-      resetMap: (startLevel) => {
+      resetMap: (startLevel, biome = 'forest') => {
         set(st => {
           endJourney(st.cycle, st.defeatPending ? 'defeat' : st.stuckPending ? 'stuck' : 'manual')
           // First tiles are always 5 levels below the hero to avoid defeat loops
           const deckLevel = Math.max(1, (startLevel ?? 1) - 5)
-          st.grid               = { [gridKey(0, 0)]: { ...INITIAL_TILE, level: deckLevel } }
+          st.grid               = { [gridKey(0, 0)]: { ...INITIAL_TILE, biome, level: deckLevel } }
           const seed = withWorldRandom(st, random => Math.floor(random() * 0x100000000))
-          Object.assign(st, createJourney(seed, deckLevel))
+          Object.assign(st, createJourney(seed, deckLevel, biome))
           st.playerPos          = { x: 0, y: 0 }
           st.destination        = null
           st.deckAccum          = 0
@@ -887,6 +890,8 @@ export const useMapStore = create<MapStore>()(
         const { grid, riskMode, cycle, ...rest } = (persisted ?? {}) as Partial<MapStore> & { riskMode?: boolean }
         const merged = mergeSave(rest, current)
         merged.cycle = restoreCycle(cycle)
+        // Maps saved before biomes existed are forests, whatever was open before.
+        merged.biome = rest.biome ?? 'forest'
         merged.autoLevelGap = restoreAutoGap(rest.autoLevelGap, riskMode)
         if (grid && typeof grid === 'object' && !Array.isArray(grid)) merged.grid = grid
         if (merged.dungeonRun) {

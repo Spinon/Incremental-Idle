@@ -273,3 +273,41 @@ export async function testWorldPlacement(page, url) {
     assert.equal(restarted[scope].defeats, initial[scope].defeats)
   }
 }
+
+export async function testBiome(page, url) {
+  await setup(page, url)
+  const read = () => page.evaluate(() => {
+    const { biome, grid, deck } = window.world.map.getState()
+    return [biome, grid['0,0'].biome, ...new Set(deck.map(tile => tile.biome))]
+  })
+  assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+  const offer = await page.evaluate(async () => {
+    const { map, flushLocalSave } = window.world
+    map.getState().resetMap(10, 'desert')
+    map.setState({ scene: 'tileMarket' })
+    const { tileStock } = await import('/src/lib/visitMarket.ts')
+    const biomes = tileStock().tiles.map(tile => tile.biome)
+    map.setState({ scene: 'map' })
+    flushLocalSave()
+    return biomes
+  })
+  assert.deepEqual(offer, Array(4).fill('desert'))
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), ['desert', 'desert', 'desert'])
+  assert.equal(await page.locator('.arena-bg--desert .ii-arena-title').count(), 1)
+  // An older map has no biome. It must not inherit the one that was open.
+  const legacy = await page.evaluate(() => {
+    const { map } = window.world
+    const { biome, ...old } = JSON.parse(JSON.stringify(map.getState()))
+    return map.persist.getOptions().merge(old, map.getState()).biome
+  })
+  assert.equal(legacy, 'forest')
+  // Defeat always goes back to the forest.
+  await page.evaluate(() => {
+    const { map } = window.world
+    map.getState().handleDefeat()
+    map.getState().resetMap(10)
+  })
+  assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+}

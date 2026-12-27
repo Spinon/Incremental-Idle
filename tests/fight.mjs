@@ -5,11 +5,11 @@ import { advanceFight, newTimeline } from '../src/modules/fight/timeline.ts'
 import { initialRandomState, resumeRandom } from '../src/core/simulation.ts'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
 import { buildMonster } from '../src/formulas/monsters.ts'
-import { FOREST_MONSTERS } from '../src/data/monsters.ts'
+import { MONSTERS } from '../src/data/monsters.ts'
 import { SPELL_MAP } from '../src/data/spells.ts'
 
 function fixture() {
-  const unit = buildMonster(FOREST_MONSTERS[0], 1, 'normal', 0, () => 0.5)
+  const unit = buildMonster(MONSTERS[0], 1, 'normal', 0, () => 0.5)
   const base = { ...unit, hp: 500, maxHp: 500, atk: 12, atkSpeed: 1, dodgeChance: 0, magicDamage: 0 }
   return {
     player: { ...base, name: 'Hero' }, enemy: { ...base }, phase: 'idle', winner: null,

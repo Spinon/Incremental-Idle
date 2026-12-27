@@ -1,5 +1,6 @@
 import { MAX_SKIP_CHARGES, PROGRESSION_VERSION, validAttribute, validLevel, validRandomState, validRates } from './progressionCursor.ts'
 import { OFFLINE_MAX_MS } from './offlineTime.ts'
+import { BIOMES } from '../types/map.ts'
 import { validAutoGap } from '../modules/world/exploration.ts'
 import { CYCLE_VERSION, validCycle } from '../modules/progression/cycle.ts'
 import { ACHIEVEMENT_VERSION } from '../modules/progression/achievements.ts'
@@ -120,7 +121,7 @@ const stores: Record<string, Fields> = {
       return validCycle(value)
     },
     ...mapSnapshot, deck: list(tile), deckAccum: num, pendingXp: num, pendingGold: num,
-    worldRng: validRandomState,
+    worldRng: validRandomState, biome: choice(...BIOMES),
     fogSeed: value => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
     pendingWeaponMaterials: objects, pendingChests: list(chest), pendingNpcRecruit: nullable(npc),
     // Older maps predate the queue and the three-state exploration mode.

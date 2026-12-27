@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="12" shape-rendering="crispEdges">
+<!-- Placeholder. 4 cells of 12x12: cactus, rock, skull, dry bush. -->
+<path fill="#4f7f3a" d="M5 1h2v1h-2zM5 2h2v1h-2zM1 3h1v1h-1zM5 3h2v1h-2zM1 4h1v1h-1zM5 4h2v1h-2zM10 4h1v1h-1zM1 5h2v1h-2zM5 5h2v1h-2zM10 5h1v1h-1zM2 6h5v1h-5zM9 6h2v1h-2zM5 7h5v1h-5zM5 8h2v1h-2zM5 9h2v1h-2z"/>
+<path fill="#38602c" d="M5 10h2v1h-2z"/>
+<path fill="#ab8a52" d="M3 11h6v1h-6z"/>
+<path fill="#a08062" d="M17 3h3v1h-3zM16 4h5v1h-5zM15 5h6v1h-6zM14 6h6v1h-6zM14 7h5v1h-5zM13 8h5v1h-5zM13 9h3v1h-3z"/>
+<path fill="#775a43" d="M21 5h1v1h-1zM20 6h2v1h-2zM19 7h4v1h-4zM18 8h5v1h-5zM16 9h7v1h-7z"/>
+<path fill="#ab8a52" d="M14 10h8v1h-8z"/>
+<path fill="#efe3c4" d="M27 2h6v1h-6zM26 3h8v1h-8zM26 4h8v1h-8zM26 5h1v1h-1zM29 5h2v1h-2zM33 5h1v1h-1zM26 6h1v1h-1zM29 6h2v1h-2zM33 6h1v1h-1zM26 7h3v1h-3zM31 7h3v1h-3zM27 8h6v1h-6zM27 9h1v1h-1zM29 9h1v1h-1zM31 9h2v1h-2zM28 10h4v1h-4z"/>
+<path fill="#4b3a2c" d="M27 5h2v1h-2zM31 5h2v1h-2zM27 6h2v1h-2zM31 6h2v1h-2zM29 7h2v1h-2zM28 9h1v1h-1zM30 9h1v1h-1z"/>
+<path fill="#ab8a52" d="M26 11h8v1h-8z"/>
+<path fill="#7c5426" d="M38 2h1v1h-1zM43 2h1v1h-1zM39 3h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM36 4h1v1h-1zM40 4h1v1h-1zM42 4h1v1h-1zM44 4h1v1h-1zM37 5h1v1h-1zM40 5h4v1h-4zM47 5h1v1h-1zM38 6h1v1h-1zM40 6h3v1h-3zM45 6h2v1h-2zM39 7h6v1h-6zM40 8h4v1h-4zM41 9h2v1h-2z"/>
+<path fill="#ab8a52" d="M39 10h6v1h-6z"/>
+</svg>

@@ -1,7 +1,7 @@
 import heroMarker from '../../assets/hero/map-chibi.png'
 import type { PlacedTile } from '../../types/map'
 import { estimateMonster } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS } from '../../data/monsters'
+import { MONSTER_MAP, MONSTERS } from '../../data/monsters'
 import { TileIcon, TileLevel, TileTerrain } from './TileArt'
 import { cn } from '../../lib/utils'
 
@@ -33,7 +33,7 @@ function buildTitle(tile: PlacedTile): string {
   const base = `Tile Nível ${tile.level}`
   if (tile.content.type === 'monster') {
     const lvl      = tile.content.monsterLevel ?? tile.level
-    const template = FOREST_MONSTER_MAP.get(tile.content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
     const g        = estimateMonster(template, lvl, 'normal')
     return `${base} — ${template.name} Nv.${lvl}\nHP ${g.hp}  ATK ${g.atk}  DEF ${g.def}`
   }
@@ -50,7 +50,7 @@ function buildTitle(tile: PlacedTile): string {
   if (tile.content.type === 'dungeonEvent') return `${base} - Evento de dungeon`
   if (tile.content.type === 'npcRescue') {
     const lvl      = tile.content.monsterLevel ?? tile.level + 3
-    const template = FOREST_MONSTER_MAP.get(tile.content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
     return base + ' - Predador ' + template.name + ' Nv.' + lvl + '\nNPC: ' + (tile.content.rescueNpc?.name ?? 'Desconhecido')
   }
   return base

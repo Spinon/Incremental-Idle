@@ -1,6 +1,6 @@
 import DecisionDialog from './DecisionDialog'
 import { Settings } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
 import { availableSources } from '../modules/legacyImport/source'
 import LegacyImport from './LegacyImport'
@@ -10,6 +10,9 @@ import { LOCAL_PLAY_KEY, resetLocalGameStorage } from '../store/save'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 import { saveContext } from '../infrastructure/saveSession'
+
+// Local preview only. The production build drops both the branch and the chunk.
+const DevBiomes = import.meta.env.DEV ? lazy(() => import('./DevBiomes')) : null
 
 export default function SettingsMenu({ authOnly = false, children }: { authOnly?: boolean; children?: ReactNode }) {
   const [open, setOpen]           = useState(false)
@@ -368,6 +371,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
             )}
 
             {!authOnly && cloudUser && children}
+            {DevBiomes && !authOnly && localPlay && !cloudUser && <Suspense><DevBiomes /></Suspense>}
 
             {/* A sandbox never falls back to guest mode via reset. */}
             {!authOnly && saveContext.slot === 'default' && (

@@ -1,5 +1,5 @@
 export type Direction = 'N' | 'S' | 'E' | 'W'
-export const BIOMES = ['forest'] as const
+export const BIOMES = ['forest', 'desert'] as const
 export type Biome = typeof BIOMES[number]
 
 import type { PartyNpc } from './party'
