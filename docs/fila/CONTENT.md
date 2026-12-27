@@ -41,6 +41,7 @@ Use `node scripts/devtools.mjs content ...` para JSON sem cabeçalho do npm.
 3. [Monstros](../../src/data/monsters.ts) precisam de nomes PT/EN, pesos,
    pontos e biomas registrados em [BIOMES](../../src/types/map.ts).
    Uma lista vazia reserva o monstro para encontros específicos.
+   `trait` é opcional e escolhe uma [dinâmica de combate](BIOME-01.md#dinâmica).
 4. Para um espaço externo, cadastre tipo, peso positivo, mínimo de peças
    opcional e criação em [fog](../../src/modules/world/fog.ts). Trate sua
    ativação em [encounters](../../src/modules/world/encounters.ts). O deck

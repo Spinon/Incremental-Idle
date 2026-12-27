@@ -69,6 +69,7 @@ export function validateWorld({ monsters, rules, classes, words, spells }) {
     for (const key of [m.element, ...(Array.isArray(m.weakTo) ? m.weakTo : [])]) {
       if (key !== undefined && (!elements.has(key) || !Object.hasOwn(ELEMENT_STATUS, key))) fail('elemento desconhecido: ' + key)
     }
+    if (m.trait !== undefined && !['venom', 'ambush', 'bandages', 'scavenger', 'kindling'].includes(m.trait)) fail('trait inválido')
     if (m.statusChance !== undefined && (!m.element || !Number.isFinite(m.statusChance)
       || m.statusChance < 0 || m.statusChance > 1)) fail('statusChance inválida')
   }

@@ -14,8 +14,9 @@ abaixo substituem as sugestões anteriores em caso de conflito.
 
 ### Torre Branca
 
-- Acesso após X peças colocadas naquele bioma. O primeiro par é Floresta
-  e Deserto. Vencer o guardião oferece a escolha de subir; não força a troca.
+- Começa a surgir no mapa após **200 peças colocadas na Floresta** (Lucas,
+  27/12/2026). O limiar dos próximos biomas fica em aberto. O primeiro par
+  é Floresta e Deserto. Vencer o guardião oferece a escolha de subir; não força a troca.
 - É preciso visitar fisicamente uma Torre Branca para mudar de andar,
   inclusive no retorno. Prever um ponto de retorno no Deserto.
 - Proposta de chefe: esferas interrompem um ataque fatal anunciado.
@@ -275,8 +276,9 @@ a distância do inimigo, as armas, o estoque e os prêmios de descoberta.
   Medir o impacto acumulado sobre XP ao longo de várias existências.
 - Definir o efeito futuro dos reinícios manuais e por falta de encaixes
   nos desbloqueios de andares e na elegibilidade para Ecos.
-- Fixar o limiar por bioma e a garantia de aparecimento da Torre Branca.
-  Definir se o contador atravessa derrotas e se a passagem exige novo
+- Definir a garantia de aparecimento da Torre Branca depois das 200 peças
+  e o limiar dos biomas seguintes. Definir se o contador atravessa derrotas
+  (proposta: não, conta só a jornada atual) e se a passagem exige novo
   confronto em visitas posteriores sem morte entre elas.
 - Definir quais explorações contam para prestígio (grupo, dungeons e mapas
   regenerados). Evitar crédito duplicado por fuga, revisita ou recarga.

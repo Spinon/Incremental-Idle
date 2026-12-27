@@ -1,4 +1,4 @@
-import type { MonsterRarity } from '../../types/monster.ts'
+import type { MonsterRarity, MonsterTrait } from '../../types/monster.ts'
 import type { SpecialVictoryScript } from '../../types/map.ts'
 import type { ActiveStatus, ElementType } from '../../types/element.ts'
 import type { WeaponCombatProfile, WeaponType } from '../../types/weapon.ts'
@@ -51,6 +51,7 @@ export interface Unit {
   resVital:   number
   rarity?: MonsterRarity
   monsterType?: string
+  trait?: MonsterTrait
   monsterVariant?: 'golden' | 'predator' | 'boss'
   bossSpellIds?: string[]
   bossSpellIndex?: number
@@ -117,6 +118,22 @@ export interface HitContext {
   attackElement?: ElementType
   elementalForm?: ElementType
   random(): number
+}
+
+// ── Species traits ─────────────────────────────────────────────────────────
+// None of them draws from the RNG: the same seed keeps the same hits.
+//   venom      stings add up instead of keeping only the strongest poison
+//   ambush     acts first and every hit of that opening turn is a critical
+//   bandages   heals at the start of its early turns unless burning
+//   scavenger  hits harder the more health the hero is missing
+//   kindling   Fury fills twice as fast while the hero burns
+export const VENOM_MAX_STINGS = 4
+export const BANDAGE_HEAL = 0.04
+export const BANDAGE_TURNS = 8
+export const SCAVENGER_DAMAGE = 1.5
+
+export function openingSide(enemy: Unit): Side {
+  return enemy.trait === 'ambush' ? 'enemy' : 'player'
 }
 
 export function liveFight(st: Pick<Fight, 'phase' | 'winner' | 'player' | 'enemy'>) {
@@ -252,6 +269,9 @@ export function applyHit(st: Fight, context: HitContext) {
   const effAtk = { ...atkUnit }
   const effDef = { ...defUnit }
 
+  // Traits exist only on monsters, so the attacker here is the enemy.
+  if (atkUnit.trait === 'ambush' && st.turn === 0) effAtk.critChance = 1
+  if (atkUnit.trait === 'scavenger') effAtk.atk *= 1 + SCAVENGER_DAMAGE * (1 - defUnit.hp / defUnit.maxHp)
   if (attackerCannotCrit(atkSt)) effAtk.critChance = 0
 
   // Distortion → attacker's ATK swapped with its precision (destreza-equivalent):
@@ -349,7 +369,11 @@ export function applyHit(st: Fight, context: HitContext) {
     const status = makeStatus(atkUnit.element, 0, atkUnit.level)
     const arr = st.attacker === 'player' ? st.enemyStatuses : st.heroStatuses
     const idx = arr.findIndex(s => s.element === status.element)
-    if (idx >= 0) { if (status.power >= arr[idx].power) arr[idx] = { ...status } }
+    if (idx >= 0 && atkUnit.trait === 'venom') {
+      // Growth per tick may already exceed the cap; a new sting never weakens it.
+      const power = Math.min(arr[idx].power + status.power, status.power * VENOM_MAX_STINGS)
+      arr[idx] = { ...status, power: Math.max(arr[idx].power, power) }
+    } else if (idx >= 0) { if (status.power >= arr[idx].power) arr[idx] = { ...status } }
     else arr.push({ ...status })
   }
 
@@ -358,7 +382,7 @@ export function applyHit(st: Fight, context: HitContext) {
   // (ou seja, com Inteligência) acumulam — early game intocado.
   // Ao encher: golpe extra ELEMENTAL no herói, mitigado pelas resistências.
   if (st.phase !== 'over' && st.enemy.hp > 0 && st.enemy.magicDamage > 0) {
-    st.enemy.fury += 1
+    st.enemy.fury += st.enemy.trait === 'kindling' && st.heroStatuses.some(s => s.type === 'burn') ? 2 : 1
     if (st.enemy.fury >= st.enemy.furyMax) {
       st.enemy.fury = 0
       const bossSpellId = st.enemy.monsterVariant === 'boss' && st.enemy.bossSpellIds?.length
@@ -468,6 +492,16 @@ export function tickStatuses(st: Fight) {
       if (newHp === 0) { st.winner = 'player'; st.phase = 'over'; return }
       if (rules.dot.growthPerTick) s.power = Math.round(s.power * rules.dot.growthPerTick)
     }
+  }
+
+  if (st.enemy.trait === 'bandages' && st.turn <= BANDAGE_TURNS && st.enemy.hp < st.enemy.maxHp
+    && !st.enemyStatuses.some(s => s.type === 'burn')) {
+    const value = Math.min(st.enemy.maxHp - st.enemy.hp, Math.max(1, Math.round(st.enemy.maxHp * BANDAGE_HEAL)))
+    st.enemy.hp += value
+    st.log.unshift({
+      attacker: st.enemy.name, defender: st.enemy.name, dmg: 0,
+      spell: { name: 'Bandagens', nameEn: 'Bandages', icon: '✚', effectType: 'heal', value },
+    })
   }
 
   // ── DoTs + Regen on hero ───────────────────────────────────────────────

@@ -13,7 +13,7 @@ import { testHero } from './hero-browser.mjs'
 import { testAchievements } from './achievements-browser.mjs'
 import { testAutoGap, testBiome, testWorldEscape, testWorldOrigin, testWorldPlacement } from './world-browser.mjs'
 import { testFightSpells } from './fight-spells.mjs'
-import { testFightClock, testFightReplay, testFightRescue, testFightSkip } from './fight-browser.mjs'
+import { testFightClock, testFightReplay, testFightTraits, testFightRescue, testFightSkip } from './fight-browser.mjs'
 import { testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
 import { testAchievementConflict, testAchievementUpgrade, testCycleConflict, testPartyConflict, testFightConflict, testProgressionConflict, testProgressionSave, testWorldConflict } from './progression-save.mjs'
 import { testRecovery } from './recovery.mjs'
@@ -57,7 +57,7 @@ try {
     testSessionFailures, testDungeonRestore, testInvalidRemote, testSaveRecovery, testOfflinePreview, testLegacyImport,
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,
     testVictory, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testFullLoot, testFightSpells,
-    testFightClock, testFightSkip, testFightReplay, testFightRescue, testFightConflict,
+    testFightClock, testFightSkip, testFightReplay, testFightTraits, testFightRescue, testFightConflict,
     testWorldEscape, testWorldOrigin, testWorldPlacement, testAutoGap, testBiome, testWorldConflict, testCycleConflict,
     testAchievementConflict, testAchievementUpgrade, testAchievements,
     testSceneTowers, testSceneControls, testSceneChain, testSceneBlocked, testSceneBoss,

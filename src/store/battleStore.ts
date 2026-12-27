@@ -8,7 +8,7 @@ import { initialRandomState, resumeRandom } from '../core/simulation'
 import { useHeroStore } from './heroStore'
 import { useMapStore } from './mapStore'
 import type { Point } from '../modules/world/grid'
-import { advanceCombatStage, applyHit, calcHits, liveFight, tickStatuses } from '../modules/fight/combat'
+import { advanceCombatStage, applyHit, calcHits, liveFight, openingSide, tickStatuses } from '../modules/fight/combat'
 import type { ConsumableLogLabel, Fight, LogEntry, Speed, SpellLogData, Unit } from '../modules/fight/combat'
 export type { ConsumableLogLabel, LogEntry, Phase, Side, Speed, SpellLogData, Unit } from '../modules/fight/combat'
 import { MONSTER_MAP, MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters'
@@ -253,7 +253,7 @@ export const useBattleStore = create<BattleStore>()(
         st.encounterOrigin = { ...useMapStore.getState().playerPos }
         st.encounterReward = encounterReward ?? null
         st.rewardsClaimed = false
-        st.attacker     = 'player'
+        st.attacker     = openingSide(st.enemy)
         st.winner       = null
         st.log          = []
         st.turn         = 0
@@ -264,7 +264,9 @@ export const useBattleStore = create<BattleStore>()(
         st.heroStatuses   = []
         st.enemyBleedPower = 0
         st.heroShield = 0
-        const hits      = calcHits(st.player.atkSpeed, st.enemy.atkSpeed)
+        const hits      = st.attacker === 'player'
+          ? calcHits(st.player.atkSpeed, st.enemy.atkSpeed)
+          : calcHits(st.enemy.atkSpeed, st.player.atkSpeed)
         st.hitsLeft     = hits
         st.comboSize    = hits
       })

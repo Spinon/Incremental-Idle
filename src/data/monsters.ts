@@ -106,6 +106,7 @@ export const MONSTERS: MonsterTemplate[] = [
     preferences: { forca: 3, vitalidade: 4, agilidade: 3, destreza: 6, inteligencia: 1, sabedoria: 1 },
     element: 'toxicum',
     statusChance: 0.3,
+    trait: 'venom',
     weakTo: ['glacies'],
   },
   {
@@ -119,6 +120,7 @@ export const MONSTERS: MonsterTemplate[] = [
     // Strikes hard and fast, but cannot take much
     biomes: ['desert'],
     preferences: { forca: 5, vitalidade: 2, agilidade: 7, destreza: 4, inteligencia: 1, sabedoria: 1 },
+    trait: 'ambush',
     weakTo: ['glacies', 'fulgur'],
   },
   {
@@ -134,6 +136,7 @@ export const MONSTERS: MonsterTemplate[] = [
     preferences: { forca: 4, vitalidade: 7, agilidade: 1, destreza: 2, inteligencia: 2, sabedoria: 1 },
     element: 'umbra',
     statusChance: 0.2,
+    trait: 'bandages',
     weakTo: ['ignis', 'lux'],
   },
   {
@@ -147,6 +150,7 @@ export const MONSTERS: MonsterTemplate[] = [
     // The most evasive of the desert, light hits
     biomes: ['desert'],
     preferences: { forca: 3, vitalidade: 2, agilidade: 8, destreza: 5, inteligencia: 1, sabedoria: 1 },
+    trait: 'scavenger',
     weakTo: ['fulgur'],
   },
   {
@@ -162,6 +166,7 @@ export const MONSTERS: MonsterTemplate[] = [
     preferences: { forca: 4, vitalidade: 3, agilidade: 3, destreza: 2, inteligencia: 5, sabedoria: 2 },
     element: 'ignis',
     statusChance: 0.25,
+    trait: 'kindling',
     weakTo: ['glacies', 'abyssus'],
   },
 ]

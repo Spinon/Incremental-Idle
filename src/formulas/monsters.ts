@@ -185,6 +185,7 @@ export function estimateMonster(
     resIgnea, resGlacial, resSombria, resVital,
     rarity,
     monsterType: template.id,
+    trait: template.trait,
     enraged: false,
   }
 }
@@ -243,6 +244,7 @@ export function buildMonster(
     resIgnea, resGlacial, resSombria, resVital,
     rarity,
     monsterType:     template.id,
+    trait:           template.trait,
     enraged:         false,   // set to true by battleStore.reset() when nextEnemyEnraged is true
   }
 }
