@@ -18,6 +18,7 @@ escolhas abaixo são da DEV e podem mudar.
 - **Guardião:** chefe com três magias, três níveis acima do herói (ou da peça,
   se for maior), raridade rara. Perder é uma derrota comum. Fugir com magia
   mantém a passagem fechada. A recompensa é a do chefe da Torre Azul.
+- **Golpe anunciado:** durante a luta, ver [FIGHT-02](FIGHT-02.md).
 - **Passagem:** vencer abre todas as Torres Brancas até o fim da jornada, sem
   nova luta. O jogador escolhe subir ou sair; nunca sobe sozinho.
 - **Volta:** o herói chega ao Deserto em uma Torre Branca ao lado da casa
@@ -45,11 +46,10 @@ escolhas abaixo são da DEV e podem mudar.
 | --- | --- |
 | Ícone no mapa | Torre Azul sem cor, em `tile-art.css` |
 | Sala | Fundos da Torre Azul, em `WhiteTowerInterior.tsx` |
-| Guardião (`white_guardian`) | Emoji |
+| Guardião (`white_guardian`) e alvos | Emoji e esferas, em [espaços de sprite](../../src/assets/sprites/README.md) |
 
 ## Pendências
 
-- Prova interativa das esferas (FIGHT-02). Hoje o guardião é um combate comum.
 - Balanceamento com jogadores reais. Medido só contra o Demon da Torre Azul,
   em simulação com heróis sintéticos.
 

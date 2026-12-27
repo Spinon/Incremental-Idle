@@ -1,0 +1,4 @@
+.sprite-slot { display: block; overflow: hidden; }
+.sprite-slot img { height: 100%; width: auto; max-width: none; image-rendering: pixelated; }
+@keyframes sprite-slot { to { transform: translateX(var(--end)); } }
+@media (prefers-reduced-motion: reduce) { .sprite-slot img { animation: none !important; } }

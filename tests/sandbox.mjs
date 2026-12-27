@@ -11,7 +11,7 @@ import { testProgressionWorker } from './progression-worker.mjs'
 import { testMapClock, testSaveFrequency } from './save-frequency.mjs'
 import { testHero } from './hero-browser.mjs'
 import { testAchievements } from './achievements-browser.mjs'
-import { testAutoGap, testBiome, testGuardianEscape, testWhiteTower, testWorldEscape, testWorldOrigin, testWorldPlacement } from './world-browser.mjs'
+import { testAutoGap, testBiome, testGuardianEscape, testGuardianTrial, testWhiteTower, testWorldEscape, testWorldOrigin, testWorldPlacement } from './world-browser.mjs'
 import { testFightSpells } from './fight-spells.mjs'
 import { testFightClock, testFightReplay, testFightTraits, testFightRescue, testFightSkip } from './fight-browser.mjs'
 import { testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
@@ -58,7 +58,7 @@ try {
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,
     testVictory, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testFullLoot, testFightSpells,
     testFightClock, testFightSkip, testFightReplay, testFightTraits, testFightRescue, testFightConflict,
-    testWorldEscape, testWorldOrigin, testWorldPlacement, testAutoGap, testBiome, testWhiteTower, testGuardianEscape, testWorldConflict, testCycleConflict,
+    testWorldEscape, testWorldOrigin, testWorldPlacement, testAutoGap, testBiome, testWhiteTower, testGuardianEscape, testGuardianTrial, testWorldConflict, testCycleConflict,
     testAchievementConflict, testAchievementUpgrade, testAchievements,
     testSceneTowers, testSceneControls, testSceneChain, testSceneBlocked, testSceneBoss,
     testPartyMovement, testPartyJourney, testPartyReplay, testPartyOffline, testPartyConflict,

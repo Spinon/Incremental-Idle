@@ -19,9 +19,7 @@ abaixo substituem as sugestões anteriores em caso de conflito.
   é Floresta e Deserto. Vencer o guardião oferece a escolha de subir; não força a troca.
 - É preciso visitar fisicamente uma Torre Branca para mudar de andar,
   inclusive no retorno. Prever um ponto de retorno no Deserto.
-- Proposta de chefe: esferas interrompem um ataque fatal anunciado.
-  Prototipar tempo de reação independente da velocidade, toque, teclado,
-  pausa por perda de foco e retomada. Não iniciar a prova interativa offline.
+- [FIGHT-02](FIGHT-02.md): alvos interrompem um golpe anunciado. Protótipo em DEV.
 
 ### Torre Negra
 
@@ -72,8 +70,8 @@ abaixo substituem as sugestões anteriores em caso de conflito.
    missões pelo andar. Simular só o ativo. Manter o sorteio especial no
    fog, nunca no encaixe. Não usar o contador local de peças como histórico.
 6. **FIGHT-02, WHITE-01 e [BIOME-01](BIOME-01.md):** base do Deserto
-   e [Torre Branca](WHITE-01.md) implementadas em DEV com placeholders. Falta
-   FIGHT-02, a prova interativa. Primeiro percurso jogável Floresta →
+   e [Torre Branca](WHITE-01.md) implementadas em DEV com placeholders, com
+   protótipo da [prova interativa](FIGHT-02.md). Primeiro percurso jogável Floresta →
    guardião → Deserto → retorno. Verificar que viajar não apaga o outro
    mapa e que morrer invalida todos, inclusive missões e posições antigas.
    Testar morte na Floresta e no Deserto após a primeira conquista. Mesmo

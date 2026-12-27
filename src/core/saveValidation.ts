@@ -144,6 +144,9 @@ const stores: Record<string, Fields> = {
   'incremental-idle-battle': {
     timeline: value => record(value) && text(value.stage) && text(value.interior) && bool(value.held)
       && [value.remaining, value.autoUseMs, value.elapsedMs].every(n => typeof n === 'number' && n >= 0 && n <= 10000),
+    trial: nullable(value => record(value) && list(bool)(value.broken) && (value.broken as unknown[]).length > 0
+      && num(value.remaining) && bool(value.running) && bool(value.ended)),
+    trialsDone: num,
     player: unit, enemy: unit, enemyBase: unit, phase: choice('empty', 'idle', 'attacking', 'over'),
     attacker: side, speed: num, skipAnim: bool, winner: nullable(side),
     hitLanded: bool, combatRng: validRandomState, skipSpent: bool,

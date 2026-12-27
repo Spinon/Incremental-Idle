@@ -348,6 +348,13 @@ export async function testWhiteTower(page, url) {
     const { battle, map, settle } = window.world
     const { enemy } = battle.getState()
     battle.getState().simulateBattle()
+    // The fight stops at each guardian blow. testGuardianTrial covers the screen.
+    while (battle.getState().trial) {
+      battle.getState().runTrial(true)
+      for (let i = 0; i < 3; i++) battle.getState().breakTarget(i)
+      battle.getState().tickTrial(900)
+      battle.getState().simulateBattle()
+    }
     settle()
     map.getState().activatePendingBlueTower()
     return [enemy.monsterType, enemy.level, enemy.monsterVariant, battle.getState().winner]
@@ -423,4 +430,111 @@ export async function testGuardianEscape(page, url) {
   })
   assert.deepEqual(result, [['1,0'], true, false, [], 0, 'empty', false])
   console.log('PASS: escaping the guardian leaves the passage closed')
+}
+
+export async function testGuardianTrial(page, url) {
+  await setup(page, url)
+  const dialog = page.getByTestId('guardian-trial')
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  const read = () => page.evaluate(() => {
+    const { battle, map } = window.world
+    const { trial, trialsDone, player, enemy, turn, phase, log } = battle.getState()
+    return { trial, trialsDone, hp: player.hp, enemyHp: enemy.hp, turn, phase, log: log[0]?.spell?.nameEn, deck: map.getState().deckAccum }
+  })
+  // A long fight at triple speed, with the guardian at a chosen share of its health.
+  const wound = share => page.evaluate(share => {
+    const { battle } = window.world
+    const { enemy, player } = battle.getState()
+    battle.setState({ enemy: { ...enemy, atk: 0, magicDamage: 0, statusChance: 0, maxHp: 1e6, hp: 1e6 * share },
+      player: { ...player, hp: player.maxHp } })
+  }, share)
+  await page.evaluate(() => {
+    const { map, battle, hero, cell } = window.world
+    hero.setState({ level: 10, stamina: 1e6 })
+    map.setState({ tilesPlaced: 200, scene: 'whiteTower', playerPos: { x: 1, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower') } })
+    map.getState().challengeGuardian(10)
+    battle.getState().setSpeed(3)
+  })
+  await wound(0.61)
+  await page.clock.runFor(200)
+  assert.equal((await read()).trial, null)
+
+  await wound(0.5)
+  await page.clock.runFor(4000)
+  await button('Defender').waitFor()
+  const open = await read()
+  assert.deepEqual(open.trial, { broken: [false, false, false], remaining: 5000, running: false, ended: false })
+  // Nothing moves until the player answers.
+  await page.clock.runFor(10000)
+  assert.deepEqual(await read(), open)
+  assert.equal(await dialog.getByRole('button', { name: /^Alvo/ }).count(), 0)
+
+  await button('Defender').click()
+  await page.clock.runFor(1000)
+  await button('Alvo 2').click()
+  assert.deepEqual((await read()).trial, { broken: [false, true, false], remaining: 4000, running: true, ended: false })
+  // Losing the window and reloading both keep the time left and the broken target.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await button('Continuar').waitFor()
+  await page.clock.runFor(10000)
+  assert.equal((await read()).trial.remaining, 4000)
+  await page.evaluate(() => window.world.flushLocalSave())
+  await page.reload()
+  await ready(page)
+  await page.clock.runFor(400)
+  await button('Continuar').waitFor()
+  assert.deepEqual((await read()).trial, { broken: [false, true, false], remaining: 4000, running: false, ended: false })
+
+  // Keyboard only: the focus goes to the next target by itself.
+  await button('Continuar').press('Enter')
+  for (const name of ['Alvo 1', 'Alvo 3']) {
+    await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label') === name, name)
+    await page.keyboard.press('Enter')
+  }
+  await dialog.getByText('Golpe interrompido!').waitFor()
+  const { hp } = await read()
+  await page.clock.runFor(1000)
+  await dialog.waitFor({ state: 'detached' })
+  const saved = await read()
+  assert.deepEqual([saved.trial, saved.trialsDone, saved.hp, saved.log], [null, 1, hp, 'Blow interrupted'])
+
+  // The second one, ignored: three targets left at 20% each. Speed does not shorten it.
+  await wound(0.25)
+  await page.clock.runFor(4000)
+  await button('Defender').click()
+  await page.clock.runFor(4900)
+  assert.equal((await read()).trial.ended, false)
+  await page.clock.runFor(150)
+  await dialog.getByText('O golpe acertou!').waitFor()
+  const maxHp = await page.evaluate(() => window.world.battle.getState().player.maxHp)
+  await page.clock.runFor(1000)
+  const struck = await read()
+  assert.deepEqual([struck.trial, struck.trialsDone, struck.log], [null, 2, 'Guardian Blow'])
+  assert.equal(struck.hp, maxHp - Math.round(maxHp * 0.6))
+  await page.clock.runFor(4000)
+  assert.ok((await read()).turn > struck.turn)
+
+  // A skip stops at the blow and finishes afterwards. The Worker leaves the blow for later.
+  const skip = await page.evaluate(async () => {
+    const { battle, hero } = window.world
+    const { createSession } = await import('/src/lib/session.ts')
+    const { enemy, player, encounterId } = battle.getState()
+    hero.setState({ skipCharges: 2 })
+    const state = { trialsDone: 0, enemy: { ...enemy, maxHp: 100, hp: 25, dodgeChance: 0 }, player: { ...player, hp: player.maxHp } }
+    battle.setState(state)
+    battle.getState().skipBattle(encounterId)
+    const stopped = !!battle.getState().trial && battle.getState().phase === 'idle'
+    const session = createSession(true)
+    session.advance()
+    const offline = [battle.getState().trial, battle.getState().trialsDone]
+    battle.setState({ ...state, skipAnim: true })
+    battle.getState().startTrial()
+    battle.getState().runTrial(true)
+    for (let i = 0; i < 3; i++) battle.getState().breakTarget(i)
+    battle.getState().tickTrial(900)
+    return [stopped, offline, battle.getState().winner]
+  })
+  assert.deepEqual(skip, [true, [null, 0], 'player'])
+  console.log('PASS: guardian trial by mouse and keyboard, pause, reload, missed blow, skip and offline')
 }

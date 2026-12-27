@@ -23,6 +23,12 @@ export default function WhiteTowerInterior() {
   const place = target && BIOME_INFO[target].arena[lang]
   const open = !!below || guardianDefeated
 
+  function challenge() {
+    // Have the trial screen ready before the guardian calls for it.
+    void import('./GuardianTrial').catch(() => {})
+    challengeGuardian(heroLevel)
+  }
+
   function travel() {
     if (travelFloor(heroLevel)) requestCriticalCloudSave()
   }
@@ -49,7 +55,7 @@ export default function WhiteTowerInterior() {
               {below ? <MoveDown /> : <MoveUp />}{below ? (isEn ? 'Go down' : 'Descer') : (isEn ? 'Go up' : 'Subir')}
             </button>
           ) : (
-            <button type="button" onClick={() => challengeGuardian(heroLevel)} className="ii-enter">
+            <button type="button" onClick={challenge} className="ii-enter">
               <Swords />{isEn ? 'Challenge' : 'Enfrentar'}
             </button>
           )}

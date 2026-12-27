@@ -276,10 +276,16 @@ export function createSession(offline: boolean, observe?: (event: SessionEvent) 
   function advance(remaining = STEP_MS) {
     const battle = useBattleStore.getState()
     const clock = { ...battle.timeline }
+    // Nobody can answer a guardian blow from the Worker: it waits for the player.
+    if (offline && battle.trial) useBattleStore.setState({ trial: null })
     const speed = battle.speed
     const active = shouldAdvance(speed, offline)
     const scene = useMapStore.getState().scene
     if (!active && !interiorDuration()) return STEP_MS
+    if (!offline && battle.trial) {
+      battle.tickTrial(STEP_MS)
+      return STEP_MS
+    }
     const derived = getHeroDerived()
     if (derived !== previousStats) {
       battle.syncFromHero(battleStats(derived))
@@ -317,6 +323,7 @@ export function createSession(offline: boolean, observe?: (event: SessionEvent) 
           current.advanceSwing(current)
           if (observe) onSwing(useBattleStore.getState(), elapsed)
         })
+        if (!offline) useBattleStore.getState().startTrial()
       }
       // An early victory or defeat belongs to its own world tick. Leave the
       // rest of the budget to the new encounter, with its own rates and map.

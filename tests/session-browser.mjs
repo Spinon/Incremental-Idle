@@ -119,6 +119,8 @@ async function replay(page, profile, runSeed, duration, split = 0) {
         grid: grid(tile(0, 'whiteTower', 'E'), tile(1, 'empty', 'WE')),
         floors: { desert: newFloor({ worldRng: seed(4) }, 1, 'desert') } })
       if (!map.getState().challengeGuardian(1)) throw Error('guardian refused')
+      // Its blows wait for the player and never happen in the Worker. Compare the rest of the fight.
+      battle.setState({ trialsDone: 2 })
     } else if (profile === 'defeat') {
       battle.getState().startBattle({ level: 100, monsterType: 'wolf', monsterRarity: 'rare' })
     } else {
