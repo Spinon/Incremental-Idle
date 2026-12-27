@@ -4,6 +4,7 @@ import { eligibleForGlobalProgress, resolveContext, storageFor } from '../src/co
 import { createSaveJournal, SAVE_JOURNAL_KEY as journal } from '../src/core/saveJournal.ts'
 import { createMapWriter, DECK_CLOCK_KEY, readLocalEntry } from '../src/core/localMap.ts'
 import { SAVE_KEYS } from '../src/core/saveSchema.ts'
+import { createCycle, recordProgress } from '../src/modules/progression/cycle.ts'
 import { assertSaveEntry, SaveValidationError } from '../src/core/saveValidation.ts'
 
 const allowed = ['hero', 'map', 'loot', 'same', 'absent']
@@ -79,6 +80,30 @@ test('map clock alone changes between draws; every other branch replaces the map
   }
   writer.clear()
   assert.ok(updateMap(writer, tick)[mapKey])
+})
+
+test('cycle updates share the clock without overwriting the grid or losing totals on later ticks', () => {
+  const writer = createMapWriter()
+  const storage = memory({})
+  const journal = createSaveJournal(storage, mapKeys)
+  const initial = { ...mapState, cycle: createCycle() }
+  journal.commit(updateMap(writer, initial))
+  const cycle = createCycle()
+  recordProgress(cycle, 'victories')
+  for (const deckAccum of [5, 10]) {
+    const next = { ...initial, cycle, deckAccum }
+    const delta = updateMap(writer, next)
+    assert.deepEqual(Object.keys(delta), [DECK_CLOCK_KEY])
+    journal.commit(delta)
+    assert.equal(readLocalEntry(storage, mapKey), encodedMap(next))
+  }
+  const replaced = { ...initial, cycle, grid: { '0,0': { explored: true } } }
+  journal.commit(updateMap(writer, replaced))
+  assert.equal(readLocalEntry(storage, mapKey), encodedMap(replaced))
+  const clock = JSON.parse(storage.getItem(DECK_CLOCK_KEY))
+  assert.equal(clock.cycle, undefined)
+  storage.setItem(DECK_CLOCK_KEY, JSON.stringify({ ...clock, cycle: {} }))
+  assert.throws(() => readLocalEntry(storage, mapKey), SaveValidationError)
 })
 
 test('clock cannot attach to a legacy map, another slot, generation or replacement', () => {

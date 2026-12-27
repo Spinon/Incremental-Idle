@@ -29,7 +29,7 @@ export function shuffle<T>(arr: T[], random: () => number): T[] {
 
 /**
  * Picks a tile level with a triangular distribution peaking at heroLevel-1,
- * spanning roughly heroLevel-5 to heroLevel+3. Only ~16% of generated tiles
+ * spanning heroLevel-4 to heroLevel+2. Only ~16% of generated tiles
  * exceed the hero's level.
  */
 export function heroRelativeLevel(heroLevel: number, random: () => number): number {

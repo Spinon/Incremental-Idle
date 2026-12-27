@@ -1,5 +1,5 @@
 import { useHeroStats } from '../lib/heroDerived'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   getKnownWordIds,
   getPlayerSpells,
@@ -10,17 +10,23 @@ import {
   useSpellStore,
 } from '../store/spellStore'
 import { useHeroStore } from '../store/heroStore'
-import { ALL_WORDS } from '../data/words'
-import { findSpell, SPELL_ICONS, WORD_ICONS } from '../data/spells'
+import { ALL_WORDS, WORD_MAP, wordMeaning as elementLabel } from '../data/words'
+import { isWordCatalogComplete, WORD_BIT_MISS_LIMIT } from '../modules/magic/words'
+import { findSpell } from '../data/spells'
 import { spellCosts } from '../modules/hero/stats'
 import { cn } from '../lib/utils'
-import { WordSandIcon, WordBitIcon } from './icons/ArcaneIcons'
+import { MarketSpriteIcon } from './icons/ArcaneIcons'
+import {
+  BookOpenText, Check, ChevronRight, CircleSlash, Droplet, Hourglass, LockKeyhole,
+  Plus, Settings, Sparkles, Star, X,
+} from 'lucide-react'
+import './SpellbookPanel.css'
 import type { Word, Spell, SpellRarity, AutoCastConfig } from '../types/spell'
 import { ELEMENT_PRISM } from '../types/element'
 import type { ElementType } from '../types/element'
 import type { DerivedStats } from '../types/hero'
 import { useSettingsStore } from '../store/settingsStore'
-import elementBadges from '../assets/elements_spritesheet.png'
+import { ELEMENT_TONE, ElementBadge, elementBadgeStyle, SpellGlyph, WordGlyph } from './SpellGlyph'
 
 // ─── Rarity styling ───────────────────────────────────────────────────────────
 const RARITY_BORDER: Record<SpellRarity, string> = {
@@ -49,17 +55,6 @@ const RARITY_LABEL: Record<SpellRarity, string> = {
 }
 const RARITY_LABEL_EN: Record<SpellRarity, string> = {
   common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', unique: 'Unique',
-}
-const EFFECT_ICON: Record<string, string> = {
-  damage: '⚔', heal: '✦', buff: '▲', debuff: '▼', utility: '◎', fizzle: '∅',
-}
-const EFFECT_COLOR: Record<string, string> = {
-  damage:  'text-red-500 dark:text-red-400',
-  heal:    'text-emerald-600 dark:text-emerald-400',
-  buff:    'text-blue-500 dark:text-blue-400',
-  debuff:  'text-purple-500 dark:text-purple-400',
-  utility: 'text-amber-500 dark:text-amber-400',
-  fizzle:  'text-slate-400 dark:text-slate-500',
 }
 
 const SPELL_EFFECT_TYPES = ['damage', 'heal', 'buff', 'debuff', 'utility', 'fizzle'] as const
@@ -103,11 +98,6 @@ function statLabel(stat: string, isEn: boolean): string {
   return (isEn ? STAT_LABEL[stat]?.en : STAT_LABEL[stat]?.pt) ?? stat
 }
 
-function elementLabel(element: string, isEn: boolean): string {
-  const word = ALL_WORDS.find(w => w.id === element)
-  return isEn ? (word?.nameEn ?? element) : (word?.namePt ?? word?.nameEn ?? element)
-}
-
 function formatStatAdd(stat: string, value: number, isEn: boolean): string {
   const amount = PERCENT_EFFECT_STATS.has(stat) ? fmtPercent(value) : fmtNumber(value)
   return `+${amount} ${statLabel(stat, isEn)}`
@@ -149,9 +139,17 @@ function spellEffectSummary(spell: Spell, derived: DerivedStats, isEn: boolean, 
       : String(Math.round(raw))
     if (e.scalingStat) details.push(`${statLabel(e.scalingStat, isEn)} ${fmtNumber(derived[e.scalingStat] as number)}`)
     if (e.lifesteal) details.push(`${isEn ? 'Lifesteal' : 'Roubo de vida'} ${fmtPercent(e.lifesteal)}`)
-    if (e.enemyAtkMult !== undefined) details.push(`ATK ${formatDebuffMult(e.enemyAtkMult)}`)
-    if (e.enemyAtkSpeedMult !== undefined) details.push(`${isEn ? 'Speed' : 'Vel'} ${formatDebuffMult(e.enemyAtkSpeedMult)}`)
-    if (debuffDuration) details.push(`${debuffDuration}t`)
+    const attackPenalty = e.enemyAtkMult === undefined ? '' : `ATK ${formatDebuffMult(e.enemyAtkMult)}`
+    if (e.enemyAtkSpeedMult !== undefined) {
+      const amount = formatDebuffMult(e.enemyAtkSpeedMult)
+      const speedPenalty = isEn ? `${amount} attack speed` : `${amount} de velocidade de ataque`
+      const penalties = attackPenalty ? `${attackPenalty} + ${speedPenalty}` : speedPenalty
+      const turnUnit = isEn ? (debuffDuration === 1 ? 'turn' : 'turns') : (debuffDuration === 1 ? 'turno' : 'turnos')
+      details.push(debuffDuration ? `${penalties} ${isEn ? 'for' : 'por'} ${debuffDuration} ${turnUnit}` : penalties)
+    } else {
+      if (attackPenalty) details.push(attackPenalty)
+      if (debuffDuration) details.push(`${debuffDuration}t`)
+    }
     return {
       primary: `${isEn ? 'Damage' : 'Dano'}: Base ${fmtNumber(e.base ?? 0)} -> ${valueText}`,
       details,
@@ -325,27 +323,27 @@ const WORD_VISUAL: Record<string, VisualText> = {
   ignis: { pt: 'chamas vivas', en: 'living flame' },
   glacies: { pt: 'cristais de gelo', en: 'ice crystals' },
   vitae: { pt: 'luz verdejante', en: 'verdant light' },
-  fulgur: { pt: 'arcos eletricos', en: 'crackling lightning' },
-  umbra: { pt: 'sombras liquidas', en: 'liquid shadow' },
+  fulgur: { pt: 'arcos elétricos', en: 'crackling lightning' },
+  umbra: { pt: 'sombras líquidas', en: 'liquid shadow' },
   lux: { pt: 'luz pura', en: 'pure light' },
-  toxicum: { pt: 'nevoa venenosa', en: 'venomous mist' },
+  toxicum: { pt: 'névoa venenosa', en: 'venomous mist' },
   tempus: { pt: 'ecos temporais', en: 'temporal echoes' },
   mortis: { pt: 'cinzas frias', en: 'cold ash' },
   caelum: { pt: 'brilho celeste', en: 'celestial radiance' },
-  abyssus: { pt: 'escuridao abissal', en: 'abyssal darkness' },
+  abyssus: { pt: 'escuridão abissal', en: 'abyssal darkness' },
   eternum: { pt: 'luz eterna', en: 'eternal light' },
   sagitta: { pt: 'uma flecha precisa', en: 'a precise arrow' },
-  manus: { pt: 'uma mao espectral', en: 'a spectral hand' },
+  manus: { pt: 'uma mão espectral', en: 'a spectral hand' },
   scutum: { pt: 'um escudo circular', en: 'a round shield' },
   unda: { pt: 'uma onda ampla', en: 'a sweeping wave' },
   aura: { pt: 'uma aura pulsante', en: 'a pulsing aura' },
   pluvia: { pt: 'uma chuva fina', en: 'a fine rain' },
-  vortex: { pt: 'um vortice giratorio', en: 'a spinning vortex' },
+  vortex: { pt: 'um vórtice giratório', en: 'a spinning vortex' },
   arcanum: { pt: 'sigilos arcanos', en: 'arcane sigils' },
-  fortis: { pt: 'pressao condensada', en: 'condensed force' },
+  fortis: { pt: 'pressão condensada', en: 'condensed force' },
   reformare: { pt: 'um corpo refeito', en: 'a remade body' },
-  chaos: { pt: 'fragmentos instaveis', en: 'unstable fragments' },
-  mutare: { pt: 'um selo mutavel', en: 'a shifting seal' },
+  chaos: { pt: 'fragmentos instáveis', en: 'unstable fragments' },
+  mutare: { pt: 'um selo mutável', en: 'a shifting seal' },
 }
 
 const ELEMENT_ORDER: ElementType[] = [
@@ -353,61 +351,8 @@ const ELEMENT_ORDER: ElementType[] = [
   'mortis', 'vitae', 'caelum', 'abyssus', 'eternum', 'tempus',
 ]
 
-const ELEMENT_TONE: Record<ElementType, { text: string; border: string; bg: string; line: string }> = {
-  ignis:   { text: 'text-orange-500', border: 'border-orange-500/60', bg: 'bg-orange-500/10', line: '#f97316' },
-  glacies: { text: 'text-sky-400',    border: 'border-sky-400/60',    bg: 'bg-sky-400/10',    line: '#38bdf8' },
-  fulgur:  { text: 'text-amber-400',  border: 'border-amber-400/60',  bg: 'bg-amber-400/10',  line: '#fbbf24' },
-  umbra:   { text: 'text-violet-400', border: 'border-violet-400/60', bg: 'bg-violet-400/10', line: '#a78bfa' },
-  lux:     { text: 'text-yellow-300', border: 'border-yellow-300/60', bg: 'bg-yellow-300/10', line: '#fde047' },
-  toxicum: { text: 'text-lime-400',   border: 'border-lime-400/60',   bg: 'bg-lime-400/10',   line: '#a3e635' },
-  mortis:  { text: 'text-fuchsia-400', border: 'border-fuchsia-400/60', bg: 'bg-fuchsia-400/10', line: '#e879f9' },
-  vitae:   { text: 'text-emerald-400', border: 'border-emerald-400/60', bg: 'bg-emerald-400/10', line: '#34d399' },
-  caelum:  { text: 'text-purple-400', border: 'border-purple-400/60', bg: 'bg-purple-400/10', line: '#c084fc' },
-  abyssus: { text: 'text-cyan-500',   border: 'border-cyan-500/60',   bg: 'bg-cyan-500/10',   line: '#06b6d4' },
-  eternum: { text: 'text-amber-500',  border: 'border-amber-500/60',  bg: 'bg-amber-500/10',  line: '#f59e0b' },
-  tempus:  { text: 'text-blue-400',   border: 'border-blue-400/60',   bg: 'bg-blue-400/10',   line: '#60a5fa' },
-}
-
-const ELEMENT_BADGE_INDEX: Record<ElementType, number> = {
-  ignis: 0,
-  glacies: 1,
-  fulgur: 2,
-  umbra: 3,
-  lux: 4,
-  toxicum: 5,
-  mortis: 6,
-  caelum: 7,
-  vitae: 8,
-  abyssus: 9,
-  eternum: 10,
-  tempus: 11,
-}
-
 const ELEMENT_BADGE_VISUAL_OFFSET: Partial<Record<ElementType, { x: number; y: number }>> = {
   glacies: { x: 0, y: 1.35 },
-}
-
-function elementBadgeStyle(element: ElementType): CSSProperties {
-  const index = ELEMENT_BADGE_INDEX[element]
-  return {
-    backgroundImage: `url(${elementBadges})`,
-    backgroundSize: '1200% 100%',
-    backgroundPosition: `${(index / 11) * 100}% 0%`,
-  }
-}
-
-function ElementBadge({ element, size = 24, className }: {
-  element: ElementType
-  size?: number
-  className?: string
-}) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn('inline-block shrink-0 rounded-full bg-black/40 align-middle shadow-sm', className)}
-      style={{ width: size, height: size, ...elementBadgeStyle(element) }}
-    />
-  )
 }
 
 const ELEMENT_LORE: Record<ElementType, VisualText> = {
@@ -483,82 +428,24 @@ function spellVisualVariant(spell: Spell, count: number): number {
 }
 
 function spellVisualDescription(spell: Spell, isEn: boolean): string {
-  const w1 = ALL_WORDS.find(w => w.id === spell.word1Id)
-  const w2 = ALL_WORDS.find(w => w.id === spell.word2Id)
+  if (spell.id === 'ignis_sagitta') return isEn
+    ? 'An ember stretches into an arrow, trailing a thread of light.'
+    : 'Uma brasa se alonga em flecha e deixa um fio de luz no ar.'
+
   const first = visualPhrase(spell.word1Id, isEn)
   const second = visualPhrase(spell.word2Id, isEn)
-
-  if (w1?.category === 'element' && w2?.category === 'form') {
-    const templates = isEn
-      ? [
-          `${first} gathers into ${second}, tracing the spell's shape through the air.`,
-          `${second} condenses from ${first}, bright at the edges and restless at the core.`,
-          `${first} threads itself through ${second}, leaving a thin shimmer behind.`,
-          `${second} blooms out of ${first}, held together by a quiet arcane pulse.`,
-        ]
-      : [
-          `${first} se concentra em ${second}, desenhando a forma da magia no ar.`,
-          `${second} se condensa a partir de ${first}, brilhando nas bordas e vibrando no centro.`,
-          `${first} atravessa ${second}, deixando um rastro fino de brilho.`,
-          `${second} floresce de ${first}, sustentada por um pulso arcano discreto.`,
-        ]
-    return templates[spellVisualVariant(spell, templates.length)]
-  }
-
-  if (w1?.category === 'form' && w2?.category === 'element') {
-    const templates = isEn
-      ? [
-          `${first} forms first, then fills with ${second} until the spell takes hold.`,
-          `${second} pours into ${first}, giving the shape a faint inner glow.`,
-          `${first} opens like a vessel, drawing ${second} into its center.`,
-          `${second} coils around ${first}, tightening into a focused sign.`,
-        ]
-      : [
-          `${first} se forma primeiro, depois se enche de ${second} ate a magia firmar.`,
-          `${second} escorre para dentro de ${first}, acendendo um brilho interno suave.`,
-          `${first} se abre como um vaso, puxando ${second} para o centro.`,
-          `${second} se enrola ao redor de ${first}, apertando em um sinal focado.`,
-        ]
-    return templates[spellVisualVariant(spell, templates.length)]
-  }
-
-  if (w1?.category === 'element' && w2?.category === 'element') {
-    const templates = isEn
-      ? [
-          `${first} and ${second} collide, blooming into a volatile magical surge.`,
-          `${first} mixes with ${second}, forming a restless veil around the caster.`,
-          `${second} answers ${first} in sharp pulses, as if the air is breathing.`,
-          `${first} and ${second} spiral together, too bright to read clearly.`,
-        ]
-      : [
-          `${first} e ${second} colidem, abrindo uma explosao magica instavel.`,
-          `${first} se mistura com ${second}, formando um veu inquieto ao redor do conjurador.`,
-          `${second} responde a ${first} em pulsos curtos, como se o ar respirasse.`,
-          `${first} e ${second} giram juntos, brilhantes demais para serem lidos com clareza.`,
-        ]
-    return templates[spellVisualVariant(spell, templates.length)]
-  }
-
-  if (w1?.category === 'form' && w2?.category === 'form') {
-    const templates = isEn
-      ? [
-          `${first} folds into ${second}, shaping raw magic into a strange pattern.`,
-          `${second} mirrors ${first}, and the space between them begins to hum.`,
-          `${first} and ${second} overlap, sketching a glyph that refuses to settle.`,
-          `${second} turns through ${first}, leaving a precise mark in the air.`,
-        ]
-      : [
-          `${first} se dobra em ${second}, moldando magia bruta em um padrao estranho.`,
-          `${second} espelha ${first}, e o espaco entre as formas comeca a vibrar.`,
-          `${first} e ${second} se sobrepoem, desenhando um glifo que nao quer assentar.`,
-          `${second} gira atraves de ${first}, deixando uma marca precisa no ar.`,
-        ]
-    return templates[spellVisualVariant(spell, templates.length)]
-  }
-
-  return isEn
-    ? `${spell.name} manifests as shifting light and pressure around the caster.`
-    : `${spell.name} se manifesta como luz e pressao movendo ao redor do conjurador.`
+  const templates = isEn
+    ? [
+        `Threads of light weave ${first} and ${second} into a single sigil.`,
+        `A shimmer rises between ${first} and ${second}, then fades into the air.`,
+        `A circle of light encloses ${first} and ${second} before breaking into sparks.`,
+      ]
+    : [
+        `Fios de luz unem ${first} e ${second} em um único sigilo.`,
+        `Um brilho surge entre ${first} e ${second} e se desfaz no ar.`,
+        `Um círculo de luz envolve ${first} e ${second} antes de se romper em faíscas.`,
+      ]
+  return templates[spellVisualVariant(spell, templates.length)]
 }
 
 function spellSearchText(spell: Spell, isEn: boolean, derived: DerivedStats): string {
@@ -643,146 +530,143 @@ export function WordCard({ word, isSelected, onClick }: {
   )
 }
 
-function WordProgressCard({ word, displayName, subtitle, progressLabel, progressPct, isKnown, isHighlighted, isSelected, onClick }: {
-  word: Word
-  displayName: string
-  subtitle: string
-  progressLabel: string
-  progressPct: number
-  isKnown: boolean
-  isHighlighted: boolean
-  isSelected: boolean
-  onClick: () => void
+const STATUS_ICONS = [Check, CircleSlash, LockKeyhole]
+const RARITY_MARK = { common: '•', uncommon: '▲', rare: '◆', epic: '✦', unique: '★' }
+
+function WordList({ known, bits, selected, lastBit, onToggle, isEn }: {
+  known: string[]
+  bits: Record<string, number>
+  selected: string[]
+  lastBit: string | null
+  onToggle: (id: string) => void
+  isEn: boolean
 }) {
-  const isEn = useSettingsStore(s => s.lang === 'en')
-  const tx = SPELLBOOK_TEXT[isEn ? 'en' : 'pt']
+  const list = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState(0)
+  const labels = isEn ? ['Learned', 'In progress', 'Unknown'] : ['Aprendidas', 'Em descoberta', 'Desconhecidas']
+  const groups: Word[][] = [[], [], []]
+  for (const word of ALL_WORDS) {
+    groups[known.includes(word.id) ? 0 : bits[word.id] > 0 ? 1 : 2].push(word)
+  }
+
+  function jump(index: number) {
+    const root = list.current!
+    const target = root.children[index] as HTMLElement
+    root.scrollTop = target.offsetTop
+    target.focus({ preventScroll: true })
+    setActive(index)
+  }
+
+  function syncSection(root: HTMLDivElement) {
+    const sections = Array.from(root.children) as HTMLElement[]
+    const atEnd = root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 1
+    const index = sections.reduce((current, section, i) =>
+      groups[i].length && (atEnd || section.offsetTop <= root.scrollTop + 2) ? i : current, 0)
+    setActive(index)
+  }
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!isKnown}
-      className={cn(
-        'relative flex min-h-[104px] w-full flex-col overflow-hidden rounded-xl border-2 px-3 py-3 text-left transition-all',
-        isKnown ? RARITY_BORDER[word.rarity] : 'border-slate-300 dark:border-slate-700 border-dashed',
-        isKnown ? RARITY_BG[word.rarity] : 'bg-slate-100/70 dark:bg-slate-900/60',
-        !isKnown && 'cursor-not-allowed',
-        isSelected && 'ring-2 ring-offset-1 ring-white dark:ring-slate-300 shadow-lg scale-105',
-        isHighlighted && 'ring-2 ring-cyan-300 dark:ring-cyan-400 shadow-[0_0_18px_rgba(34,211,238,0.55)]',
-      )}
-      title={isKnown ? (isEn || word.namePt === word.nameEn ? word.nameEn : `${word.nameEn} - ${word.namePt}`) : progressLabel}
-    >
-      {isHighlighted && (
-        <span className="absolute right-2 top-2 rounded-full border border-cyan-300/70 bg-cyan-100 px-1.5 py-0.5 text-[8px] font-black uppercase text-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-200">
-          {isEn ? '+1 Bit' : '+1 Pedaco'}
-        </span>
-      )}
-      <span className={cn('text-[14px] font-black leading-tight', isKnown ? RARITY_TEXT[word.rarity] : 'text-slate-500 dark:text-slate-400')}>
-        {displayName}
-      </span>
-      <span className="mt-1 text-[10px] font-semibold text-slate-500 dark:text-slate-500">
-        {subtitle}
-      </span>
-      <span className={cn('mt-2 text-[9px] uppercase tracking-widest font-bold', isKnown ? RARITY_TEXT[word.rarity] : 'text-slate-500')}>
-        {isKnown ? `${isEn ? RARITY_LABEL_EN[word.rarity] : RARITY_LABEL[word.rarity]} - ${word.category === 'element' ? tx.category.element : tx.category.form}` : progressLabel}
-      </span>
-      <div className="mt-auto pt-2">
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div
-            className={cn('h-full rounded-full transition-all', isKnown ? 'bg-emerald-400' : 'bg-cyan-400')}
-            style={{ width: `${Math.max(4, Math.min(100, progressPct))}%` }}
-          />
-        </div>
+    <div className="sb-catalog">
+      <div className="sb-jumps">
+        {groups.map((words, i) => (
+          <button type="button" key={i} disabled={!words.length} onClick={() => jump(i)}
+            aria-current={(groups[active].length ? active : groups.findIndex(g => g.length)) === i ? 'location' : undefined}>
+            {labels[i]} <b>{words.length}</b>
+          </button>
+        ))}
       </div>
-    </button>
+      <div className="sb-scroll" ref={list} onScroll={event => syncSection(event.currentTarget)}>
+        {groups.map((words, i) => {
+          const Icon = STATUS_ICONS[i]
+          return (
+            <section key={i} tabIndex={-1} aria-label={labels[i]} hidden={!words.length}>
+              <h3><Icon size={14} />{labels[i]}</h3>
+              <div className="sb-grid">
+                {words.map(word => {
+                  const count = bits[word.id] ?? 0
+                  const required = getWordBitRequirement(word.id)
+                  const slot = selected.indexOf(word.id) + 1
+                  const learned = i === 0
+                  const rarity = (isEn ? RARITY_LABEL_EN : RARITY_LABEL)[word.rarity]
+                  const category = SPELLBOOK_TEXT[isEn ? 'en' : 'pt'].category[word.category]
+                  return (
+                    <button key={word.id} type="button" className="sb-word" disabled={!learned}
+                      aria-pressed={learned ? !!slot : undefined} data-recent={word.id === lastBit || undefined}
+                      title={learned ? `${category} · ${rarity}` : undefined} onClick={() => onToggle(word.id)}>
+                      {learned ? <WordGlyph word={word} /> : i === 1 ? <MarketSpriteIcon name="wordBit" size={23} /> : <LockKeyhole size={16} />}
+                      <span>
+                        {learned ? word.nameEn : maskedWordName(word.nameEn, count, required)}
+                        <small>{learned ? elementLabel(word.id, isEn) : `${count} / ${required} ${isEn ? 'bits' : 'fragmentos'}`}</small>
+                      </span>
+                      {learned && <>
+                        <span className="sr-only">{category}, {rarity}</span>
+                        {slot ? <b>{slot}</b> : <i aria-hidden="true" className={RARITY_TEXT[word.rarity]}>{RARITY_MARK[word.rarity]}</i>}
+                      </>}
+                      {i === 1 && <span className="sb-progress"><span style={{ width: `${100 * count / required}%` }} /></span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
-// ─── Spell card ───────────────────────────────────────────────────────────────
-function SpellCard({
-  spell,
-  costs,
-  derived,
-  onAssign,
-  isAssigning,
-}: {
+type Costs = ReturnType<typeof spellCosts>
+
+function SpellStats({ spell, costs, isEn }: { spell: Spell; costs: Costs; isEn: boolean }) {
+  const tx = SPELLBOOK_TEXT[isEn ? 'en' : 'pt']
+  return (
+    <div className="sb-stats">
+      <small>{(isEn ? RARITY_LABEL_EN : RARITY_LABEL)[spell.rarity]} · {tx.effect[spell.effect.type]}</small>
+      <strong>{spell.name}</strong>
+      <div>
+        <span><Droplet size={14} fill="#309cee" />{costs.mana} {tx.mana}</span>
+        <span title={isEn ? 'Cooldown' : 'Recarga'}>
+          <Hourglass size={13} />{costs.cooldown} {isEn ? (costs.cooldown === 1 ? 'turn' : 'turns') : (costs.cooldown === 1 ? 'turno' : 'turnos')}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function SpellDetails({ spell, derived, costs, isEn }: {
+  spell: Spell; derived: DerivedStats; costs: Costs; isEn: boolean
+}) {
+  const { primary, details } = spellEffectSummary(spell, derived, isEn, costs.cooldown)
+  const extra = spell.effect.type === 'debuff' ? [] : details.filter(detail => !primary.includes(detail))
+  return (
+    <p className="sb-details">
+      <strong>{primary}</strong>{extra.length > 0 && ' · ' + extra.join(' · ')}
+    </p>
+  )
+}
+
+function SpellCard({ spell, costs, derived, onAssign, isAssigning, slots }: {
   spell: Spell
-  costs: ReturnType<typeof spellCosts>
+  costs: Costs
   derived: DerivedStats
   onAssign: () => void
   isAssigning: boolean
+  slots: number[]
 }) {
   const isEn = useSettingsStore(s => s.lang === 'en')
   const tx = SPELLBOOK_TEXT[isEn ? 'en' : 'pt']
-  const summary = spellEffectSummary(spell, derived, isEn, costs.cooldown)
+  const slotLabel = slots.length === 1 ? (isEn ? 'Slot' : 'Atalho') : (isEn ? 'Slots' : 'Atalhos')
   return (
-    <div className={cn(
-      'rounded-xl border-2 px-3 py-2.5 flex items-start gap-3',
-      RARITY_BORDER[spell.rarity],
-      RARITY_BG[spell.rarity],
-    )}>
-      {/* Effect icon */}
-      <div className="shrink-0 flex flex-col items-center gap-0.5 mt-0.5">
-        <span className="text-base">
-          {SPELL_ICONS[spell.id] ?? WORD_ICONS[spell.word1Id] ?? EFFECT_ICON[spell.effect.type]}
-        </span>
-        <span className={cn('text-[8px] font-semibold', EFFECT_COLOR[spell.effect.type])}>
-          {tx.effect[spell.effect.type]}
-        </span>
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={cn('text-[11px] font-bold', RARITY_TEXT[spell.rarity])}>
-            {spell.name}
-          </span>
-          <span className={cn('text-[8px] uppercase tracking-widest font-semibold opacity-60', RARITY_TEXT[spell.rarity])}>
-            {(isEn ? RARITY_LABEL_EN : RARITY_LABEL)[spell.rarity]}
-          </span>
-          <span className="text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-            {costs.mana} {tx.mana}
-          </span>
-        </div>
-        <div className="flex items-center gap-2 mt-0.5">
-          <span className="text-[8px] text-slate-400 dark:text-slate-500">
-            {spell.word1Id} + {spell.word2Id}
-          </span>
-        </div>
-        <p className="text-[9px] text-slate-500 dark:text-slate-500 mt-0.5 leading-tight">
-          {spellVisualDescription(spell, isEn)}
-        </p>
-        <div className="mt-1.5 rounded-lg border border-slate-200/70 dark:border-slate-700/70 bg-white/45 dark:bg-slate-950/25 px-2 py-1">
-          <p className={cn('text-[9px] font-bold leading-tight', EFFECT_COLOR[spell.effect.type])}>
-            {summary.primary}
-          </p>
-          {summary.details.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {summary.details.map((detail, i) => (
-                <span
-                  key={`${spell.id}-detail-${i}`}
-                  className="rounded border border-slate-200/70 dark:border-slate-700/70 bg-slate-100/70 dark:bg-slate-900/60 px-1.5 py-0.5 text-[8px] font-semibold text-slate-500 dark:text-slate-400"
-                >
-                  {detail}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Assign button */}
-      <button
-        onClick={onAssign}
-        className={cn(
-          'shrink-0 px-2 py-1 rounded text-[9px] font-semibold border transition-colors',
-          isAssigning
-            ? 'border-indigo-400 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'
-            : 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:border-indigo-300 dark:hover:border-indigo-700',
-        )}
-        title={tx.assignTitle}
-      >
-        ⌨
+    <div className="sb-entry">
+      <SpellGlyph spell={spell} />
+      <SpellStats spell={spell} costs={costs} isEn={isEn} />
+      <button type="button" onClick={onAssign} aria-pressed={isAssigning}
+        className={slots.length || isAssigning ? 'sb-assigned' : 'sb-gold'} title={tx.assignTitle}>
+        {isAssigning ? (isEn ? 'Cancel' : 'Cancelar') : slots.length
+          ? <>{slotLabel} <span>{slots.join(', ')}</span></>
+          : (isEn ? 'Assign' : 'Atribuir')}
       </button>
+      <SpellDetails spell={spell} derived={derived} costs={costs} isEn={isEn} />
     </div>
   )
 }
@@ -1062,6 +946,7 @@ export default function SpellbookPanel() {
   const wordBits     = useSpellStore(s => s.wordBits)
   const wordSand     = useSpellStore(s => s.wordSand)
   const wordBitCredits = useSpellStore(s => s.wordBitCredits)
+  const misses = useSpellStore(s => s.wordBitMisses)
   const craftedSpellIds = useSpellStore(s => s.craftedSpellIds)
   const generateWordBit = useSpellStore(s => s.generateWordBit)
   const createSpellFromWords = useSpellStore(s => s.createSpellFromWords)
@@ -1072,8 +957,8 @@ export default function SpellbookPanel() {
   const setAutoSlot    = useSpellStore(s => s.setAutoSlot)
 
   const { derived: spellDerived, weaponProfile } = useHeroStats()
-  const knownWordIds    = getKnownWordIds(earnedWordIds, wordBits)
-  const availableSpells = getPlayerSpells(knownWordIds, craftedSpellIds)
+  const knownWordIds = useMemo(() => getKnownWordIds(earnedWordIds, wordBits), [earnedWordIds, wordBits])
+  const availableSpells = useMemo(() => getPlayerSpells(knownWordIds, craftedSpellIds), [knownWordIds, craftedSpellIds])
 
   const wordSandRate = getWordSandPerSecond(level, attrs.inteligencia, attrs.sabedoria)
 
@@ -1085,17 +970,19 @@ export default function SpellbookPanel() {
   const [spellQuery, setSpellQuery] = useState('')
   const [effectFilter, setEffectFilter] = useState<SpellEffectFilter>('all')
   const [rarityFilter, setRarityFilter] = useState<SpellRarityFilter>('all')
-  const [lastWordBitId, setLastWordBitId] = useState<string | null>(null)
+  const [lastBit, setLastBit] = useState<{ id: string; duplicate: boolean } | null>(null)
   const autoConfigRef = useRef<HTMLDivElement>(null)
+  const autoTriggerRef = useRef<HTMLButtonElement>(null)
+  const autoPanelRef = useRef<HTMLDivElement>(null)
   const wordBitCost = getWordBitCost(knownWordIds.length)
+  const complete = isWordCatalogComplete(knownWordIds)
   const wordSandLabel = isEn ? 'Word Sand' : 'Areia de Palavra'
-  const wordBitLabel = isEn ? 'Word Bit' : 'Pedaco de Palavra'
-  const wordBitsLabel = isEn ? 'Word Bits' : 'Pedacos de Palavra'
+  const format = useMemo(() => new Intl.NumberFormat(isEn ? 'en-US' : 'pt-BR').format, [isEn])
 
   function handleGenerateWordBit() {
     const wordId = generateWordBit()
     if (!wordId) return
-    setLastWordBitId(wordId)
+    setLastBit({ id: wordId, duplicate: knownWordIds.includes(wordId) })
   }
 
   // ── Word selection for preview combo ──
@@ -1112,31 +999,75 @@ export default function SpellbookPanel() {
     ? findSpell(selectedWords[0], selectedWords[1])
     : null
 
-  // ── Assign to slot ──
+  const crafted = previewSpell && craftedSpellIds.includes(previewSpell.id)
+  const costs = crafted ? spellCosts(previewSpell, weaponProfile, spellSlots[0], spellDerived) : null
+  const price = previewSpell && !crafted ? getSpellCreationCost(previewSpell, craftedSpellIds.length) : 0
+  const shortfall = Math.max(0, price - Math.floor(wordSand))
   function handleAssignSlot(slotIndex: number) {
     if (!assigningSpell) return
     setSpellSlot(slotIndex, assigningSpell)
     setAssigningSpell(null)
   }
 
-  useEffect(() => {
-    if (!showAutoConfig) return
-    function closeAutoConfig(e: MouseEvent) {
-      if (autoConfigRef.current && !autoConfigRef.current.contains(e.target as Node)) {
-        setShowAutoConfig(false)
+  useLayoutEffect(() => {
+    const bar = autoConfigRef.current
+    const panel = autoPanelRef.current
+    if (!bar) return
+    if (!showAutoConfig || !panel) {
+      // Closing the inline panel moves the already focused filter up by its height.
+      const filter = bar.nextElementSibling?.querySelector(':focus')
+      if (filter) {
+        const covered = filter.getBoundingClientRect().top < bar.getBoundingClientRect().bottom
+        filter.scrollIntoView({ block: covered ? 'end' : 'nearest' })
       }
+      return
     }
-    document.addEventListener('mousedown', closeAutoConfig)
-    return () => document.removeEventListener('mousedown', closeAutoConfig)
+    const content = bar.closest<HTMLElement>('.ii-tab-content')
+    const fitPanel = () => {
+      // With a bottom dock the tab itself scrolls. In a short tab let it scroll
+      // the entire bar and panel together instead of nesting a tiny scroll area.
+      const scroller = content && getComputedStyle(content).overflowY === 'auto' ? content : null
+      bar.toggleAttribute('data-inline-auto', !!scroller && scroller.clientHeight < 300)
+      const bottom = scroller ? `${scroller.getBoundingClientRect().bottom}px` : '100dvh - var(--ii-nav-height, 0px)'
+      panel.style.setProperty('--sb-space', `calc(${bottom} - ${bar.getBoundingClientRect().bottom}px)`)
+    }
+    fitPanel()
+    panel.focus({ preventScroll: true })
+    if (getComputedStyle(panel).position === 'static') panel.scrollIntoView({ block: 'start' })
+    const observer = new ResizeObserver(fitPanel)
+    if (content) observer.observe(content)
+    observer.observe(bar)
+    window.addEventListener('resize', fitPanel)
+    window.addEventListener('scroll', fitPanel, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fitPanel)
+      window.removeEventListener('scroll', fitPanel, true)
+      bar.removeAttribute('data-inline-auto')
+    }
   }, [showAutoConfig])
 
   useEffect(() => {
-    if (!lastWordBitId) return
-    const id = window.setTimeout(() => setLastWordBitId(null), 2200)
-    return () => window.clearTimeout(id)
-  }, [lastWordBitId])
+    if (!showAutoConfig) return
+    function closeOutside(e: Event) {
+      if (!autoConfigRef.current?.contains(e.target as Node)) setShowAutoConfig(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+    }
+  }, [showAutoConfig])
 
-  const knownWords = ALL_WORDS
+  useEffect(() => {
+    if (!lastBit) return
+    const id = window.setTimeout(() => setLastBit(null), 2200)
+    return () => window.clearTimeout(id)
+  }, [lastBit])
+
+  const recentWord = lastBit && WORD_MAP.get(lastBit.id)
+
   const filteredSpells = useMemo(
     () => availableSpells.filter(spell => spellMatchesFilters(spell, isEn, spellDerived, spellQuery, effectFilter, rarityFilter)),
     [availableSpells, effectFilter, isEn, rarityFilter, spellDerived, spellQuery],
@@ -1144,219 +1075,109 @@ export default function SpellbookPanel() {
   const hasSpellFilters = spellQuery.trim() !== '' || effectFilter !== 'all' || rarityFilter !== 'all'
 
   return (
-    <div>
-      {/* Tabs */}
-      <div className="flex gap-1 mb-3">
-        {(['words', 'spells', 'elements'] as const).map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              'px-3 py-1 rounded-lg text-[10px] font-semibold border transition-colors',
-              tab === t
-                ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
-                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700',
-            )}
-          >
-            {t === 'words'
-              ? `${tx.words} (${knownWordIds.length}/${ALL_WORDS.length})`
-              : t === 'spells'
-                ? `${tx.spells} (${availableSpells.length})`
-                : tx.elements}
-          </button>
-        ))}
-        <span className="hidden">
-          {wordSandLabel}: {Math.floor(wordSand)} - {tx.mana}: {Math.floor(mana)}
-        </span>
+    <div className="ii-spellbook">
+      <div className="sb-tabs">
+        {(['words', 'spells', 'elements'] as const).map(t => {
+          const Icon = { words: BookOpenText, spells: Sparkles, elements: Star }[t]
+          const count = t === 'words' ? `${knownWordIds.length}/${ALL_WORDS.length}` : t === 'spells' ? availableSpells.length : null
+          return (
+            <button type="button" key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
+              <Icon size={18} />{tx[t]}{count !== null && <> <b>({count})</b></>}
+            </button>
+          )
+        })}
       </div>
 
-      {/* ── WORDS TAB ────────────────────────────────────────────────────── */}
-      {tab === 'words' && (
-        <div>
-          {/* Progress info */}
-          <div className="mb-3 grid gap-2 md:grid-cols-[minmax(180px,1.2fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto] md:items-stretch">
-            <div className="rounded-xl border border-cyan-400/40 bg-cyan-50/80 px-3 py-2 dark:bg-cyan-950/25">
-              <span className="flex items-center gap-1 leading-none text-[8px] font-black uppercase tracking-widest text-cyan-700/70 dark:text-cyan-300/70">
-                <WordSandIcon className="shrink-0" size={9} />{wordSandLabel}
-              </span>
-              <span className="mt-0.5 block text-[22px] font-black leading-none text-cyan-700 dark:text-cyan-200">{Math.floor(wordSand)}</span>
-              <span className="mt-1 block text-[10px] font-semibold text-cyan-700/70 dark:text-cyan-300/70">
-                +{wordSandRate.toFixed(2)} {isEn ? 'per second' : 'por segundo'}
-              </span>
-            </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2">
-              <span className="flex items-center gap-1 leading-none text-[8px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                <WordBitIcon className="shrink-0" size={9} />{isEn ? `Next ${wordBitLabel}` : `Proximo ${wordBitLabel}`}
-              </span>
-              {wordBitCredits > 0 ? (
-                <>
-                  <span className="mt-0.5 block text-[16px] font-black text-violet-600 dark:text-violet-300">{isEn ? 'Free' : 'Gratis'}</span>
-                  <span className="mt-1 block text-[10px] font-bold text-violet-600 dark:text-violet-400">
-                    {isEn
-                      ? `${wordBitCredits} free generation${wordBitCredits !== 1 ? 's' : ''} left`
-                      : `${wordBitCredits} ${wordBitCredits !== 1 ? 'geracoes gratis restantes' : 'geracao gratis restante'}`}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="mt-0.5 block text-[16px] font-black text-slate-700 dark:text-slate-200">{wordBitCost} {wordSandLabel}</span>
-                  <span className={cn('mt-1 block text-[10px] font-bold', wordSand >= wordBitCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500')}>
-                    {wordSand >= wordBitCost ? (isEn ? 'Ready to generate' : 'Pronto para gerar') : (isEn ? 'Collect more sand' : 'Junte mais areia')}
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2">
-              <span className="flex items-center leading-none text-[8px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                {isEn ? 'Known Words' : 'Palavras Conhecidas'}
-              </span>
-              <span className="mt-0.5 block text-[16px] font-black text-slate-700 dark:text-slate-200">{knownWordIds.length}/{ALL_WORDS.length}</span>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                <div className="h-full rounded-full bg-emerald-400" style={{ width: `${Math.max(4, (knownWordIds.length / ALL_WORDS.length) * 100)}%` }} />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleGenerateWordBit}
-              disabled={wordBitCredits === 0 && wordSand < wordBitCost}
-              className={cn(
-                'flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2 text-[11px] font-black transition-colors md:min-w-[128px]',
-                wordBitCredits > 0
-                  ? 'border-violet-400 bg-violet-500 text-white shadow-[0_0_14px_rgba(167,139,250,0.4)] hover:bg-violet-400'
-                  : wordSand >= wordBitCost
-                    ? 'border-cyan-400 bg-cyan-500 text-white shadow-[0_0_14px_rgba(34,211,238,0.35)] hover:bg-cyan-400'
-                    : 'border-slate-300 dark:border-slate-700 text-slate-400 opacity-50 cursor-not-allowed',
-              )}
-            >
-              <WordBitIcon size={13} />
-              {isEn ? `Generate ${wordBitLabel}` : `Gerar ${wordBitLabel}`}
-              {wordBitCredits > 0 && <span className="text-[9px] font-bold opacity-90">({wordBitCredits})</span>}
-            </button>
+      <div hidden={tab !== 'words'}>
+        <div className="sb-resources">
+          <MarketSpriteIcon name="wordSand" size={36} />
+          <div>
+            <small>{wordSandLabel}</small>
+            <strong>{format(Math.floor(wordSand))}</strong> <b>+{format(Number(wordSandRate.toFixed(2)))}/s</b>
           </div>
+          <MarketSpriteIcon name="wordBit" size={34} />
+          <button type="button" onClick={handleGenerateWordBit}
+            disabled={complete || (wordBitCredits === 0 && wordSand < wordBitCost)}>
+            <small aria-live="polite">
+              {complete ? (isEn ? 'All words known' : 'Todas as palavras conhecidas')
+                : recentWord && lastBit
+                  ? lastBit.duplicate ? (isEn ? 'Already known' : 'Já aprendida')
+                    : knownWordIds.includes(recentWord.id) ? recentWord.nameEn
+                      : '+1 ' + maskedWordName(recentWord.nameEn, wordBits[recentWord.id], getWordBitRequirement(recentWord.id))
+                  : (isEn ? 'Random word bit' : 'Pedaço aleatório')}
+            </small>
+            <span>
+              {complete ? (isEn ? 'Complete' : 'Completo') : isEn ? 'Generate' : 'Gerar'}
+              {!complete && (wordBitCredits > 0
+                ? <b>{isEn ? 'Free' : 'Grátis'} ({wordBitCredits})</b>
+                : <><MarketSpriteIcon name="wordSand" size={19} />{format(wordBitCost)}</>)}
+            </span>
+          </button>
+        </div>
+        {!complete && misses >= WORD_BIT_MISS_LIMIT && (
+          <p role="status" className="sb-guarantee">
+            {isEn ? 'Next Word Bit guaranteed for an incomplete word.' : 'Próximo fragmento garantido para uma palavra incompleta.'}
+          </p>
+        )}
 
-          {/* Known words grid */}
-          <div className="mb-3 grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))]">
-            {knownWords.map(w => (
-              (() => {
-                const bits = Math.min(wordBits[w.id] ?? 0, getWordBitRequirement(w.id))
-                const required = getWordBitRequirement(w.id)
-                const isKnown = knownWordIds.includes(w.id)
+        <div className="sb-workspace">
+          <WordList known={knownWordIds} bits={wordBits} selected={selectedWords} lastBit={lastBit?.id ?? null} onToggle={toggleWord} isEn={isEn} />
+          <section className="sb-combo" aria-label={tx.combination}>
+            <h2>{tx.combination}<small>{selectedWords.length} / 2</small></h2>
+            <div className="sb-pair">
+              {[0, 1].map(slot => {
+                const word = WORD_MAP.get(selectedWords[slot])
                 return (
-                  <WordProgressCard
-                    key={w.id}
-                    word={w}
-                    displayName={isKnown ? w.nameEn : maskedWordName(w.nameEn, bits, required)}
-                    subtitle={isKnown
-                      ? (!isEn && w.namePt !== w.nameEn ? w.namePt : w.description)
-                      : (isEn ? 'Unknown word' : 'Palavra desconhecida')}
-                    progressLabel={isKnown ? (isEn ? 'Ready' : 'Pronta') : `${bits}/${required} ${wordBitsLabel}`}
-                    progressPct={(bits / required) * 100}
-                    isKnown={isKnown}
-                    isHighlighted={lastWordBitId === w.id}
-                    isSelected={isKnown && selectedWords.includes(w.id)}
-                    onClick={() => toggleWord(w.id)}
-                  />
+                  <button key={slot} type="button" disabled={!word} onClick={() => word && toggleWord(word.id)}
+                    title={word ? `${isEn ? 'Remove' : 'Remover'} ${word.nameEn}` : undefined}>
+                    {word ? <>
+                      <WordGlyph word={word} />
+                      <span><small>{tx.category[word.category]}</small>{word.nameEn}</span>
+                      <X size={14} />
+                    </> : <><Plus size={15} />{isEn ? 'Word' : 'Palavra'} {slot + 1}</>}
+                  </button>
                 )
-              })()
-            ))}
-            {knownWords.length === 0 && (
-              <p className="text-[10px] text-slate-400 dark:text-slate-600 italic">
-                {tx.noWords}
-              </p>
-            )}
-          </div>
-
-          {/* Combo preview */}
-          {selectedWords.length > 0 && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
-              <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-2">
-                {tx.combination}
-              </p>
-              <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-stretch">
-                {[0, 1].map(slot => {
-                  const selected = selectedWords[slot]
-                  const word = selected ? ALL_WORDS.find(x => x.id === selected) : null
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      onClick={() => selected && toggleWord(selected)}
-                      className={cn(
-                        'min-h-[64px] rounded-xl border-2 px-3 py-2 text-left transition-colors',
-                        slot === 0 ? 'sm:order-1' : 'sm:order-3',
-                        word
-                          ? cn(RARITY_BORDER[word.rarity], RARITY_BG[word.rarity])
-                          : 'border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-950/30',
-                      )}
-                    >
-                      <span className="block text-[8px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-600">
-                        {isEn ? `Word Slot ${slot + 1}` : `Slot de Palavra ${slot + 1}`}
-                      </span>
-                      <span className={cn('mt-1 block text-[13px] font-black', word ? RARITY_TEXT[word.rarity] : 'text-slate-400 dark:text-slate-600')}>
-                        {word ? word.nameEn : (isEn ? 'Choose a word' : 'Escolha uma palavra')}
-                      </span>
-                      {word && !isEn && word.namePt !== word.nameEn && (
-                        <span className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-500">{word.namePt}</span>
-                      )}
-                    </button>
-                  )
-                })}
-                <div className="hidden items-center justify-center text-slate-400 sm:order-2 sm:flex">+</div>
-              </div>
-              <div className="hidden">
-                {selectedWords.map((id, i) => {
-                  const w = ALL_WORDS.find(x => x.id === id)!
-                  return (
-                    <span key={i} className={cn('text-[11px] font-bold', RARITY_TEXT[w.rarity])}>
-                      {w.nameEn}
-                    </span>
-                  )
-                })}
-                {selectedWords.length === 2 && <span className="text-slate-400">→</span>}
-                {selectedWords.length === 2 && previewSpell && (
-                  <span className={cn('font-bold text-[11px]', RARITY_TEXT[previewSpell.rarity])}>{previewSpell.name}</span>
+              })}
+              <Plus size={15} />
+            </div>
+            <div className="sb-result" aria-live="polite">
+              <div className="sb-scene">
+                <div className="sb-seal" aria-hidden="true">
+                  {previewSpell && costs ? <SpellGlyph spell={previewSpell} /> : <><BookOpenText /><b>?</b></>}
+                </div>
+                {previewSpell && costs ? (
+                  <SpellStats spell={previewSpell} costs={costs} isEn={isEn} />
+                ) : (
+                  <div>
+                    <strong>{previewSpell?.name ?? tx.combination}</strong>
+                    <p>{previewSpell ? spellVisualDescription(previewSpell, isEn)
+                      : isEn ? 'Two learned words form a spell.' : 'Duas palavras aprendidas formam uma magia.'}</p>
+                  </div>
                 )}
               </div>
-              {previewSpell && (
-                <div className="mt-3 rounded-lg border border-slate-200/70 dark:border-slate-700/70 bg-white/50 dark:bg-slate-950/30 px-3 py-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className={cn('text-[13px] font-black', RARITY_TEXT[previewSpell.rarity])}>{previewSpell.name}</span>
-                    <span className="text-[10px] font-bold text-cyan-600 dark:text-cyan-300">
-                      {getSpellCreationCost(previewSpell, craftedSpellIds.length)} {wordSandLabel}
-                    </span>
-                  </div>
-                  <p className="text-[9px] text-slate-500 dark:text-slate-500">
-                    {spellVisualDescription(previewSpell, isEn)}
-                  </p>
-                  {!craftedSpellIds.includes(previewSpell.id) ? (
-                    <button
-                      type="button"
-                      onClick={() => createSpellFromWords(previewSpell.word1Id, previewSpell.word2Id)}
-                      disabled={wordSand < getSpellCreationCost(previewSpell, craftedSpellIds.length)}
-                      className={cn(
-                        'mt-2 rounded-lg border px-3 py-1.5 text-[10px] font-bold transition-colors',
-                        wordSand >= getSpellCreationCost(previewSpell, craftedSpellIds.length)
-                          ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/30 dark:text-indigo-300'
-                          : 'border-slate-300 dark:border-slate-700 text-slate-400 opacity-50 cursor-not-allowed',
-                      )}
-                    >
-                      {isEn ? 'Create spell' : 'Criar magia'}
-                    </button>
-                  ) : (
-                    <span className="mt-2 inline-block text-[10px] font-bold text-emerald-500">{isEn ? 'Spell created' : 'Magia criada'}</span>
-                  )}
-                </div>
-              )}
+              {previewSpell && costs && <SpellDetails spell={previewSpell} derived={spellDerived} costs={costs} isEn={isEn} />}
             </div>
-          )}
-
-          <p className="mt-2 text-[9px] text-slate-400 dark:text-slate-600 italic">
-            {isEn
-              ? 'Level, Intelligence and Wisdom increase Word Sand generation; words come from Word Bit progress.'
-              : 'Nivel, Inteligencia e Sabedoria aumentam a geracao de Areia de Palavra; palavras vêm do progresso de Pedacos de Palavra.'}
-          </p>
+            <div className="sb-actions">
+              {costs ? <>
+                <b><Check size={16} />{isEn ? 'Spell created' : 'Magia criada'}</b>
+                <button type="button" className="sb-gold" onClick={() => setTab('spells')}>
+                  {isEn ? 'View spells' : 'Ver magias'}<ChevronRight size={16} />
+                </button>
+              </> : <>
+                <div>
+                  <small>{isEn ? 'Creation cost' : 'Custo de criação'}</small>
+                  <strong><MarketSpriteIcon name="wordSand" size={20} />{price ? format(price) : '-'}</strong>
+                  {shortfall > 0 && <small className="sb-short">{isEn ? `Need ${format(shortfall)} more` : `Falta areia: ${format(shortfall)}`}</small>}
+                </div>
+                <button type="button" className="sb-gold" disabled={!previewSpell || shortfall > 0}
+                  onClick={() => previewSpell && createSpellFromWords(previewSpell.word1Id, previewSpell.word2Id)}>
+                  {isEn ? 'Create spell' : 'Criar magia'}
+                </button>
+              </>}
+            </div>
+          </section>
         </div>
-      )}
+      </div>
 
       {/* ── SPELLS TAB ───────────────────────────────────────────────────── */}
       {tab === 'elements' && (
@@ -1364,203 +1185,131 @@ export default function SpellbookPanel() {
       )}
 
       {tab === 'spells' && (
-        <div>
-          {/* Spell slots strip */}
-          <div
-            ref={autoConfigRef}
-            className="sticky top-[76px] z-30 mb-3 flex items-center gap-1.5 flex-wrap rounded-xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50/95 dark:bg-slate-950/95 px-2.5 py-2 shadow-sm backdrop-blur"
-          >
-            <span className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest shrink-0">
-              {tx.slots}
-            </span>
-            {spellSlots.map((sid, i) => {
-              const spell = sid ? availableSpells.find(s => s.id === sid) : null
-              const cd    = sid ? (cooldowns[sid] ?? 0) : 0
-              const isAssigning = assigningSpell !== null
-              const isAuto = spellAutoSlots[i]?.enabled ?? false
-              return (
-                <button
-                  key={i}
-                  onClick={() => {
-                    if (isAssigning) { handleAssignSlot(i); return }
-                    if (spell) setSpellSlot(i, null)
+        <div className="sb-spells">
+          <div ref={autoConfigRef} className="sb-bar" onKeyDown={e => {
+            if (showAutoConfig && e.key === 'Escape') {
+              e.stopPropagation()
+              setShowAutoConfig(false)
+              autoTriggerRef.current?.focus()
+            }
+          }}>
+            <h2>{isEn ? 'Shortcuts' : 'Atalhos'}
+              <span><Droplet size={16} fill="#309cee" /> {Math.floor(mana)} / {spellDerived.maxMana}</span>
+            </h2>
+            <div className="sb-slots">
+              {spellSlots.map((sid, i) => {
+                const spell = sid ? availableSpells.find(s => s.id === sid) : null
+                const cd = sid ? (cooldowns[sid] ?? 0) : 0
+                const isAuto = spellAutoSlots[i]?.enabled ?? false
+                const cost = spell && spellCosts(spell, weaponProfile, spellSlots[0], spellDerived).mana
+                const label = assigningSpell ? `${tx.assignTitle} ${i + 1}` : spell
+                  ? `Slot ${i + 1}: ${spell.name} (${tx.removeSlot})` : `Slot ${i + 1} (${tx.emptySlot})`
+                return (
+                  <button key={i} type="button" onClick={() => {
+                    if (assigningSpell) handleAssignSlot(i)
+                    else if (spell) setSpellSlot(i, null)
                   }}
-                  style={{ width: 44, height: 44 }}
-                  className={cn(
-                    'relative rounded-xl border-2 flex flex-col items-center justify-center text-[8px] font-bold transition-all shrink-0',
-                    spell
-                      ? cn(RARITY_BORDER[spell.rarity], RARITY_BG[spell.rarity])
-                      : isAssigning
-                        ? 'border-indigo-400 dark:border-indigo-500 border-dashed bg-indigo-50/60 dark:bg-indigo-900/20'
-                        : 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50',
-                  )}
-                  title={spell ? `Slot ${i+1}: ${spell.name} (${tx.removeSlot})` : `Slot ${i+1} (${tx.emptySlot})`}
-                >
-                  {spell ? (
-                    <>
-                      <span className="text-base leading-none">
-                        {SPELL_ICONS[spell.id] ?? WORD_ICONS[spell.word1Id] ?? EFFECT_ICON[spell.effect.type]}
-                      </span>
-                      <span className={cn('text-[7px]', RARITY_TEXT[spell.rarity])}>{i + 1}</span>
-                      {isAuto && cd === 0 && (
-                        <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-indigo-500 border border-white dark:border-slate-900" />
-                      )}
-                      {cd > 0 && (
-                        <div
-                          className="absolute inset-0 rounded-xl bg-black/40 flex items-center justify-center"
-                        >
-                          <span className="text-[9px] text-white font-bold">{cd}t</span>
-                        </div>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-slate-400 dark:text-slate-600">{i + 1}</span>
-                  )}
-                </button>
-              )
-            })}
-            {assigningSpell && (
-              <span className="text-[9px] text-indigo-500 dark:text-indigo-400 italic ml-1">
-                {tx.chooseSlot}
-              </span>
-            )}
-            <div className="relative ml-auto flex items-center gap-1">
-              <span className="text-[8px] text-slate-400 dark:text-slate-600 uppercase tracking-widest">
-                {tx.auto}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAutoConfig(v => !v)}
-                title={tx.autoTitle}
-                className={cn(
-                  'w-7 h-7 rounded-full flex items-center justify-center text-[12px] transition-colors',
-                  showAutoConfig
-                    ? 'bg-indigo-500 text-white'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700',
-                )}
-              >
-                ⚙
+                    data-assigning={!!assigningSpell} data-empty={!spell}
+                    aria-label={label} title={label}>
+                    {spell && cost ? <>
+                      <SpellGlyph spell={spell} />
+                      <span className={mana < cost ? 'sb-short' : undefined}><Droplet size={10} fill="currentColor" />{cost}</span>
+                      {cd > 0 && <b>{cd}t</b>}
+                      {isAuto && <small aria-label={tx.auto}>A</small>}
+                    </> : i + 1}
+                  </button>
+                )
+              })}
+              <button ref={autoTriggerRef} type="button" onClick={() => setShowAutoConfig(v => !v)}
+                aria-expanded={showAutoConfig} aria-controls={showAutoConfig ? 'sb-auto' : undefined} title={tx.autoTitle}>
+                <Settings size={21} />
               </button>
-
-              {showAutoConfig && (
-                <div className="absolute top-full right-0 mt-2 z-50 w-72 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3 shadow-xl">
-                  <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
-                    {tx.autoCast}
-                  </p>
-                  {spellSlots.map((sid, i) => {
-                    const spell = sid ? availableSpells.find(s => s.id === sid) : null
-                    const cfg: AutoCastConfig = spellAutoSlots[i] ?? { enabled: false, hpThreshold: 0.7 }
-                    const isHeal = spell?.effect.type === 'heal'
-                    return (
-                      <div key={i} className="flex items-center gap-2 py-1.5 border-b border-slate-100 dark:border-slate-700/60 last:border-0">
-                        <span className="text-[10px] font-bold text-slate-400 w-3 shrink-0">{i + 1}</span>
-                        {spell ? (
-                          <>
-                            <span className={cn('text-xs shrink-0', EFFECT_COLOR[spell.effect.type])}>
-                              {EFFECT_ICON[spell.effect.type]}
-                            </span>
-                            <span className="text-xs text-slate-700 dark:text-slate-200 flex-1 truncate min-w-0">
-                              {spell.name}
-                            </span>
-                            {isHeal && cfg.enabled && (
-                              <select
-                                className="text-[10px] bg-slate-100 dark:bg-slate-700 rounded px-1 py-0.5 text-slate-600 dark:text-slate-300 border-0 shrink-0"
-                                value={cfg.hpThreshold}
-                                onChange={e => setAutoSlot(i, { ...cfg, hpThreshold: Number(e.target.value) })}
-                                onClick={e => e.stopPropagation()}
-                              >
-                                <option value={0.5}>HP &lt; 50%</option>
-                                <option value={0.6}>HP &lt; 60%</option>
-                                <option value={0.7}>HP &lt; 70%</option>
-                                <option value={0.8}>HP &lt; 80%</option>
-                                <option value={0.9}>HP &lt; 90%</option>
-                                <option value={1.0}>{tx.always}</option>
-                              </select>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setAutoSlot(i, { ...cfg, enabled: !cfg.enabled })}
-                              className={cn(
-                                'text-[10px] font-bold px-2 py-0.5 rounded-full transition-colors shrink-0',
-                                cfg.enabled
-                                  ? 'bg-indigo-500 text-white'
-                                  : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-600',
-                              )}
-                            >
-                              {cfg.enabled ? 'AUTO' : 'OFF'}
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-xs text-slate-400 dark:text-slate-600 italic">
-                            {tx.emptySlot}
-                          </span>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
             </div>
+            {assigningSpell && <p role="status">{tx.chooseSlot}</p>}
+
+            {showAutoConfig && (
+              <div ref={autoPanelRef} id="sb-auto" className="sb-auto" tabIndex={-1} role="group" aria-label={tx.autoCast}>
+                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+                  {tx.autoCast}
+                </p>
+                {spellSlots.map((sid, i) => {
+                  const spell = sid ? availableSpells.find(s => s.id === sid) : null
+                  const cfg: AutoCastConfig = spellAutoSlots[i] ?? { enabled: false, hpThreshold: 0.7 }
+                  const isHeal = spell?.effect.type === 'heal'
+                  return (
+                    <div key={i} className="flex items-center gap-2 py-1.5 border-b border-slate-100 dark:border-slate-700/60 last:border-0">
+                      <span className="text-[10px] font-bold text-slate-400 w-3 shrink-0">{i + 1}</span>
+                      {spell ? (
+                        <>
+                          <SpellGlyph spell={spell} />
+                          <span className="text-xs text-slate-700 dark:text-slate-200 flex-1 truncate min-w-0">
+                            {spell.name}
+                          </span>
+                          {isHeal && cfg.enabled && (
+                            <select
+                              className="text-[10px] bg-slate-100 dark:bg-slate-700 rounded px-1 py-0.5 text-slate-600 dark:text-slate-300 border-0 shrink-0"
+                              aria-label={`${i + 1}: ${spell.name} HP`} value={cfg.hpThreshold}
+                              onChange={e => setAutoSlot(i, { ...cfg, hpThreshold: Number(e.target.value) })}
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <option value={0.5}>HP &lt; 50%</option>
+                              <option value={0.6}>HP &lt; 60%</option>
+                              <option value={0.7}>HP &lt; 70%</option>
+                              <option value={0.8}>HP &lt; 80%</option>
+                              <option value={0.9}>HP &lt; 90%</option>
+                              <option value={1.0}>{tx.always}</option>
+                            </select>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={`${i + 1}: ${tx.auto} ${spell.name}`} aria-pressed={cfg.enabled}
+                            onClick={() => setAutoSlot(i, { ...cfg, enabled: !cfg.enabled })}
+                            className={cn(
+                              'text-[10px] font-bold px-2 py-0.5 rounded-full transition-colors shrink-0',
+                              cfg.enabled
+                                ? 'bg-indigo-500 text-white'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-600',
+                            )}
+                          >
+                            {cfg.enabled ? 'AUTO' : 'OFF'}
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-slate-400 dark:text-slate-600 italic">
+                          {tx.emptySlot}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Search and filters */}
-          <div className="mb-3 rounded-xl border border-slate-200/80 dark:border-slate-800/90 bg-slate-50 dark:bg-slate-900/50 px-2.5 py-2">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className="relative flex-1 min-w-0">
-                <span className="sr-only">{tx.search}</span>
-                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">⌕</span>
-                <input
-                  type="search"
-                  value={spellQuery}
-                  onChange={e => setSpellQuery(e.target.value)}
-                  placeholder={tx.searchPlaceholder}
-                  className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-6 pr-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 outline-none placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:border-indigo-400 dark:focus:border-indigo-500"
-                />
-              </label>
-
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
-                <select
-                  value={effectFilter}
-                  onChange={e => setEffectFilter(e.target.value as SpellEffectFilter)}
-                  title={tx.filterEffect}
-                  className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-[10px] font-bold text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-400 dark:focus:border-indigo-500"
-                >
-                  <option value="all">{tx.filterEffect}: {tx.filterAll}</option>
-                  {SPELL_EFFECT_TYPES.map(type => (
-                    <option key={type} value={type}>{tx.effect[type]}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={rarityFilter}
-                  onChange={e => setRarityFilter(e.target.value as SpellRarityFilter)}
-                  title={tx.filterRarity}
-                  className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-[10px] font-bold text-slate-600 dark:text-slate-300 outline-none focus:border-indigo-400 dark:focus:border-indigo-500"
-                >
-                  <option value="all">{tx.filterRarity}: {tx.filterAll}</option>
-                  {SPELL_RARITIES.map(rarity => (
-                    <option key={rarity} value={rarity}>{(isEn ? RARITY_LABEL_EN : RARITY_LABEL)[rarity]}</option>
-                  ))}
-                </select>
-
-                {hasSpellFilters && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSpellQuery('')
-                      setEffectFilter('all')
-                      setRarityFilter('all')
-                    }}
-                    className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                  >
-                    {tx.clearFilters}
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="mt-1.5 text-[9px] font-semibold text-slate-400 dark:text-slate-600">
-              {filteredSpells.length}/{availableSpells.length}
-            </div>
+          <div className="sb-filters">
+            <input type="search" aria-label={tx.search} value={spellQuery}
+              onChange={e => setSpellQuery(e.target.value)} placeholder={tx.search} />
+            <select value={effectFilter} title={tx.filterEffect}
+              onChange={e => setEffectFilter(e.target.value as SpellEffectFilter)}>
+              <option value="all">{tx.filterEffect}</option>
+              {SPELL_EFFECT_TYPES.map(type => <option key={type} value={type}>{tx.effect[type]}</option>)}
+            </select>
+            <select value={rarityFilter} title={tx.filterRarity}
+              onChange={e => setRarityFilter(e.target.value as SpellRarityFilter)}>
+              <option value="all">{tx.filterRarity}</option>
+              {SPELL_RARITIES.map(rarity => (
+                <option key={rarity} value={rarity}>{(isEn ? RARITY_LABEL_EN : RARITY_LABEL)[rarity]}</option>
+              ))}
+            </select>
+            {hasSpellFilters && (
+              <button type="button" onClick={() => {
+                setSpellQuery('')
+                setEffectFilter('all')
+                setRarityFilter('all')
+              }}>
+                {filteredSpells.length}/{availableSpells.length} · {tx.clearFilters} <X size={14} />
+              </button>
+            )}
           </div>
 
           {/* Spell list */}
@@ -1582,6 +1331,7 @@ export default function SpellbookPanel() {
                   derived={spellDerived}
                   onAssign={() => setAssigningSpell(a => a === spell.id ? null : spell.id)}
                   isAssigning={assigningSpell === spell.id}
+                  slots={spellSlots.flatMap((id, i) => id === spell.id ? [i + 1] : [])}
                 />
               ))}
             </div>

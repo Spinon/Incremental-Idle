@@ -36,6 +36,7 @@ test('catalog inspection resolves reverse references and distinguishes fallback 
   assert.ok(inspect('words', 'ignis').spells.includes('ignis_sagitta'))
   assert.ok(inspect('spells', 'fortis_scutum').classes.includes('guardian'))
   assert.equal(inspect('rules', 'npcRescue').minTilesPlaced, 200)
+  assert.equal(inspect('achievements', 'first-victory').points, 10)
   const fire = inspect('pair', 'sagitta', 'ignis')
   assert.equal(fire.source, 'catalog')
   assert.equal(fire.spell.id, 'ignis_sagitta')

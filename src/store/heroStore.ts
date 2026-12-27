@@ -3,6 +3,7 @@ import { persist, immer } from './sessionStore'
 import type { Attributes, DerivedStats, HeroConfig } from '../types/hero'
 import { DEFAULT_HERO_CONFIG } from '../types/hero'
 import { getHeroDerived } from '../lib/heroDerived'
+import { useMapStore } from './mapStore'
 import { allocatePoints, INITIAL_ATTRS, refundAttribute } from '../modules/hero/attributes'
 import { advanceResources, clampResources, gainHeroXp, xpForLevel } from '../modules/hero/resources'
 import type { Speed } from './battleStore'
@@ -126,13 +127,16 @@ export const useHeroStore = create<HeroStore>()(
       applyAllocation(st, { attributes: { ...INITIAL_ATTRS }, freePoints: st.freePoints + spent })
     }),
 
-    earnGold: (amount) => set((st) => {
-      const now = Date.now()
-      st.gold += amount
-      st.lastGoldGain = accumulateGainFloat(st.lastGoldGain, st.lastGoldGainAt, amount, now)
-      st.lastGoldGainAt = now
-      st.goldGainVersion += 1
-    }),
+    earnGold: (amount) => {
+      set((st) => {
+        const now = Date.now()
+        st.gold += amount
+        st.lastGoldGain = accumulateGainFloat(st.lastGoldGain, st.lastGoldGainAt, amount, now)
+        st.lastGoldGainAt = now
+        st.goldGainVersion += 1
+      })
+      useMapStore.getState().recordProgress('goldEarned', amount)
+    },
 
     spendGold: (amount) => {
       let ok = false
@@ -159,20 +163,25 @@ export const useHeroStore = create<HeroStore>()(
     }),
 
     gainXp: (amount, xpBonusOverride) => {
-      let leveledUp = false
+      let levelsGained = 0
       let credited = 0
       set((st) => {
         const { actual, ...next } = gainHeroXp(st, amount, xpBonusOverride ?? getHeroDerived(st).xpBonus)
         credited = actual
-        leveledUp = next.level > st.level
-        if (leveledUp) st.paidRefunds = 0
+        levelsGained = next.level - st.level
+        if (levelsGained > 0) st.paidRefunds = 0
         Object.assign(st, next)
         const now = Date.now()
         st.lastXpGain = accumulateGainFloat(st.lastXpGain, st.lastXpGainAt, actual, now)
         st.lastXpGainAt = now
         st.xpGainVersion += 1
       })
-      if (leveledUp) requestCriticalCloudSave()
+      const { recordProgress } = useMapStore.getState()
+      if (credited > 0) recordProgress('xpEarned', credited)
+      if (levelsGained > 0) {
+        recordProgress('levelsGained', levelsGained)
+        requestCriticalCloudSave()
+      }
       return credited
     },
 

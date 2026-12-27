@@ -1,5 +1,6 @@
 import { companionKind, type PartyMemberMode, type PartyNpc, type PartySlot } from '../../types/party.ts'
-import type { Point } from '../world/grid.ts'
+import { findNextStep, gridKey, samePoint, type Point } from '../world/grid.ts'
+import type { PlacedTile } from '../../types/map.ts'
 
 export const STARTER_NPCS = ['npc_mira_guardian', 'npc_kael_ranger', 'npc_iria_arcanist']
 
@@ -22,18 +23,69 @@ function anchor(npc: PartyNpc, position: Point) {
   npc.lastRewardText = null
 }
 
-export function assignMember(roster: Roster, slotId: string, id: string | null, position: Point) {
+export type Formation = Pick<PartySlot, 'id' | 'memberId' | 'mode'>[]
+
+// History owns only the occupants and modes, never NPCs or slot restrictions.
+export function restoreFormation(roster: Roster, formation: Formation, grid: Record<string, PlacedTile>, playerPos: Point) {
+  if (formation.length !== roster.slots.length) return false
+  const used = new Set<string>()
+  for (const [index, { id, memberId, mode }] of formation.entries()) {
+    const slot = roster.slots[index]
+    if (slot.id !== id || (mode !== 'follow' && mode !== 'explore')) return false
+    if (memberId === null) continue
+    const npc = roster.knownNpcs.find(n => n.id === memberId)
+    if (!npc || used.has(memberId) || !accepts(slot, npc)) return false
+    used.add(memberId)
+  }
+  const canStand = (point: Point) => {
+    const tile = grid[gridKey(point.x, point.y)]
+    return tile?.explored && tile.content.type !== 'dungeonObstacle'
+  }
+  const start = canStand(playerPos) ? playerPos : { x: 0, y: 0 }
+  if (!canStand(start) && formation.some(slot => slot.mode === 'explore' && slot.memberId)) return false
+  formation.forEach(({ memberId, mode }, index) => {
+    roster.slots[index].memberId = memberId
+    roster.slots[index].mode = mode
+    if (mode !== 'explore' || !memberId) return
+    const npc = roster.knownNpcs.find(n => n.id === memberId)!
+    const pos = npc.explorerPos
+    // The map can change while a member is benched. Only traverse explored tiles.
+    if (!pos || !canStand(pos) || (!samePoint(start, pos) && !findNextStep(grid, start, pos, -1))) {
+      npc.explorerPos = { ...start }
+    }
+  })
+  return true
+}
+
+function transfer(roster: Roster, slotId: string, id: string) {
   const slot = roster.slots.find(s => s.id === slotId)
   if (!slot || slot.memberId === id) return
-  if (id === null) {
-    slot.memberId = null
-    return
-  }
   const npc = roster.knownNpcs.find(n => n.id === id)
   if (!npc || !accepts(slot, npc)) return
-  for (const other of roster.slots) if (other.memberId === id) other.memberId = null
+  const source = roster.slots.find(s => s.memberId === id)
+  const other = roster.knownNpcs.find(n => n.id === slot.memberId)
+  if (source && slot.memberId !== null && (!other || !accepts(source, other))) return
+  return { slot, source, npc, other }
+}
+
+export function canAssign(roster: Roster, slotId: string, id: string) {
+  return !!transfer(roster, slotId, id)
+}
+
+export function assignMember(roster: Roster, slotId: string, id: string | null, position: Point) {
+  if (id === null) {
+    const slot = roster.slots.find(s => s.id === slotId)
+    if (slot) slot.memberId = null
+    return
+  }
+  const move = transfer(roster, slotId, id)
+  if (!move) return
+  const { slot, source, npc, other } = move
+  if (source) source.memberId = slot.memberId
   slot.memberId = id
-  if (slot.mode === 'explore') anchor(npc, position)
+  // Only a new explorer starts at the hero. Swapping two patrols keeps both routes.
+  if (slot.mode === 'explore' && source?.mode !== 'explore') anchor(npc, position)
+  if (source?.mode === 'explore' && slot.mode !== 'explore' && other) anchor(other, position)
 }
 
 export function changeMode(roster: Roster, slotId: string, mode: PartyMemberMode, position: Point) {

@@ -8,6 +8,10 @@ export function qaPlan(args) {
     ['pages', 'scripts/qa-build.mjs'],
     ['ui', 'tests/ui-performance.mjs'],
     ['dialogs', 'tests/ux-dialogs.mjs'],
+    ['inventory', 'tests/inventory-actions.mjs'],
+    ['mini', 'tests/mini-dock-browser.mjs'],
+    ['spells', 'tests/spellbook-browser.mjs'],
+    ['formation', 'tests/party-formation-browser.mjs'],
     ['sandbox', 'tests/sandbox.mjs'],
   ]
   if (args.length) stages.push(

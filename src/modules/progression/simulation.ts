@@ -3,7 +3,7 @@ import { PROGRESSION_VERSION, validRates, type ProgressionCursor, type Rates } f
 import { SAVE_KEYS, SAVE_SCHEMA_VERSION } from '../../core/saveSchema.ts'
 import { assertSaveSnapshot } from '../../core/saveValidation.ts'
 import { MAX_SKIP_CHARGES, regenerateSkips } from '../hero/skipCharges.ts'
-import { getWordSandPerSecond, rollWordBit, type WordProgress } from '../magic/words.ts'
+import { getWordSandPerSecond, isWordCatalogComplete, knownWords, rollWordBit, type WordProgress } from '../magic/words.ts'
 
 export interface Progress extends WordProgress, Rates {
   skipCharges: number
@@ -18,7 +18,7 @@ export type ProgressCommand =
 
 type ProgressEvent =
   | { type: 'ratesChanged'; rates: Rates }
-  | { type: 'skipsFull' | 'skipped' | 'noSkip' | 'insufficientSand' }
+  | { type: 'skipsFull' | 'skipped' | 'noSkip' | 'insufficientSand' | 'wordCatalogComplete' }
   | ({ type: 'wordBit' } & NonNullable<ReturnType<typeof rollWordBit>>)
 
 function checkRates(rates: Rates) {
@@ -58,6 +58,7 @@ function project(hero: HeroProgress, spells: Partial<WordProgress>): Progress {
   const skipCharges = Math.min(MAX_SKIP_CHARGES, hero.skipCharges ?? MAX_SKIP_CHARGES)
   return {
     ...rates, skipCharges, wordSand, wordBitCredits: spells.wordBitCredits ?? 0,
+    wordBitMisses: spells.wordBitMisses ?? 0,
     earnedWordIds: spells.earnedWordIds ?? [], wordBits: spells.wordBits ?? {},
     base: { atMs: 0, sand: wordSand, skips: skipCharges },
   }
@@ -108,7 +109,10 @@ export const progression = createSimulation<Progress, ProgressCommand, ProgressE
       case 'wordBit': {
         if (command.source !== 'reward' && command.source !== 'purchase') throw new Error('Invalid bit source')
         const roll = rollWordBit(state, step.random, command.source)
-        if (!roll) return step.emit({ type: 'insufficientSand' })
+        if (!roll) {
+          const complete = isWordCatalogComplete(knownWords(state.earnedWordIds, state.wordBits))
+          return step.emit({ type: complete ? 'wordCatalogComplete' : 'insufficientSand' })
+        }
         step.emit({ type: 'wordBit', ...roll })
         if (!roll.cost) return
         break

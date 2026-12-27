@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist, immer } from './sessionStore'
 import { initialRandomState, resumeRandom } from '../core/simulation'
 import { generateNpc } from '../formulas/npcs'
-import { anchorExplorers, assignMember, changeMode, restoreRoster, starterSlots, STARTER_NPCS } from '../modules/party/roster'
+import { anchorExplorers, assignMember, changeMode, restoreFormation, restoreRoster, starterSlots, STARTER_NPCS, type Formation } from '../modules/party/roster'
 import { simulateExplorer } from '../modules/party/exploration'
 import { generateItem } from '../formulas/items'
 import { getHeroDerived } from '../lib/heroDerived'
@@ -25,6 +25,7 @@ interface PartyStore {
   assignToSlot(slotId: string, memberId: string | null): void
   setSlotMode(slotId: string, mode: PartyMemberMode): void
   removeFromSlot(slotId: string): void
+  undoFormation(formation: Formation): void
   ensureStarterNpcs(playerLevel: number): void
   resetExplorerPositions(pos?: { x: number; y: number }): void
   getActiveFollowers(): PartyNpc[]
@@ -72,6 +73,11 @@ export const usePartyStore = create<PartyStore>()(
 
       removeFromSlot: (slotId) => get().assignToSlot(slotId, null),
 
+      undoFormation: formation => set(st => {
+        const { grid, playerPos } = useMapStore.getState()
+        restoreFormation(st, formation, grid, playerPos)
+      }),
+
       ensureStarterNpcs: (playerLevel) => set((st) => {
         for (const id of STARTER_NPCS) {
           if (!st.knownNpcs.some(npc => npc.id === id)) st.knownNpcs.push(generateNpc(id, playerLevel))
@@ -117,6 +123,7 @@ export const usePartyStore = create<PartyStore>()(
         for (const { npc, slot, position, fight, id } of outcomes) {
           if (!fight) continue
           const { won, enemyName, enemyNameEn, enemyLevel, gold, itemLevel } = fight
+          map.recordProgress(won ? 'explorerVictories' : 'explorerDefeats')
           let xp = 0
           let itemFound = false
           if (won) {

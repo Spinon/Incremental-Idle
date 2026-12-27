@@ -75,9 +75,9 @@ export function findNearestUnexplored(grid: Grid, from: Point, maxLevel?: number
   return null
 }
 
-export function findNextStep(grid: Grid, from: Point, destination: Point): Point | null {
+export function findNextStep(grid: Grid, from: Point, destination: Point, maxLevel?: number): Point | null {
   if (samePoint(from, destination)) return null
-  for (const { point, first } of routes(grid, from, () => true)) {
+  for (const { point, first } of routes(grid, from, tile => tile.explored || maxLevel === undefined || tile.level <= maxLevel)) {
     if (samePoint(point, destination)) return first
   }
   return null

@@ -7,6 +7,12 @@ const recovery = page => page.getByTestId('save-recovery').waitFor()
 export async function testSaveRecovery(page, url) {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'language', { value: localStorage.locale || 'en-US' })
+    // Inject after the previous document's pagehide flush, before the game reads its stores.
+    if (sessionStorage.futureSpells) {
+      localStorage['ii:save:alice:sandbox-1:incremental-idle-spells'] = sessionStorage.futureSpells
+      sessionStorage.removeItem('futureSpells')
+      localStorage.uploads = '0'
+    }
     if (localStorage.seeded) return
     localStorage.seeded = '1'
     localStorage.actor = 'alice'
@@ -47,10 +53,9 @@ export async function testSaveRecovery(page, url) {
   assert.equal(migrated.spells, 2)
   assert.equal(JSON.parse(migrated.backup['incremental-idle-hero']).version, 1)
   assert.equal(JSON.parse(migrated.backup['incremental-idle-spells']).version, 1)
-  await page.evaluate(prefix => {
-    localStorage[prefix + 'spells'] = JSON.stringify({ state: {}, version: 99 })
-    localStorage.uploads = '0'
-  }, prefix)
+  await page.evaluate(() => {
+    sessionStorage.futureSpells = JSON.stringify({ state: {}, version: 99 })
+  })
   await page.reload()
   await recovery(page)
   await page.getByRole('heading', { name: 'Recover progress' }).waitFor()

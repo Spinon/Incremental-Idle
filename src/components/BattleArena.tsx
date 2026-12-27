@@ -32,33 +32,14 @@ import forestFrame006 from '../assets/backgrounds/forest/frame_006.png'
 import forestFrame007 from '../assets/backgrounds/forest/frame_007.png'
 import forestFrame008 from '../assets/backgrounds/forest/frame_008.png'
 import UnitSprite from './UnitSprite'
-import HpBar from './HpBar'
+import { ChartColumn, ChevronDown, List, Skull } from 'lucide-react'
+import { useHeroStore } from '../store/heroStore'
+import HpBar, { ResourceBar } from './HpBar'
+import BattleShortcuts from './BattleShortcuts'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import './BattleArena.css'
 import PartyNpcSprite from './icons/party/PartyNpcSprite'
 import type { DeathRecord, Unit } from '../store/battleStore'
-import type { ItemRarity } from '../types/item'
-import type { SpellRarity, AutoCastConfig } from '../types/spell'
-
-const RARITY_BORDER: Record<ItemRarity | SpellRarity, string> = {
-  common:   'border-slate-400  dark:border-slate-600',
-  uncommon: 'border-green-500  dark:border-green-700',
-  rare:     'border-blue-500   dark:border-blue-700',
-  epic:     'border-purple-500 dark:border-purple-700',
-  set:      'border-yellow-400 dark:border-yellow-500',
-  unique:   'border-orange-500 dark:border-orange-400',
-}
-
-const EFFECT_ICON: Record<string, string> = {
-  damage: '⚔', heal: '✦', buff: '▲', debuff: '▼', utility: '◎', fizzle: '∅',
-}
-const EFFECT_COLOR: Record<string, string> = {
-  damage:  'text-red-400',
-  heal:    'text-emerald-400',
-  buff:    'text-blue-400',
-  debuff:  'text-purple-400',
-  utility: 'text-amber-400',
-  fizzle:  'text-slate-400',
-}
-
 const BUFF_STATUS_TYPES = new Set<StatusType>(['regen', 'blessed'])
 const PERCENT_BUFF_STATS = new Set([
   'attackSpeed', 'dodgeChance', 'critChance', 'critDamage', 'damageReduction',
@@ -156,16 +137,44 @@ const FOREST_ARENA_FRAMES = [
   forestFrame008,
 ]
 const FOREST_ARENA_FRAME_MS = 210
-const ARENA_PANEL_TOP = 'clamp(0.5rem, 3vw, 2.5rem)'
-const FOREST_GROUND_Y = 278
-const PLAYER_SPRITE_SIZE = 114
-const ENEMY_SPRITE_SIZE = 110
-const ENEMY_GROUND_OFFSET = 8
-const PARTY_SPRITE_SIZE = 68
-const PARTY_GROUND_OFFSET = -10
-const MONSTER_GROUND_OFFSETS: Record<string, number> = {
-  slime: 8,
+const STATIC_FOREST = [forestFrame000]
+
+function ForestFrames({ motion }: { motion: boolean }) {
+  const [baseReady, setBaseReady] = useState(false)
+  const [cycleReady, setCycleReady] = useState(false)
+  const frames = motion ? FOREST_ARENA_FRAMES : STATIC_FOREST
+
+  useEffect(() => {
+    if (!motion) setCycleReady(false)
+    let active = true
+    const loading = frames.map(async (src, index) => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      if (active && index === 0) setBaseReady(true)
+    })
+    Promise.all(loading).then(() => {
+      if (active && motion) setCycleReady(true)
+    }).catch(() => {
+      // A failed frame must not interrupt the static forest.
+    })
+    return () => { active = false }
+  }, [frames, motion])
+
+  return frames.map((frame, index) => (
+    <div
+      key={frame}
+      className="arena-forest-frame"
+      data-ready={index === 0 ? baseReady : cycleReady}
+      style={{
+        '--forest-image': `url(${frame})`,
+        animationDelay: `${index * FOREST_ARENA_FRAME_MS}ms`,
+      } as React.CSSProperties}
+    />
+  ))
 }
+
+const PARTY_SPRITE_SIZE = 68
 
 function DeathLogPanel({ deaths, isEn }: { deaths: DeathRecord[]; isEn: boolean }) {
   return (
@@ -400,47 +409,8 @@ function EnemyStatsPanel({
   )
 }
 
-function ResourceBar({
-  current,
-  max,
-  label,
-  regen,
-  color = 'bg-blue-500',
-  borderColor = 'border-blue-300/60 dark:border-blue-700/60',
-}: {
-  current: number
-  max: number
-  label: string
-  regen?: number
-  color?: string
-  borderColor?: string
-}) {
-  const pct = Math.max(0, Math.min(100, (current / max) * 100))
-
-  return (
-    <div className="w-[clamp(7.25rem,34vw,11rem)] flex flex-col">
-      <div className={cn('relative w-full h-[clamp(0.875rem,3.4vw,1rem)] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden border shadow-inner', borderColor)}>
-        <div
-          className={cn('h-full rounded-full transition-[width] duration-200', color)}
-          style={{ width: `${pct}%` }}
-        />
-        <div
-          className="absolute inset-0 rounded-full"
-          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, transparent 60%)' }}
-        />
-        <span className="absolute inset-0 flex items-center justify-between px-2 text-[clamp(0.48rem,2.2vw,0.56rem)] font-bold tabular-nums select-none text-white/90 drop-shadow-[0_0_2px_rgba(0,0,0,0.75)]">
-          <span>{label}</span>
-          <span>
-            {Math.floor(current)}/{Math.round(max)}
-            {regen !== undefined && <span className="ml-1 text-white/65">+{regen.toFixed(1)}/s</span>}
-          </span>
-        </span>
-      </div>
-    </div>
-  )
-}
-
 export default function BattleArena() {
+  const compactHistory = useMediaQuery('(orientation: landscape) and (max-height: 550px) and (max-width: 1023px)')
   const { store, mana, derivedStats, items, spells, autoSlots, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const deathHistory = useBattleStore(s => s.deathHistory)
   const t          = useT()
@@ -449,7 +419,7 @@ export default function BattleArena() {
 
   const activeBuffs     = useSpellStore(s => s.activeBuffs)
   const activeDebuff    = useSpellStore(s => s.activeDebuff)
-  const setAutoSlot     = useSpellStore(s => s.setAutoSlot)
+  const heroLevel = useHeroStore(s => s.level)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const currentEnemyTemplate = FOREST_MONSTER_MAP.get(store.enemy.monsterType ?? '')
   const enemyDisplayName = isEn
@@ -465,18 +435,18 @@ export default function BattleArena() {
     store.enemy.monsterVariant === 'boss' ? 'BOSS' : null,
     store.enemy.enraged ? (isEn ? 'Enraged' : 'Furioso') : null,
   ].filter(Boolean).join(' · ')
-  const heroModifierText = isEn ? 'Adventurer' : 'Aventureiro'
+  const heroName = store.player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : store.player.name
+  const healthLabel = isEn ? 'Health' : 'Vida'
   const levelLabel = isEn ? 'Lv.' : 'Nv.'
   const enemyResourceLabel = isEn ? 'Fury' : 'Fúria'
   const displayLogName = useCallback((name: string) => {
+    if (name === store.player.name) return heroName
     if (name === store.enemy.name || name === store.enemy.namePt || name === store.enemy.nameEn) {
       return enemyDisplayName
     }
     return name
-  }, [enemyDisplayName, store.enemy.name, store.enemy.nameEn, store.enemy.namePt])
+  }, [enemyDisplayName, heroName, store.player.name, store.enemy.name, store.enemy.nameEn, store.enemy.namePt])
 
-  const showMini       = useUIStore(s => s.showMiniPlayer)
-  const toggleMini     = useUIStore(s => s.toggleMiniPlayer)
   const setShowMini    = useUIStore(s => s.setShowMiniPlayer)
 
   // Auto-open mini player when the arena scrolls out of view;
@@ -499,15 +469,12 @@ export default function BattleArena() {
     return () => { obs.disconnect(); if (timer) clearTimeout(timer) }
   }, [setShowMini])
 
-  const [showAutoConfig, setShowAutoConfig] = useState(false)
-  const [showBattleLog, setShowBattleLog] = useState(true)
-  const [showDeathLog, setShowDeathLog] = useState(false)
-  const [showEnemyStats, setShowEnemyStats] = useState(false)
+  const [history, setHistory] = useState<'battle' | 'deaths' | 'stats' | null>('battle')
+  const showDeathLog = history === 'deaths'
   const [seenDeathId, setSeenDeathId] = useState(() => {
     if (typeof window === 'undefined') return ''
     return saveStorage.getItem(SEEN_DEATH_KEY) ?? ''
   })
-  const autoConfigRef = useRef<HTMLDivElement>(null)
   const latestDeathId = deathHistory[0]?.id ?? ''
   const hasUnseenDeath = latestDeathId !== '' && latestDeathId !== seenDeathId
 
@@ -516,17 +483,6 @@ export default function BattleArena() {
     setSeenDeathId(latestDeathId)
     saveStorage.setItem(SEEN_DEATH_KEY, latestDeathId)
   }, [latestDeathId])
-
-  const closeAutoConfig = useCallback((e: MouseEvent) => {
-    if (autoConfigRef.current && !autoConfigRef.current.contains(e.target as Node)) {
-      setShowAutoConfig(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (showAutoConfig) document.addEventListener('mousedown', closeAutoConfig)
-    return () => document.removeEventListener('mousedown', closeAutoConfig)
-  }, [showAutoConfig, closeAutoConfig])
 
   useEffect(() => {
     if (showDeathLog) markDeathsSeen()
@@ -602,49 +558,22 @@ export default function BattleArena() {
   const animationSpeed = Math.max(0.1, store.speed)
   const attackDur = `${ATTACK_MS / animationSpeed}ms`
   const hitDur    = `${(ATTACK_MS / animationSpeed) * 0.22}ms`
-  const enemyGroundOffset = ENEMY_GROUND_OFFSET + (MONSTER_GROUND_OFFSETS[store.enemy.monsterType ?? ''] ?? 0)
 
   // Combo indicator dots
   const showCombo = store.comboSize > 1 && store.phase !== 'over'
   const comboAttacker = store.attacker
 
   return (
-    <div id="battle-panel" className="w-full" ref={arenaRef}>
-      {/* ── Arena ─────────────────────────────────────────── */}
-      <div className="relative h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-xl select-none arena-bg arena-bg--forest">
-        {(motion ? FOREST_ARENA_FRAMES : FOREST_ARENA_FRAMES.slice(0, 1)).map((frame, index) => (
-          <div
-            key={frame}
-            className="arena-forest-frame"
-            style={{
-              backgroundImage: `url(${frame})`,
-              animationDelay: `${index * FOREST_ARENA_FRAME_MS}ms`,
-            }}
-          />
-        ))}
+    <div id="battle-panel">
+      <div ref={arenaRef} className="ii-arena arena-bg arena-bg--forest">
+        <ForestFrames motion={motion} />
         <div className="arena-forest-foreground-overlay" />
 
-        {/* Mini-player toggle */}
-        <button
-          onClick={toggleMini}
-          aria-pressed={showMini}
-          aria-label={showMini ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
-          title={showMini ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')}
-          className={cn(
-            'absolute top-2 right-2 z-10 w-6 h-6 rounded-md text-[11px] flex items-center justify-center transition-colors border',
-            showMini
-              ? 'bg-indigo-600 border-indigo-500 text-white'
-              : 'bg-black/20 border-white/10 text-white/50 hover:bg-black/40 hover:text-white/80',
-          )}
-        >
-          ⊞
-        </button>
+        <div className="ii-arena-title">{isEn ? 'Ancient Forest' : 'Floresta Antiga'}</div>
+        <div className="ii-arena-corners" aria-hidden><i /><i /><i /><i /></div>
 
         {partyFollowers.length > 0 && (
-          <div
-            className="absolute left-1/2 z-[6] flex -translate-x-1/2 items-end justify-center gap-3 pointer-events-none"
-            style={{ top: `${FOREST_GROUND_Y + PARTY_GROUND_OFFSET - PARTY_SPRITE_SIZE}px` }}
-          >
+          <div className="ii-followers">
             {partyFollowers.slice(0, 3).map(({ npc, slotId }, index) => (
               <PartyNpcSprite
                 key={npc.id}
@@ -658,16 +587,9 @@ export default function BattleArena() {
           </div>
         )}
 
-        {/* VS divider */}
-        <div className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-16 pointer-events-none flex flex-col items-center gap-1">
-          <div className="h-10 w-px bg-slate-300/20 dark:bg-slate-600/30" />
-          <span className="text-slate-400/25 dark:text-slate-500/40 font-black text-xl tracking-widest">VS</span>
-          <div className="h-10 w-px bg-slate-300/20 dark:bg-slate-600/30" />
-        </div>
-
         {/* Combo dots — shown above the attacker when comboSize > 1 */}
         {showCombo && (
-          <div className={`absolute bottom-[148px] z-10 flex gap-1 ${comboAttacker === 'player' ? 'left-10' : 'right-10'}`}>
+          <div className="ii-combo" data-side={comboAttacker}>
             {Array.from({ length: store.comboSize }).map((_, i) => (
               <div
                 key={i}
@@ -682,17 +604,17 @@ export default function BattleArena() {
         )}
 
         {/* Player */}
-        <div className="absolute left-[clamp(0.5rem,5vw,2.5rem)] top-[clamp(0.5rem,3vw,2.5rem)] z-10 flex flex-col items-start gap-1">
-          <div className="flex flex-col gap-0.5 items-start">
+        <div className="ii-side ii-player">
+          <div className="ii-gauges">
             <HpBar
-              name={store.player.name}
+              name={heroName}
+              levelLabel={levelLabel}
+              level={heroLevel}
+              label={healthLabel}
               current={store.player.hp}
               max={store.player.maxHp}
-              side="player"
-              modifierText={heroModifierText}
-              modifierColor="text-sky-400/80"
             />
-            <ResourceBar
+            <ResourceBar kind="mana"
               current={mana}
               max={derivedStats.maxMana}
               regen={derivedStats.manaRegen * store.speed}
@@ -701,7 +623,7 @@ export default function BattleArena() {
           </div>
           {/* Hero elemental statuses (regen, blessed…) */}
           {(store.heroStatuses.length > 0 || activeBuffs.length > 0) && (
-            <div className="absolute left-[clamp(4rem,18vw,5.75rem)] top-[clamp(5.75rem,19vw,7.375rem)] z-0 w-[clamp(7.25rem,34vw,11rem)] flex flex-wrap gap-1 justify-start pointer-events-none">
+            <div className="ii-effects">
               {store.heroStatuses.map(s => (
                 <span
                   key={s.element}
@@ -750,33 +672,23 @@ export default function BattleArena() {
           )}
           <div
             key={`player-${store.turn}`}
-            className={cn('absolute left-0 top-[128px] z-10', isPlayerAttacking && 'anim-attack-right')}
-            style={{
-              top: `calc(${FOREST_GROUND_Y}px - ${ARENA_PANEL_TOP} - ${PLAYER_SPRITE_SIZE}px)`,
-              ...(isPlayerAttacking ? { animationDuration: attackDur } : undefined),
-            }}
+            className={cn('ii-unit', isPlayerAttacking && 'anim-attack-right')}
+            style={isPlayerAttacking ? { animationDuration: attackDur } : undefined}
           >
             <UnitSprite side="player" isHit={playerHit} hitDuration={hitDur} attacking={isPlayerAttacking} attackDurationMs={ATTACK_MS / animationSpeed} />
           </div>
         </div>
 
         {/* Enemy */}
-        <div className="absolute right-[clamp(0.5rem,5vw,2.5rem)] top-[clamp(0.5rem,3vw,2.5rem)] z-10 flex flex-col items-end gap-1">
-          <div className="flex flex-col gap-0.5 items-end">
+        <div className="ii-side ii-enemy">
+          <div className="ii-gauges" key={store.encounterId}>
             <HpBar
               name={enemyDisplayName}
               level={store.enemy.level}
               levelLabel={levelLabel}
               current={store.enemy.hp}
               max={store.enemy.maxHp}
-              side="enemy"
-              rarityColor={
-                store.enemy.rarity === 'unique'   ? 'text-orange-400' :
-                store.enemy.rarity === 'epic'     ? 'text-purple-400' :
-                store.enemy.rarity === 'rare'     ? 'text-blue-400'   :
-                store.enemy.rarity === 'uncommon' ? 'text-green-400'  :
-                undefined
-              }
+              label={healthLabel}
               modifierText={enemyModifierText}
               modifierColor={
                 store.enemy.enraged ? 'text-red-400' :
@@ -791,13 +703,12 @@ export default function BattleArena() {
               current={store.enemy.fury}
               max={store.enemy.furyMax}
               label={enemyResourceLabel}
-              color="bg-red-500"
-              borderColor="border-red-300/60 dark:border-red-800/70"
+              kind="fury"
             />
           </div>
           {/* Enemy elemental statuses */}
           {(store.enemyStatuses.length > 0 || activeDebuff || store.enemyBleedPower > 0) && (
-            <div className="absolute right-[clamp(4rem,18vw,5.75rem)] top-[clamp(5.75rem,19vw,7.375rem)] z-0 w-[clamp(7.25rem,34vw,11rem)] flex flex-wrap gap-1 justify-end pointer-events-none">
+            <div className="ii-effects">
               {store.enemyBleedPower > 0 && (
                 <span
                   title={isEn ? `Bleeding (${Math.round(store.enemyBleedPower)}/t)` : `Sangrando (${Math.round(store.enemyBleedPower)}/t)`}
@@ -830,7 +741,7 @@ export default function BattleArena() {
                 const icon  = SPELL_ICONS[activeDebuff.spellId] ?? WORD_ICONS[spell?.word1Id ?? ''] ?? '▼'
                 const parts: string[] = []
                 if (activeDebuff.atkMult !== 1)      parts.push(`ATK ${formatDebuffMultiplier(activeDebuff.atkMult)}`)
-                if (activeDebuff.atkSpeedMult !== 1)  parts.push(`Vel ${formatDebuffMultiplier(activeDebuff.atkSpeedMult)}`)
+                if (activeDebuff.atkSpeedMult !== 1)  parts.push(`${isEn ? 'Speed' : 'Vel'} ${formatDebuffMultiplier(activeDebuff.atkSpeedMult)}`)
                 const label = abbreviateSpellName(spell?.name ?? activeDebuff.spellId)
                 return (
                   <span
@@ -847,11 +758,8 @@ export default function BattleArena() {
           )}
           <div
             key={`enemy-${store.turn}`}
-            className={cn('absolute right-0 top-[142px] z-10', isEnemyAttacking && 'anim-attack-left')}
-            style={{
-              top: `calc(${FOREST_GROUND_Y + enemyGroundOffset}px - ${ARENA_PANEL_TOP} - ${ENEMY_SPRITE_SIZE}px)`,
-              ...(isEnemyAttacking ? { animationDuration: attackDur } : undefined),
-            }}
+            className={cn('ii-unit', isEnemyAttacking && 'anim-attack-left')}
+            style={isEnemyAttacking ? { animationDuration: attackDur } : undefined}
           >
             <UnitSprite
               side="enemy"
@@ -873,7 +781,7 @@ export default function BattleArena() {
             key={f.id}
             className={cn(
               'absolute z-10 anim-dmg-float font-black drop-shadow-lg pointer-events-none leading-none',
-              f.side === 'player' ? 'left-14' : 'right-14',
+              f.side === 'player' ? 'ii-player-float' : 'ii-enemy-float',
               f.missed
                 ? 'text-slate-400 dark:text-slate-500 text-sm italic'
                 : f.icon
@@ -886,7 +794,7 @@ export default function BattleArena() {
                         ? 'text-red-500 dark:text-red-400 text-lg'
                         : 'text-yellow-300 dark:text-yellow-200 text-xl',
             )}
-            style={{ bottom: `${112 + f.stack * 18}px` }}
+            style={{ bottom: `min(52%, calc(35% + ${f.stack * 18}px))` }}
           >
             {f.missed
               ? 'MISS'
@@ -928,296 +836,30 @@ export default function BattleArena() {
         )}
       </div>
 
-      {/* ── Quickslot bar ───────────────────────────────────────────────── */}
-      <div className="mt-2 flex items-center gap-2 justify-center">
-        {items.map(({ item: c, itemCd, itemAuto, activate }, slot) => {
-          const label = c
-            ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${(c.cooldownTurns ?? 0) > 0 ? ` · CD ${c.cooldownTurns} ${isEn ? 'turns' : 'turnos'}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}` : ''}`
-            : (isEn ? `Quickslot ${slot + 1} (empty)` : `Atalho ${slot + 1} (vazio)`)
-          return (
-            <button
-              key={slot}
-              onClick={activate}
-              disabled={!c || itemCd > 0}
-              title={label}
-              aria-label={label}
-              style={{ width: 44, height: 44 }}
-              className={cn(
-                'relative rounded-xl border-2 flex flex-col items-center justify-center transition-all',
-                c
-                  ? cn(
-                      RARITY_BORDER[c.rarity],
-                      'bg-white dark:bg-slate-800 shadow',
-                      itemCd > 0 ? 'cursor-not-allowed' : 'hover:scale-110 active:scale-95',
-                    )
-                  : 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 opacity-40 cursor-not-allowed',
-              )}
-            >
-              {c ? (
-                <>
-                  <span className="text-lg leading-none">{c.icon}</span>
-                  <span className="text-[7px] font-bold text-slate-400 dark:text-slate-500">{slot + 1}</span>
-                  {itemAuto && itemCd === 0 && (
-                    <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white dark:border-slate-800" />
-                  )}
-                  {itemCd > 0 && (() => {
-                    const circ = 2 * Math.PI * 17
-                    const offset = circ * (itemCd / (c.cooldownTurns ?? itemCd))
-                    return (
-                      <div className="absolute inset-0 rounded-xl bg-black/50 flex items-center justify-center">
-                        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 44 44" fill="none">
-                          <circle cx="22" cy="22" r="17" stroke="white" strokeOpacity="0.15" strokeWidth="3" />
-                          <circle
-                            cx="22" cy="22" r="17"
-                            stroke="white" strokeOpacity="0.85" strokeWidth="3"
-                            strokeDasharray={circ}
-                            strokeDashoffset={circ - offset}
-                            strokeLinecap="round"
-                            transform="rotate(-90 22 22)"
-                          />
-                        </svg>
-                        <span className="text-[9px] text-white font-bold z-10">{itemCd}</span>
-                      </div>
-                    )
-                  })()}
-                </>
-              ) : (
-                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-600">{slot + 1}</span>
-              )}
-            </button>
-          )
-        })}
-        <span className="text-[8px] text-slate-400 dark:text-slate-600 ml-1 mr-2">
-          {isEn ? 'Items' : 'Itens'}
-        </span>
+      <BattleShortcuts items={items} spells={spells} autoSlots={autoSlots} mana={mana} isEn={isEn} />
 
-        {/* Divider */}
-        <div className="h-7 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
-
-        {/* ── Spell slots ─────────────────────────────────────── */}
-        {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
-          const label = spell && costs
-            ? `[${slot + 5}] ${spell.name} — ${costs.mana} mana · CD ${costs.cooldown} ${isEn ? 'turns' : 'turnos'}${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
-            : (isEn ? `Spell slot ${slot + 1} (empty)` : `Slot de magia ${slot + 1} (vazio)`)
-          return (
-            <button
-              key={`spell-${slot}`}
-              onClick={activate}
-              disabled={!spell || !canCast}
-              title={label}
-              aria-label={label}
-              style={{ width: 44, height: 44 }}
-              className={cn(
-                'relative rounded-xl border-2 flex flex-col items-center justify-center transition-all',
-                spell
-                  ? cn(
-                      RARITY_BORDER[spell.rarity],
-                      'bg-white dark:bg-slate-800 shadow',
-                      canCast ? 'hover:scale-110 active:scale-95' : 'opacity-50 cursor-not-allowed',
-                    )
-                  : 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 opacity-40 cursor-not-allowed',
-              )}
-            >
-              {spell ? (
-                <>
-                  <span className="text-base leading-none">
-                    {SPELL_ICONS[spell.id] ?? WORD_ICONS[spell.word1Id] ?? EFFECT_ICON[spell.effect.type]}
-                  </span>
-                  <span className="text-[7px] font-bold text-slate-400 dark:text-slate-500">{slot + 1}</span>
-                  {isAuto && cd === 0 && (
-                    <div className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-indigo-500 border border-white dark:border-slate-800" />
-                  )}
-                  {cd > 0 && (() => {
-                    const circ = 2 * Math.PI * 17
-                    const offset = circ * (Math.min(1, cd / (costs?.cooldown ?? 1)))
-                    return (
-                      <div className="absolute inset-0 rounded-xl bg-black/50 flex items-center justify-center">
-                        <svg className="absolute inset-0 w-full h-full" viewBox="0 0 44 44" fill="none">
-                          <circle cx="22" cy="22" r="17" stroke="white" strokeOpacity="0.15" strokeWidth="3" />
-                          <circle
-                            cx="22" cy="22" r="17"
-                            stroke="white" strokeOpacity="0.85" strokeWidth="3"
-                            strokeDasharray={circ}
-                            strokeDashoffset={circ - offset}
-                            strokeLinecap="round"
-                            transform="rotate(-90 22 22)"
-                          />
-                        </svg>
-                        <span className="text-[9px] text-white font-bold z-10">{cd}</span>
-                      </div>
-                    )
-                  })()}
-                </>
-              ) : (
-                <span className="text-[9px] font-bold text-slate-400 dark:text-slate-600">✦</span>
-              )}
-            </button>
-          )
-        })}
-
-        {/* Gear button + label + auto-cast config panel */}
-        <div ref={autoConfigRef} className="relative flex items-center gap-1"
-          onKeyDown={event => {
-            if (showAutoConfig && event.key === 'Escape') {
-              setShowAutoConfig(false)
-              event.currentTarget.querySelector('button')?.focus()
-            }
-          }}>
-          <span className="text-[8px] text-slate-400 dark:text-slate-600 ml-1">
-            {isEn ? 'Spells' : 'Magias'}
-          </span>
-          <button
-            onClick={() => setShowAutoConfig(v => !v)}
-            aria-expanded={showAutoConfig}
-            aria-label={isEn ? 'Configure auto-cast' : 'Configurar auto-uso'}
-            title={isEn ? 'Configure auto-cast' : 'Configurar auto-uso'}
-            className={cn(
-              'w-5 h-5 rounded-full flex items-center justify-center text-[10px] transition-colors',
-              showAutoConfig
-                ? 'bg-indigo-500 text-white'
-                : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-600',
-            )}
-          >
-            ⚙
+      <div id="battle-history" className="ii-battle-log" popover={compactHistory ? 'auto' : undefined}>
+        <div className="ii-log-buttons">
+          <button type="button" onClick={() => setHistory(history === 'battle' ? null : 'battle')}
+            aria-expanded={history === 'battle'} title={isEn ? 'Battle log' : 'Diário de batalha'}>
+            <List size={15} />{isEn ? 'Combat' : 'Combate'}
           </button>
-
-          {showAutoConfig && (
-            <div className="absolute bottom-full right-0 mb-2 z-30 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-3 w-72">
-              <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
-                {isEn ? 'Spell Auto-cast' : 'Auto-uso de Magias'}
-              </p>
-              {spells.map(({ spell }, i) => {
-                const cfg: AutoCastConfig = autoSlots[i] ?? { enabled: false, hpThreshold: 0.7 }
-                const isHeal = spell?.effect.type === 'heal'
-                return (
-                  <div key={i} className="flex items-center gap-2 py-1.5 border-b border-slate-100 dark:border-slate-700/60 last:border-0">
-                    <span className="text-[10px] font-bold text-slate-400 w-3 shrink-0">{i + 1}</span>
-                    {spell ? (
-                      <>
-                        <span className={cn('text-xs shrink-0', EFFECT_COLOR[spell.effect.type])}>
-                          {EFFECT_ICON[spell.effect.type]}
-                        </span>
-                        <span className="text-xs text-slate-700 dark:text-slate-200 flex-1 truncate min-w-0">
-                          {spell.name}
-                        </span>
-                        {isHeal && cfg.enabled && (
-                          <select
-                            className="text-[10px] bg-slate-100 dark:bg-slate-700 rounded px-1 py-0.5 text-slate-600 dark:text-slate-300 border-0 shrink-0"
-                            value={cfg.hpThreshold}
-                            onChange={e => setAutoSlot(i, { ...cfg, hpThreshold: Number(e.target.value) })}
-                            onClick={e => e.stopPropagation()}
-                          >
-                            <option value={0.5}>HP &lt; 50%</option>
-                            <option value={0.6}>HP &lt; 60%</option>
-                            <option value={0.7}>HP &lt; 70%</option>
-                            <option value={0.8}>HP &lt; 80%</option>
-                            <option value={0.9}>HP &lt; 90%</option>
-                            <option value={1.0}>{isEn ? 'always' : 'sempre'}</option>
-                          </select>
-                        )}
-                        <button
-                          onClick={() => setAutoSlot(i, { ...cfg, enabled: !cfg.enabled })}
-                          className={cn(
-                            'text-[10px] font-bold px-2 py-0.5 rounded-full transition-colors shrink-0',
-                            cfg.enabled
-                              ? 'bg-indigo-500 text-white'
-                              : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-600',
-                          )}
-                        >
-                          {cfg.enabled ? 'AUTO' : 'OFF'}
-                        </button>
-                      </>
-                    ) : (
-                      <span className="text-xs text-slate-400 dark:text-slate-600 italic">
-                        {isEn ? 'empty' : 'vazio'}
-                      </span>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-2 flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowBattleLog(v => !v)}
-            aria-expanded={showBattleLog}
-            title={isEn ? 'Battle log' : 'Diário de batalha'}
-            className={cn(
-              'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
-              showBattleLog
-                ? 'bg-slate-800 border-slate-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200',
-            )}
-          >
-            <span>☰</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest">{isEn ? 'Log' : 'Log'}</span>
-            {store.log.length > 0 && (
-              <span className="min-w-[16px] h-4 px-1 rounded-full border border-slate-400/40 text-slate-500 dark:text-slate-400 bg-transparent text-[9px] font-bold flex items-center justify-center leading-none">
-                {store.log.length}
-              </span>
-            )}
+          <button type="button" onClick={() => setHistory(showDeathLog ? null : 'deaths')}
+            aria-expanded={showDeathLog} title={isEn ? 'Death history' : 'Histórico de mortes'}>
+            <Skull size={15} />{isEn ? 'Deaths' : 'Mortes'}
+            {deathHistory.length > 0 && <b data-unseen={hasUnseenDeath}>{deathHistory.length}</b>}
           </button>
-
-          <button
-            onClick={() => {
-              setShowDeathLog(v => !v)
-              markDeathsSeen()
-            }}
-            title={isEn ? 'Death history' : 'Histórico de mortes'}
-            aria-expanded={showDeathLog}
-            className={cn(
-              'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
-              showDeathLog
-                ? 'bg-slate-800 border-slate-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200',
-            )}
-          >
-            <span>🪦</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest">
-              {isEn ? 'Deaths' : 'Mortes'}
-            </span>
-            {deathHistory.length > 0 && (
-              <span className={cn(
-                'min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center leading-none transition-colors',
-                hasUnseenDeath
-                  ? 'bg-red-600 text-white shadow-[0_0_8px_rgba(220,38,38,0.45)]'
-                  : 'border border-amber-500/40 text-amber-500/80 bg-transparent',
-              )}>
-                {deathHistory.length}
-              </span>
-            )}
+          <button type="button" onClick={() => setHistory(history === 'stats' ? null : 'stats')}
+            aria-expanded={history === 'stats'} title={isEn ? 'Enemy attributes' : 'Atributos do inimigo'}>
+            <ChartColumn size={15} />{isEn ? 'Stats' : 'Estatísticas'}
           </button>
-
-          <button
-            onClick={() => setShowEnemyStats(v => !v)}
-            title={isEn ? 'Enemy attributes' : 'Atributos do inimigo'}
-            aria-expanded={showEnemyStats}
-            className={cn(
-              'self-start h-8 px-2.5 rounded-lg text-sm flex items-center gap-1.5 transition-colors border',
-              showEnemyStats
-                ? 'bg-slate-800 border-slate-600 text-white'
-                : 'bg-slate-100 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200',
-            )}
-          >
-            <span>◎</span>
-            <span className="text-[10px] font-bold uppercase tracking-widest">
-              {isEn ? 'Stats' : 'Stats'}
-            </span>
-            {store.enemyStatuses.length > 0 && (
-              <span className="min-w-[16px] h-4 px-1 rounded-full border border-indigo-500/40 text-indigo-500/80 bg-transparent text-[9px] font-bold flex items-center justify-center leading-none">
-                {store.enemyStatuses.length}
-              </span>
-            )}
+          <button type="button" onClick={() => setHistory(history ? null : 'battle')}
+            aria-expanded={!!history} aria-label={history ? (isEn ? 'Collapse' : 'Recolher') : (isEn ? 'Expand' : 'Expandir')}>
+            <ChevronDown size={16} />
           </button>
         </div>
 
-      {/* Battle log */}
-      {showBattleLog && <div className="h-36 overflow-y-auto bg-slate-50 dark:bg-slate-900/60 rounded-xl px-3 py-2 border border-slate-200 dark:border-slate-800/80">
-        <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-1.5 font-bold">{t.log}</p>
+      {history === 'battle' && <div className="ii-entries" tabIndex={0} role="region" aria-label={t.log}>
         {store.log.length === 0
           ? <p className="text-xs text-slate-400 dark:text-slate-600 italic">{t.awaiting}</p>
           : store.log.map((entry, i) => {
@@ -1293,7 +935,7 @@ export default function BattleArena() {
         }
       </div>}
         {showDeathLog && <DeathLogPanel deaths={deathHistory} isEn={isEn} />}
-        {showEnemyStats && (
+        {history === 'stats' && (
           <EnemyStatsPanel
             base={isEnemyBaseUsable(store.enemyBase, store.enemy) ? store.enemyBase : store.enemy}
             enemy={store.enemy}

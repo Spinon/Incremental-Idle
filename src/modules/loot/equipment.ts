@@ -49,6 +49,25 @@ export function isUpgrade(item: Item, equipment: EquipmentSlots) {
   return !current || itemScore(item) > itemScore(current)
 }
 
+export interface AutoSellConfig {
+  enabled: boolean
+  overflow: boolean
+  rarities: ItemRarity[]
+  maxLevel: number // 0 = no level filter
+}
+
+export function matchesAutoSell(item: Item, config: AutoSellConfig) {
+  return config.rarities.includes(item.rarity) && (config.maxLevel === 0 || item.level <= config.maxLevel)
+}
+
+export function overflowSaleIndex(
+  inventory: Item[], equipment: EquipmentSlots, selectedForSale: string[], config: AutoSellConfig,
+) {
+  if (config.enabled !== true || config.overflow !== true) return -1
+  return inventory.findIndex(item =>
+    matchesAutoSell(item, config) && !selectedForSale.includes(item.id) && !isUpgrade(item, equipment))
+}
+
 // Moving existing items never discards overflow, even for an over-cap legacy save.
 export function optimizeLoadout(inventory: Item[], equipment: EquipmentSlots) {
   const next = { ...equipment }

@@ -1,5 +1,8 @@
 import { MAX_SKIP_CHARGES, PROGRESSION_VERSION, validAttribute, validLevel, validRandomState, validRates } from './progressionCursor.ts'
 import { OFFLINE_MAX_MS } from './offlineTime.ts'
+import { validAutoGap } from '../modules/world/exploration.ts'
+import { CYCLE_VERSION, validCycle } from '../modules/progression/cycle.ts'
+import { ACHIEVEMENT_VERSION } from '../modules/progression/achievements.ts'
 
 export class SaveValidationError extends Error {
   readonly reason: 'invalid' | 'future'
@@ -50,6 +53,7 @@ const strings = list(text)
 const objects = list(record)
 const slots = list(nullable(text))
 const point: Check = value => record(value) && num(value.x) && num(value.y)
+  && (!('automatic' in value) || bool(value.automatic))
 const item = partial({ id: text, level: num, slot: text, rarity: text, stats: numbers, attrBonus: numbers })
 const chest = partial({ id: text, level: num, qty: num, rarity: text })
 const npc = partial({ id: text, attributes: numbers, spellIds: strings, explorerPos: point })
@@ -102,7 +106,7 @@ const stores: Record<string, Fields> = {
   },
   'incremental-idle-inventory': {
     inventory: list(item), equipment: dictionary(nullable(item)), maxSlots: num, expansions: num,
-    autoSell: partial({ enabled: bool, rarities: strings, maxLevel: num }), consumables: objects,
+    autoSell: partial({ enabled: bool, overflow: bool, rarities: strings, maxLevel: num }), consumables: objects,
     chests: list(chest), openingChest: nullable(chest), chestProgressMs: num, chestRng: validRandomState, autoOpenNextChest: bool,
     quickslots: slots, consumableAutoSlots: list(partial({ enabled: bool, threshold: num })),
     weaponProgress: dictionary(partial({ level: num, xp: num, tier: num })),
@@ -110,6 +114,11 @@ const stores: Record<string, Fields> = {
     sellMode: bool, selectedForSale: strings,
   },
   'incremental-idle-map': {
+    cycle: value => {
+      if (record(value)) assertVersion(value.version, CYCLE_VERSION)
+      if (record(value) && record(value.achievements)) assertVersion(value.achievements.version, ACHIEVEMENT_VERSION)
+      return validCycle(value)
+    },
     ...mapSnapshot, deck: list(tile), deckAccum: num, pendingXp: num, pendingGold: num,
     worldRng: validRandomState,
     fogSeed: value => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
@@ -122,7 +131,7 @@ const stores: Record<string, Fields> = {
       bossMonsterType: text, bossSpellIds: strings, snapshot: partial(mapSnapshot),
     })),
     redTowerVictoryRewards: nullable(record), tilesPlaced: num, defeatPending: bool,
-    levelOffset: num, easyTilesRemaining: num, riskMode: bool,
+    levelOffset: num, easyTilesRemaining: num, riskMode: bool, autoLevelGap: validAutoGap,
   },
   'incremental-idle-battle': {
     timeline: value => record(value) && text(value.stage) && text(value.interior) && bool(value.held)
@@ -147,6 +156,7 @@ const stores: Record<string, Fields> = {
   'incremental-idle-spells': {
     progression: progressionCursor,
     earnedWordIds: strings, wordBits: numbers, wordSand: num, wordBitCredits: num,
+    wordBitMisses: value => typeof value === 'number' && validAttribute(value) && value <= 5,
     craftedSpellIds: strings, spellSlots: slots, cooldowns: numbers, activeBuffs: objects,
     activeDebuff: nullable(record), autoSlots: list(partial({ enabled: bool, hpThreshold: num })),
   },

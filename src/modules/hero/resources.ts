@@ -24,7 +24,9 @@ function nonNegative(value: number) {
 }
 
 function lateMultiplier(level: number) {
-  return level > 50 ? Math.min(Number.MAX_VALUE, 1.05 ** (level - 50)) : 1
+  if (level <= 50) return 1
+  if (level <= 60) return 1.05 ** (level - 50)
+  return Math.min(Number.MAX_VALUE, 1.05 ** 10 * 1.03 ** (level - 60))
 }
 
 export function xpForLevel(level: number): number {

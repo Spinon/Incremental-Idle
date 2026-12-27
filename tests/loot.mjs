@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { rollEncounterReward, rollArcaneReward, towerReward } from '../src/modules/loot/encounters.ts'
+import { createMonsterXpGrant, rollEncounterReward, rollArcaneReward, towerReward } from '../src/modules/loot/encounters.ts'
+import { gainHeroXp } from '../src/modules/hero/resources.ts'
 import { deliverGoods, describeGoods } from '../src/modules/loot/delivery.ts'
 import { isUpgrade, getTargetEquipKey, optimizeLoadout, sellPrice } from '../src/modules/loot/equipment.ts'
 import { quotePurchase, tileMarketPrice } from '../src/modules/loot/market.ts'
@@ -8,6 +9,25 @@ import { generateMarketOffer, pickItemRarity } from '../src/formulas/items.ts'
 import { chestBracket, chestOpenSeconds, rollChestLoot, stackChest } from '../src/formulas/chests.ts'
 import { pickWeaponMaterialDrop } from '../src/formulas/weapons.ts'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
+
+test('monster XP tapers from six levels below the hero and skips grants at ten or more', () => {
+  const grant = createMonsterXpGrant(60, 1, xp => xp)
+  assert.deepEqual([61, 60, 55, 54, 53, 52, 51, 50, 1].map(level => grant(100, level)),
+    [100, 100, 100, 80, 60, 40, 20, 0, 0])
+  assert.equal(createMonsterXpGrant(60, 2, () => assert.fail())(100, 50), 0)
+})
+
+test('a kill and its encounter bonus use the initial level and round only after the hero bonus', () => {
+  let hero = { level: 60, xp: 671256, xpToNext: 671376, freePoints: 0 }
+  const grant = createMonsterXpGrant(hero.level, 1.5, (xp, bonus) => {
+    hero = gainHeroXp(hero, xp, bonus)
+    return hero.actual
+  })
+  assert.equal(grant(100, 54), 120)
+  assert.equal(hero.level, 61)
+  assert.equal(grant(17, 54), 20)
+  assert.equal(hero.xp, 20)
+})
 
 test('first encounters and blue towers preserve independent gold and XP rolls', () => {
   const draws = [0, 0.5]

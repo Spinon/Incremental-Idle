@@ -8,6 +8,7 @@ import { useQuestStore } from '../store/questStore'
 import { useSpellStore } from '../store/spellStore'
 import { SAVE_KEYS, SAVE_SCHEMA_VERSION } from '../core/saveSchema'
 import { assertSaveEntry } from '../core/saveValidation'
+import { restoreCycle, validCycle } from '../modules/progression/cycle'
 
 const stores = {
   hero: useHeroStore, inventory: useInventoryStore, map: useMapStore, battle: useBattleStore,
@@ -42,7 +43,9 @@ export function loadSession(data: SessionData) {
   }
   for (const key of keys) {
     const store: { setState(update: object): void } = stores[key]
-    store.setState(data[key])
+    const state = data[key]
+    if (key === 'map' && validCycle(state.cycle)) store.setState({ ...state, cycle: restoreCycle(state.cycle) })
+    else store.setState(state)
   }
   useBattleStore.setState({ encounterId: useBattleStore.getState().encounterId + 1 })
 }

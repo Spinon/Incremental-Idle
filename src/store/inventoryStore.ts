@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, immer } from './sessionStore'
-import type { Item, ItemRarity, EquipmentSlots, EquipmentKey, AutoConsumableConfig, Consumable, TreasureChest } from '../types/item'
+import type { Item, EquipmentSlots, EquipmentKey, AutoConsumableConfig, Consumable, TreasureChest } from '../types/item'
+import { useHeroStore } from './heroStore'
 import type { EquippedWeapons, WeaponHand, WeaponMaterials, WeaponProgress, WeaponType } from '../types/weapon'
 import {
   canEquipWeapon,
@@ -12,7 +13,9 @@ import {
 } from '../formulas/weapons'
 import { forgeWeapon, grantWeaponXp } from '../modules/loot/weapons'
 import { stackChest } from '../formulas/chests'
-import { getTargetEquipKey, isUpgrade, optimizeLoadout, sellPrice } from '../modules/loot/equipment'
+import {
+  getTargetEquipKey, isUpgrade, matchesAutoSell, optimizeLoadout, overflowSaleIndex, sellPrice, type AutoSellConfig,
+} from '../modules/loot/equipment'
 import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
 import { requestCriticalCloudSave } from '../lib/cloudAutosave'
 
@@ -22,16 +25,11 @@ const EXPAND_BASE     = 50
 export const MAX_CONSUMABLES = 100
 const QUICKSLOT_COUNT = 4
 
-export { sellPrice }
-
-export interface AutoSellConfig {
-  enabled:  boolean
-  rarities: ItemRarity[]   // sell items whose rarity is in this list
-  maxLevel: number         // 0 = no level filter; else sell if level ≤ maxLevel
-}
+export { sellPrice, type AutoSellConfig }
 
 const DEFAULT_AUTO_SELL: AutoSellConfig = {
   enabled:  false,
+  overflow: false,
   rarities: ['common'],
   maxLevel: 0,
 }
@@ -60,7 +58,7 @@ interface InventoryStore {
   equippedWeapons: EquippedWeapons
   weaponMaterials: WeaponMaterials
 
-  /** Returns true if added successfully; false if inventory is full. */
+  /** Returns false if there is no room even with optional overflow auto-sell. */
   addItem(item: Item): boolean
   /** Equips an item from inventory into its natural slot (or first free acc slot). */
   equipItem(id: string): void
@@ -118,6 +116,12 @@ interface InventoryStore {
   isItemUpgrade(item: Item): boolean
 }
 
+function reconcileSale(st: Pick<InventoryStore, 'inventory' | 'selectedForSale'>) {
+  if (!st.selectedForSale.length) return
+  const available = new Set(st.inventory.map(item => item.id))
+  st.selectedForSale = st.selectedForSale.filter(id => available.delete(id))
+}
+
 export const useInventoryStore = create<InventoryStore>()(
   persist(
     immer((set, get) => ({
@@ -145,15 +149,24 @@ export const useInventoryStore = create<InventoryStore>()(
       },
 
       addItem: (item) => {
-        let added = false
+        const { inventory, maxSlots, equipment, selectedForSale, autoSell } = get()
+        let index = -1
+        let gold = 0
+        if (inventory.length >= maxSlots) {
+          // One sale cannot free a slot in an over-cap legacy bag.
+          if (inventory.length !== maxSlots) return false
+          index = overflowSaleIndex(inventory, equipment, selectedForSale, autoSell)
+          if (index < 0) return false
+          gold = sellPrice(inventory[index])
+          if (!Number.isSafeInteger(gold)) return false
+        }
         set((st) => {
-          if (st.inventory.length < st.maxSlots) {
-            st.inventory.push(item)
-            added = true
-          }
+          if (index >= 0) st.inventory.splice(index, 1)
+          st.inventory.push(item)
         })
-        if (added) requestCriticalCloudSave()
-        return added
+        if (gold > 0) useHeroStore.getState().earnGold(gold)
+        requestCriticalCloudSave()
+        return true
       },
 
       equipItem: (id) => set((st) => {
@@ -166,6 +179,7 @@ export const useInventoryStore = create<InventoryStore>()(
         st.inventory.splice(idx, 1)
         if (displaced) st.inventory.push(displaced)
         st.equipment[key] = item
+        reconcileSale(st)
       }),
 
       unequipSlot: (key) => set((st) => {
@@ -178,6 +192,7 @@ export const useInventoryStore = create<InventoryStore>()(
 
       dropItem: (id) => set((st) => {
         st.inventory = st.inventory.filter(i => i.id !== id)
+        reconcileSale(st)
       }),
 
       expandSlots: () => set((st) => {
@@ -197,9 +212,7 @@ export const useInventoryStore = create<InventoryStore>()(
         const toKeep: Item[] = []
 
         for (const item of inventory) {
-          const rarityMatch = autoSell.rarities.includes(item.rarity)
-          const levelMatch  = autoSell.maxLevel === 0 || item.level <= autoSell.maxLevel
-          if (rarityMatch && levelMatch) {
+          if (matchesAutoSell(item, autoSell)) {
             gold += sellPrice(item)
           } else {
             toKeep.push(item)
@@ -207,7 +220,10 @@ export const useInventoryStore = create<InventoryStore>()(
         }
 
         if (gold > 0) {
-          set((st) => { st.inventory = toKeep })
+          set((st) => {
+            st.inventory = toKeep
+            reconcileSale(st)
+          })
         }
         return gold
       },
@@ -240,8 +256,10 @@ export const useInventoryStore = create<InventoryStore>()(
       },
 
       assignQuickslot: (slot, id) => set((st) => {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= QUICKSLOT_COUNT) return
         // If this id is already in another slot, clear it
         if (id !== null) {
+          if (!id || !st.consumables.some(c => c.id === id)) return
           st.quickslots = st.quickslots.map((qid, i) => (i !== slot && qid === id) ? null : qid)
         }
         st.quickslots[slot] = id
@@ -377,6 +395,7 @@ export const useInventoryStore = create<InventoryStore>()(
       }),
 
       toggleSellSelection: (id) => set((st) => {
+        if (!st.sellMode || !st.inventory.some(item => item.id === id)) return
         const idx = st.selectedForSale.indexOf(id)
         if (idx === -1) st.selectedForSale.push(id)
         else st.selectedForSale.splice(idx, 1)
@@ -385,6 +404,9 @@ export const useInventoryStore = create<InventoryStore>()(
       confirmSale: () => {
         let gold = 0
         set((st) => {
+          if (!st.sellMode) return
+          reconcileSale(st)
+          if (!st.selectedForSale.length) return
           const ids = new Set(st.selectedForSale)
           for (const item of st.inventory) {
             if (ids.has(item.id)) gold += sellPrice(item)
@@ -399,6 +421,7 @@ export const useInventoryStore = create<InventoryStore>()(
       isItemUpgrade: item => isUpgrade(item, get().equipment),
       optimizeEquipment: () => set(st => {
         Object.assign(st, optimizeLoadout(st.inventory, st.equipment))
+        reconcileSale(st)
       }),
     })),
     {
@@ -409,7 +432,14 @@ export const useInventoryStore = create<InventoryStore>()(
       // mergeSave + chest-stack normalization: older saves stacked chests per
       // exact level and can exceed the MAX_CHEST_STACKS window cap.
       merge: (persisted, current) => {
-        const merged = mergeSave(persisted, current)
+        const merged = { ...mergeSave(persisted, current) }
+        // Keep the first valid binding in place without shifting per-slot auto settings.
+        const available = new Set(merged.consumables.map(c => c.id))
+        merged.quickslots = Array.from({ length: QUICKSLOT_COUNT }, (_, slot) => {
+          const id = merged.quickslots[slot]
+          return id && available.delete(id) ? id : null
+        })
+        reconcileSale(merged)
         if (Array.isArray(merged.chests) && merged.chests.length > 0) {
           const restacked: TreasureChest[] = []
           for (const chest of merged.chests) stackChest(restacked, chest)

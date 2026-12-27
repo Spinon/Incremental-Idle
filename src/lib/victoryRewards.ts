@@ -11,7 +11,7 @@ import type { MonsterRarity } from '../types/monster'
 import type { DerivedStats } from '../types/hero'
 import type { SpecialVictoryScript } from '../types/map'
 
-import { rollArcaneReward, towerReward } from '../modules/loot/encounters'
+import { createMonsterXpGrant, rollArcaneReward, towerReward } from '../modules/loot/encounters'
 import { usePartyStore } from '../store/partyStore'
 
 const RARITY_LABEL_PT: Record<string, string> = {
@@ -28,11 +28,10 @@ function rewardId(kind: 'item' | 'chest') {
   return kind + '_fight_' + useBattleStore.getState().combatRng.map(n => (n >>> 0).toString(36)).join('_')
 }
 
-type VictoryScriptHandler = (derived: DerivedStats) => boolean
+type VictoryScriptHandler = (derived: DerivedStats, grantMonsterXp: ReturnType<typeof createMonsterXpGrant>) => boolean
 
 const VICTORY_SCRIPT_HANDLERS: Record<SpecialVictoryScript, VictoryScriptHandler> = {
-  redTowerDungeonSuccess: (derived) => {
-    const gainXp = useHeroStore.getState().gainXp
+  redTowerDungeonSuccess: (derived, grantMonsterXp) => {
     const earnGold = useHeroStore.getState().earnGold
     const { enemy: defeatedEnemy, rollCombatRandom } = useBattleStore.getState()
     const level = Math.max(1, defeatedEnemy.level)
@@ -41,7 +40,7 @@ const VICTORY_SCRIPT_HANDLERS: Record<SpecialVictoryScript, VictoryScriptHandler
     const material = pickWeaponMaterialDrop(level, rollCombatRandom)
 
     earnGold(gold)
-    const actualXp = gainXp(xp, derived.xpBonus)
+    const actualXp = grantMonsterXp(xp, level)
     const itemReceived = useInventoryStore.getState().addItem(item)
     useInventoryStore.getState().addWeaponMaterial(material.tier, Math.max(1, material.count))
     useSpellStore.getState().addWordSand(wordSand)
@@ -70,11 +69,6 @@ const VICTORY_SCRIPT_HANDLERS: Record<SpecialVictoryScript, VictoryScriptHandler
   },
 }
 
-function runVictoryScript(script: SpecialVictoryScript | undefined, derived: DerivedStats): boolean {
-  if (!script) return false
-  return VICTORY_SCRIPT_HANDLERS[script]?.(derived) ?? false
-}
-
 /**
  * Everything the player earns when a battle ends in victory:
  * treasure-chest claim, quest kill hooks, tile/monster XP, weapon XP,
@@ -86,8 +80,11 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   // Mark before any reward, quest hook or notification can re-enter settlement.
   useBattleStore.setState({ rewardsClaimed: true, encounterReward: null })
   const defeatedEnemy = battle.enemy
-  const { gainXp, earnGold } = useHeroStore.getState()
+  const { level, gainXp, earnGold } = useHeroStore.getState()
+  const grantMonsterXp = createMonsterXpGrant(level, derived.xpBonus, gainXp)
   const map = useMapStore.getState()
+  map.recordProgress('victories')
+  if (defeatedEnemy.monsterVariant === 'boss') map.recordProgress('bossesDefeated')
   const rescuedNpc = map.drainNpcRecruit()
   if (rescuedNpc) usePartyStore.getState().addRecruitOffer({
     ...rescuedNpc, discoveredAt: rescuedNpc.discoveredAt || Date.now(),
@@ -98,33 +95,22 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   const gold = battle.encounterReward?.gold ?? legacy.gold
   if (gold > 0) earnGold(gold)
 
-  if (runVictoryScript(defeatedEnemy.specialVictoryScript, derived)) return true
+  const script = defeatedEnemy.specialVictoryScript
+  if (script && VICTORY_SCRIPT_HANDLERS[script]?.(derived, grantMonsterXp)) return true
 
   const { x, y } = battle.encounterOrigin ?? map.playerPos
   if (defeatedEnemy.monsterVariant === 'golden') {
     map.claimTreasureAt(x, y, battle.rollCombatRandom, rewardId('chest'))
   }
 
-  {
-    const heroLevel = useHeroStore.getState().level
-    if (defeatedEnemy.level >= heroLevel - 5) {
-      const doom = useBattleStore.getState().enemyStatuses.some(s => s.type === 'doom')
-      gainXp(Math.round(defeatedEnemy.maxHp * (doom ? 2 : 1)), derived.xpBonus)
-    }
-  }
+  const doom = battle.enemyStatuses.some(s => s.type === 'doom')
+  grantMonsterXp(Math.round(defeatedEnemy.maxHp * (doom ? 2 : 1)), defeatedEnemy.level)
 
   const tileXp = useMapStore.getState().drainXp()
   if (tileXp > 0) gainXp(tileXp, derived.xpBonus)
 
   const monsterRewards = battle.encounterReward ? [battle.encounterReward] : legacy.rewards
-  if (monsterRewards.length > 0) {
-    const heroLevel = useHeroStore.getState().level
-    for (const reward of monsterRewards) {
-      if (reward.monsterLevel >= heroLevel - 5) {
-        gainXp(reward.xp, derived.xpBonus)
-      }
-    }
-  }
+  for (const reward of monsterRewards) grantMonsterXp(reward.xp, reward.monsterLevel)
 
   // A quest level-up must not move this kill outside the XP eligibility window.
   const completed = useQuestStore.getState().applyEvent({

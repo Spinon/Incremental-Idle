@@ -1,9 +1,12 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react'
 import SettingsMenu from './SettingsMenu'
 import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { LOCAL_PLAY_KEY } from '../store/save'
-import { cn } from '../lib/utils'
+import { CloudOff, Eye, EyeOff, Gamepad2, KeyRound, LockKeyhole, LogIn, Mail, RotateCcw, X } from 'lucide-react'
+import gateCrest from '../assets/gate-crest.svg'
+import '../game-shell.css'
+import './AuthGate.css'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -17,6 +20,56 @@ function validatePassword(password: string, isEn: boolean): string | null {
     return isEn ? 'Password must have at least 6 characters.' : 'A senha precisa ter pelo menos 6 caracteres.'
   }
   return null
+}
+
+function EntryScene({ children }: { children: ReactNode }) {
+  return (
+    <div className="ii-auth">
+      <div className="ii-auth-art">
+        <div className="ii-auth-sparks" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, i) => <i key={i} />)}
+        </div>
+        <div className="ii-auth-title" aria-label="Incremental Idle" role="img">
+          <span>Incremental</span>{' '}
+          <span><i />Idle<i /></span>
+        </div>
+      </div>
+      <header className="ii-auth-tools"><SettingsMenu authOnly /></header>
+      <main>
+        <section className="ii-auth-panel">
+          <div className="ii-auth-emblem" aria-hidden="true">
+            <img src={gateCrest} width="152" height="68" alt="" />
+          </div>
+          {children}
+        </section>
+      </main>
+      <small className="ii-auth-version">v{__APP_VERSION__}</small>
+    </div>
+  )
+}
+
+function PasswordField({ label, value, onChange, busy, current, isEn }: {
+  label: string; value: string; onChange: (next: string) => void
+  busy: boolean; current?: boolean; isEn: boolean
+}) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const toggle = visible ? (isEn ? 'Hide password' : 'Ocultar senha') : (isEn ? 'Show password' : 'Mostrar senha')
+  return (
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <div className="ii-auth-input">
+        <LockKeyhole size={17} aria-hidden="true" />
+        <input id={id} type={visible ? 'text' : 'password'} value={value}
+          onChange={event => onChange(event.target.value)}
+          autoComplete={current ? 'current-password' : 'new-password'} disabled={busy} />
+        <button type="button" title={toggle} aria-label={toggle} aria-controls={id}
+          disabled={busy} onClick={() => setVisible(!visible)}>
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </div>
+  )
 }
 
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -68,19 +121,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   if (authRetry) {
     return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-5">
-        <section className="max-w-sm text-center space-y-4">
-          <h1 role="alert" className="text-xl font-bold">
-            {authRetry === 'init'
-              ? (isEn ? 'Could not verify your session.' : 'Não foi possível verificar sua sessão.')
-              : (isEn ? 'Could not finish signing in.' : 'Não foi possível concluir o login.')}
-          </h1>
-          <button type="button" disabled={busy} onClick={() => void retryAuth()}
-            className="rounded-md bg-indigo-500 px-4 py-2 text-white font-bold hover:bg-indigo-400 disabled:opacity-50">
-            {isEn ? 'Try again' : 'Tentar novamente'}
-          </button>
-        </section>
-      </main>
+      <EntryScene>
+        <h1 role="alert">
+          {authRetry === 'init'
+            ? (isEn ? 'Could not verify your session.' : 'Não foi possível verificar sua sessão.')
+            : (isEn ? 'Could not finish signing in.' : 'Não foi possível concluir o login.')}
+        </h1>
+        <button type="button" disabled={busy} onClick={() => void retryAuth()}
+          className="ii-auth-primary">
+          <RotateCcw size={18} />
+          {isEn ? 'Try again' : 'Tentar novamente'}
+        </button>
+      </EntryScene>
     )
   }
 
@@ -158,192 +210,101 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     window.location.reload()
   }
 
+  const heading = isSignUp ? (isEn ? 'Create account' : 'Criar conta')
+    : isRecoveryRequest || isRecoveryVerify ? (isEn ? 'Recover password' : 'Recuperar senha')
+    : isPasswordReset ? (isEn ? 'Change password' : 'Alterar senha')
+    : (isEn ? 'Welcome back' : 'Boas-vindas')
+  const hint = isSignUp ? (isEn ? 'Save your progress in the cloud.' : 'Salve seu progresso na nuvem.')
+    : isRecoveryRequest ? (isEn ? 'Enter your account email to receive a code.' : 'Informe o e-mail da sua conta para receber um código.')
+    : isRecoveryVerify ? (isEn ? 'Enter the code sent to your email.' : 'Digite o código enviado para o seu e-mail.')
+    : isPasswordReset ? (isEn ? 'Choose a new password to continue.' : 'Escolha uma nova senha para continuar.')
+    : (isEn ? 'Sign in to sync your progress.' : 'Entre para sincronizar seu progresso.')
+  const submit = mode === 'sign-in' ? (isEn ? 'Sign in' : 'Entrar')
+    : isRecoveryRequest ? (isEn ? 'Send code' : 'Enviar código')
+    : isRecoveryVerify ? (isEn ? 'Confirm code' : 'Confirmar código')
+    : isPasswordReset ? (isEn ? 'Update password' : 'Atualizar senha')
+    : heading
+  const message = localError ?? cloudError ?? (cloudConfigured ? cloudMessage : null)
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      <header className="border-b border-slate-200 dark:border-slate-800 px-6 py-3 flex items-center gap-3">
-        <span className="text-indigo-600 dark:text-indigo-400 font-black text-lg tracking-tight">
-          INCREMENTAL IDLE
-        </span>
-        <span className="text-slate-300 dark:text-slate-700">|</span>
-        <span className="text-slate-400 dark:text-slate-500 text-sm">
-          {isEn ? 'Version' : 'Versão'} v{__APP_VERSION__}
-        </span>
-        <div className="ml-auto">
-          <SettingsMenu authOnly />
-        </div>
-      </header>
+    <EntryScene>
+      <h1>{heading}</h1>
+      <p className="ii-auth-hint">{hint}</p>
+      <form onSubmit={handleSubmit} aria-busy={busy} key={mode}>
+        {!cloudConfigured && (
+          <p className="ii-auth-warning" role="status">
+            <CloudOff size={18} />
+            {isEn ? 'Cloud sign-in unavailable.' : 'Acesso à nuvem indisponível.'}
+          </p>
+        )}
 
-      <main className="min-h-[calc(100vh-57px)] flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl shadow-black/10 dark:shadow-black/40">
-          <div className="relative border-b border-slate-200 dark:border-slate-800 px-6 py-5 pr-32">
-            <button
-              type="button"
-              onClick={handleLocalPlay}
-              className="absolute right-4 top-4 rounded-md border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              {isEn ? 'Play local' : 'Jogar local'}
-            </button>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-500 dark:text-indigo-300">
-              Incremental Idle
-            </p>
-            <h1 className="mt-2 text-2xl font-black tracking-tight">
-              {isSignUp
-                ? (isEn ? 'Create account' : 'Criar conta')
-                : isRecoveryRequest || isRecoveryVerify
-                  ? (isEn ? 'Recover password' : 'Recuperar senha')
-                  : isPasswordReset
-                    ? (isEn ? 'Change password' : 'Alterar senha')
-                    : (isEn ? 'Sign in' : 'Entrar')}
-            </h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-              {isSignUp
-                ? (isEn ? 'Create an account to save your progress in the cloud.' : 'Crie uma conta para salvar seu progresso na nuvem.')
-                : isRecoveryRequest
-                  ? (isEn ? 'Enter your account email to receive a code.' : 'Informe o e-mail da sua conta para receber um código.')
-                  : isRecoveryVerify
-                    ? (isEn ? 'Enter the code sent to your email.' : 'Digite o código enviado para o seu e-mail.')
-                    : isPasswordReset
-                      ? (isEn ? 'Choose a new password to continue.' : 'Escolha uma nova senha para continuar.')
-                      : (isEn ? 'Sign in to load your save and sync cloud progress.' : 'Faça login para carregar seu save local e sincronizar a nuvem.')}
-            </p>
+        {!isPasswordReset && (
+          <div>
+            <label htmlFor="ii-email">E-mail</label>
+            <div className="ii-auth-input">
+              <Mail size={17} aria-hidden="true" />
+              <input id="ii-email" type="email" value={email} autoComplete="email"
+                onChange={event => setEmail(event.target.value)} disabled={busy || isRecoveryVerify} />
+            </div>
           </div>
+        )}
 
-          <form onSubmit={handleSubmit} className="px-6 py-5 flex flex-col gap-4">
-            {!cloudConfigured && (
-              <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-700 dark:text-amber-200">
-                {isEn ? 'Supabase is not configured in this build.' : 'Supabase não configurado neste build.'}
-              </div>
-            )}
+        {(mode === 'sign-in' || isSignUp || isPasswordReset) && (
+          <PasswordField isEn={isEn} busy={busy} current={mode === 'sign-in'}
+            label={isPasswordReset ? (isEn ? 'New password' : 'Nova senha') : (isEn ? 'Password' : 'Senha')}
+            value={password} onChange={setPassword} />
+        )}
+        {(isSignUp || isPasswordReset) && (
+          <PasswordField isEn={isEn} busy={busy} label={isEn ? 'Confirm password' : 'Confirmar senha'}
+            value={confirmPassword} onChange={setConfirmPassword} />
+        )}
 
-            {!isPasswordReset && (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">E-mail</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  autoComplete="email"
-                  disabled={busy || isRecoveryVerify}
-                  className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
-                />
-              </label>
-            )}
+        {isRecoveryVerify && (
+          <div>
+            <label htmlFor="ii-code">{isEn ? 'Code' : 'Código'}</label>
+            <div className="ii-auth-input">
+              <KeyRound size={17} aria-hidden="true" />
+              <input id="ii-code" type="text" inputMode="numeric" autoComplete="one-time-code"
+                value={recoveryCode} onChange={event => setRecoveryCode(event.target.value)} disabled={busy} />
+            </div>
+          </div>
+        )}
 
-            {(mode === 'sign-in' || mode === 'sign-up') && (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{isEn ? 'Password' : 'Senha'}</span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-                  disabled={busy}
-                  className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
-                />
-              </label>
-            )}
+        {mode === 'sign-in' && (
+          <button type="button" className="ii-auth-forgot" onClick={() => switchMode('password-recovery-request')}>
+            {isEn ? 'Forgot password?' : 'Esqueci a senha'}
+          </button>
+        )}
 
-            {(isSignUp || isPasswordReset) && (
-              <>
-                {isPasswordReset && (
-                  <label className="flex flex-col gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{isEn ? 'New password' : 'Nova senha'}</span>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete="new-password"
-                      disabled={busy}
-                      className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
-                    />
-                  </label>
-                )}
-                <label className="flex flex-col gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{isEn ? 'Confirm password' : 'Confirmar senha'}</span>
-                  <input
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    autoComplete="new-password"
-                    disabled={busy}
-                    className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
-                  />
-                </label>
-              </>
-            )}
-
-            {isRecoveryVerify && (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{isEn ? 'Code' : 'Código'}</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={recoveryCode}
-                  onChange={(event) => setRecoveryCode(event.target.value)}
-                  disabled={busy}
-                  className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-indigo-400"
-                />
-              </label>
-            )}
-
-            {(localError || cloudError || cloudMessage) && (
-              <button
-                type="button"
-                onClick={() => { setLocalError(null); clearCloudMessage() }}
-                className={cn(
-                  'rounded-md border px-3 py-2 text-left text-xs leading-5',
-                  localError || cloudError
-                    ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-200'
-                    : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/40 text-slate-500 dark:text-slate-300',
-                )}
-              >
-                {localError ?? cloudError ?? cloudMessage}
-              </button>
-            )}
-
-            <button
-              type="submit"
-              disabled={busy || !cloudConfigured}
-              className="rounded-md bg-indigo-500 px-4 py-2.5 text-sm font-black text-white transition-colors hover:bg-indigo-400 disabled:opacity-40"
-            >
-              {busy
-                ? (isEn ? 'Please wait...' : 'Aguarde...')
-                : isSignUp
-                  ? (isEn ? 'Create account' : 'Criar conta')
-                  : isRecoveryRequest
-                    ? (isEn ? 'Send code' : 'Enviar código')
-                    : isRecoveryVerify
-                      ? (isEn ? 'Confirm code' : 'Confirmar código')
-                      : isPasswordReset
-                        ? (isEn ? 'Update password' : 'Atualizar senha')
-                        : (isEn ? 'Sign in' : 'Entrar')}
+        {message && (
+          <div role={localError || cloudError ? 'alert' : 'status'}>
+            <button className="ii-auth-message" type="button"
+              onClick={() => { setLocalError(null); clearCloudMessage() }}>
+              {message}<X size={16} aria-hidden="true" />
             </button>
+          </div>
+        )}
 
-            {!isPasswordReset && (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => switchMode(mode === 'sign-up' ? 'sign-in' : 'sign-up')}
-                  className="rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  {mode === 'sign-up'
-                    ? (isEn ? 'I have an account' : 'Já tenho conta')
-                    : (isEn ? 'Create account' : 'Criar conta')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode(mode.startsWith('password-recovery') ? 'sign-in' : 'password-recovery-request')}
-                  className="rounded-md border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  {mode.startsWith('password-recovery')
-                    ? (isEn ? 'Back' : 'Voltar')
-                    : (isEn ? 'Forgot password' : 'Esqueci a senha')}
-                </button>
-              </div>
-            )}
-          </form>
-        </div>
-      </main>
-    </div>
+        <button type="submit" className="ii-auth-primary" disabled={busy || !cloudConfigured}>
+          <LogIn size={18} aria-hidden="true" />
+          {busy ? (isEn ? 'Please wait...' : 'Aguarde...') : submit}
+        </button>
+
+        {!isPasswordReset && (
+          <div className="ii-auth-links">
+            {mode === 'sign-in' && (isEn ? 'New here? ' : 'Ainda não tem conta? ')}
+            {isSignUp && (isEn ? 'Already have an account? ' : 'Já tem conta? ')}
+            <button type="button" onClick={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}>
+              {isRecoveryRequest || isRecoveryVerify ? (isEn ? 'Back to sign in' : 'Voltar para o login')
+                : isSignUp ? (isEn ? 'Sign in' : 'Entrar') : (isEn ? 'Create account' : 'Criar conta')}
+            </button>
+          </div>
+        )}
+      </form>
+      <div className="ii-auth-divider">{isEn ? 'or' : 'ou'}</div>
+      <button type="button" className="ii-auth-local" onClick={handleLocalPlay}>
+        <Gamepad2 size={23} aria-hidden="true" />{isEn ? 'Play local' : 'Jogar local'}
+      </button>
+    </EntryScene>
   )
 }

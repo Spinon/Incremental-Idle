@@ -19,15 +19,15 @@ async function ready(page) {
   })
 }
 
-async function setup(page, url) {
+async function setup(page, url, mapState = {}) {
   await page.clock.install()
-  await page.addInitScript(() => {
+  await page.addInitScript(mapState => {
     if (localStorage['incremental-idle-local-play']) return
     localStorage['incremental-idle-local-play'] = '1'
     const seed = (key, state) => { localStorage['incremental-idle-' + key] = JSON.stringify({ version: 2, state }) }
     seed('battle', { speed: 0 })
-    seed('map', { scene: 'map', autoExplore: 'manual' })
-  })
+    seed('map', { scene: 'map', autoExplore: 'manual', ...mapState })
+  }, mapState)
   await page.goto(url)
   await ready(page)
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1200))
@@ -138,6 +138,11 @@ export async function testWorldOrigin(page, url) {
     rewardsUnchanged: true, manaSpent: true, onCooldown: true,
   }, 'a successful teleport must flee before the destination encounter starts')
 
+  const victories = () => page.evaluate(() => {
+    const { journey, existence, lifetime } = window.world.map.getState().cycle
+    return [journey.victories, existence.victories, lifetime.victories]
+  })
+  const expectedVictories = (await victories()).map(count => count + 1)
   const victory = await page.evaluate(() => {
     const { map, battle, settle, flushLocalSave } = window.world
     map.getState().processMarketExitTile() // Same tile entry used by the next game-loop tick.
@@ -150,6 +155,7 @@ export async function testWorldOrigin(page, url) {
   assert.deepEqual(victory, {
     phase: 'idle', encounterOrigin: { x: 1, y: 0 }, enemyLevel: 2, paid: [true, false],
   }, 'the destination starts and settles its own encounter')
+  assert.deepEqual(await victories(), expectedVictories, 'duplicate settlement counts only one hero victory')
 
   const readChests = () => page.evaluate(() => {
     const { map } = window.world
@@ -173,6 +179,49 @@ export async function testWorldOrigin(page, url) {
   })
   assert.deepEqual(retry, [false, 'idle', { x: 0, y: 0 }, 'golden', 0],
     'the origin can be retried after reload without awarding discovery XP again')
+  assert.deepEqual(await page.evaluate(() => {
+    const { journey } = window.world.map.getState().cycle
+    return [journey.tilesExplored, journey.escapes, journey.victories]
+  }), [1, 1, 1], 'returning to the origin is not a second discovery')
+  assert.deepEqual(await victories(), expectedVictories, 'reload and retry must not count the victory again')
+}
+
+export async function testAutoGap(page, url) {
+  await setup(page, url, { autoExplore: 'full', riskMode: true })
+  const result = await page.evaluate(() => {
+    const { map, cell, flushLocalSave } = window.world
+    const current = map.getState
+    const old = current().autoLevelGap
+    const origin = cell(0, 'empty')
+    map.setState({ grid: { '0,0': origin }, deck: [{ ...cell(1, 'empty'), level: 12 }] })
+    current().setAutoLevelGap(1)
+    const blocked = [current().tryAutoPlace(10), current().canAutoPlace(), current().deck.length]
+    current().setAutoLevelGap(2)
+    const placed = current().tryAutoPlace(10)
+    current().setAutoLevelGap(0)
+    current().moveOneStep(10)
+    const stopped = current().playerPos.x
+    const middle = { ...cell(1, 'empty'), connections: ['W', 'E'] }
+    map.setState({ grid: { '0,0': origin, '1,0': middle, '2,0': { ...cell(2, 'empty', false), level: 12 } } })
+    current().setAutoLevelGap(2)
+    current().moveOneStep(10)
+    const target = current().destination?.x
+    current().setAutoLevelGap(1)
+    const cleared = current().destination === null
+    current().setDestination(2, 0)
+    current().setAutoLevelGap(0)
+    current().moveOneStep(10)
+    const manual = current().playerPos.x
+    current().setAutoLevelGap(3)
+    current().resetMap(10)
+    flushLocalSave()
+    return { old, blocked, placed, stopped, target, cleared, manual }
+  })
+  assert.deepEqual(result, { old: null, blocked: [false, true, 1], placed: true, stopped: 0,
+    target: 2, cleared: true, manual: 2 })
+  await page.reload()
+  await ready(page)
+  assert.equal(await page.evaluate(() => window.world.map.getState().autoLevelGap), 3)
 }
 
 export async function testWorldPlacement(page, url) {
@@ -182,10 +231,13 @@ export async function testWorldPlacement(page, url) {
     const tile = cell(1, 'market')
     map.setState({ deck: [tile], sightedCells: { '1,0': { type: 'redTower' } } })
     const before = map.getState().worldRng
+    const initial = structuredClone(map.getState().cycle)
     const invalid = map.getState().placeTile(tile.id, 0, 1)
     const valid = map.getState().placeTile(tile.id, 1, 0)
     const { worldRng, grid, deck, sightedCells } = map.getState()
+    const beforeReset = structuredClone(map.getState().cycle)
     map.getState().resetMap(12)
+    const restarted = structuredClone(map.getState().cycle)
     map.getState().tickMap(60000, 1, 5, 100, 12)
     const reset = map.getState()
     map.getState().tickMap(60000, 1, 5, 100, 12)
@@ -195,8 +247,29 @@ export async function testWorldPlacement(page, url) {
     map.getState().tickMap(0, 1, 5, 6500, 12)
     const expanded = Object.keys(map.getState().sightedCells).length
     const placed = map.getState().tryAutoPlace(12)
-    return [unchanged, full.deck.length, expanded, placed, invalid, valid, grid['1,0'].content.type, deck.length, '1,0' in sightedCells,
-      worldRng === before, reset.deck.map(t => t.level), Object.keys(reset.sightedCells).length]
+    return { initial, beforeReset, restarted, placement: [unchanged, full.deck.length, expanded, placed, invalid, valid,
+      grid['1,0'].content.type, deck.length, '1,0' in sightedCells, worldRng === before,
+      reset.deck.map(t => t.level), Object.keys(reset.sightedCells).length] }
   })
-  assert.deepEqual(result, [true, 5, 1224, true, false, true, 'redTower', 0, false, true, [7, 7, 7, 7], 120])
+  const { initial, beforeReset, restarted, placement } = result
+  assert.deepEqual(placement, [true, 5, 1224, true, false, true, 'redTower', 0, false, true, [7, 7, 7, 7], 120])
+  assert.equal(beforeReset.journey.tilesPlaced, initial.journey.tilesPlaced + 1, 'only valid placement counts')
+  assert.deepEqual(restarted.journey, initial.journey, 'manual reset clears the journey')
+  assert.deepEqual(await page.evaluate(async () => {
+    const { useSpellStore: spells } = await import('/src/store/spellStore.ts')
+    const { useMapStore: map } = await import('/src/store/mapStore.ts')
+    const craft = () => spells.getState().createSpellFromWords('ignis', 'sagitta')
+    spells.setState({ earnedWordIds: ['ignis', 'sagitta'], wordSand: 0, craftedSpellIds: [] })
+    const denied = craft()
+    spells.getState().addWordSand(1000000)
+    return [denied, craft(), craft(), map.getState().cycle.journey.spellsCreated]
+  }), [false, true, true, 1], 'denied and repeated crafts never count twice')
+  for (const scope of ['existence', 'lifetime']) {
+    assert.equal(beforeReset[scope].tilesPlaced, initial[scope].tilesPlaced + 1)
+    assert.equal(restarted[scope].tilesPlaced, beforeReset[scope].tilesPlaced)
+    assert.equal(restarted[scope].journeysEnded, initial[scope].journeysEnded + 1)
+    assert.equal(restarted[scope].manualResets, initial[scope].manualResets + 1)
+    assert.equal(restarted[scope].stuckResets, initial[scope].stuckResets)
+    assert.equal(restarted[scope].defeats, initial[scope].defeats)
+  }
 }

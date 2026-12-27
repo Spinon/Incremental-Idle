@@ -1,5 +1,42 @@
 import assert from 'node:assert/strict'
 
+// Measure the actual painted pixels, not the transparent sprite boxes.
+async function checkGround(page, mini = false) {
+  const errors = await page.evaluate(async mini => {
+    const arena = document.querySelector(mini ? '.mini-arena' : '.ii-arena')
+    const bounds = arena.getBoundingClientRect()
+    const floor = bounds.top + arena.clientTop + arena.clientHeight * 220 / 256
+    const hero = arena.querySelector('[aria-label="Hero"] > span')
+    const enemy = arena.querySelector(mini ? '.mini-enemy [aria-label] > :first-child'
+      : '.ii-enemy .ii-unit [aria-label] > :first-child')
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const ctx = canvas.getContext('2d')
+    const errors = []
+    for (const sprite of [hero, enemy]) {
+      const style = getComputedStyle(sprite)
+      const image = new Image()
+      image.src = sprite.src || style.backgroundImage.slice(5, -2)
+      await image.decode()
+      const row = Math.round((image.height - 128) * parseFloat(style.backgroundPositionY) / 100)
+      ctx.clearRect(0, 0, 128, 128)
+      ctx.drawImage(image, 0, row, 128, 128, 0, 0, 128, 128)
+      const pixels = ctx.getImageData(0, 0, 128, 128).data
+      const r = sprite.getBoundingClientRect()
+      for (let y = 127; y >= 0; y--) {
+        let solid = 0
+        for (let x = 0; x < 128; x++) if (pixels[(128 * y + x) * 4 + 3] > 120) solid++
+        if (solid < 2) continue
+        errors.push(Math.abs(floor - (r.top + (y + 1) * r.height / 128)))
+        break
+      }
+    }
+    return errors
+  }, mini)
+  assert.equal(errors.length, 2)
+  assert.ok(Math.max(...errors) <= 1.5, 'sprites off the grass by ' + errors.join(', ') + ' px')
+}
+
 export async function testHero(page, url) {
   await page.addInitScript(() => {
     if (localStorage['incremental-idle-local-play']) return
@@ -23,7 +60,15 @@ export async function testHero(page, url) {
   })
   const hero = () => page.evaluate(() => JSON.parse(localStorage['incremental-idle-hero']).state)
   const refund = price => page.getByTitle('Recuperar ponto de Força por ' + price + ' de ouro', { exact: true })
+  const openSheet = async () => {
+    await page.locator('#ii-open-hero').click()
+    await page.locator('#ii-hero-sheet:modal').waitFor()
+    assert.equal(await page.locator('.ih-compact button[title^="Recuperar ponto"]').count(), 0)
+  }
   await page.goto(url)
+  await page.locator('.ii-arena').waitFor()
+  await checkGround(page)
+  await openSheet()
   await page.getByTitle('Recuperar ponto de Força usando um crédito').click()
   await refund(290).click()
   const first = await hero()
@@ -37,6 +82,7 @@ export async function testHero(page, url) {
     useHeroStore.getState().applyPreset('explorer')
   })
   await page.reload()
+  await openSheet()
   await refund(363).click()
   await refund(458).click()
   const batch = await hero()
@@ -53,7 +99,9 @@ export async function testHero(page, url) {
   assert.equal((await hero()).paidRefunds, 0)
   assert.equal((await hero()).level, 11)
   await page.reload()
+  await openSheet()
   await refund(315).waitFor()
+  await page.keyboard.press('Escape')
   assert.equal((await hero()).paidRefunds, 0)
   await page.evaluate(async () => {
     const { useHeroStore } = await import('/src/store/heroStore.ts')
@@ -61,6 +109,7 @@ export async function testHero(page, url) {
   })
   const cast = page.locator('button[title^="[5] "][title*="12 mana"]')
   await cast.first().waitFor()
+  const glyph = await cast.first().locator('.sb-spell-icon').evaluate(el => el.outerHTML)
   assert.equal(await cast.first().isEnabled(), true)
   await page.evaluate(async () => {
     const { useHeroStore: hero } = await import('/src/store/heroStore.ts')
@@ -84,6 +133,8 @@ export async function testHero(page, url) {
   assert.equal(await page.locator('#battle-panel').count(), 0)
   const miniSpell = page.locator('#mini-battle-player').locator(efficient)
   await miniSpell.waitFor()
+  await checkGround(page, true)
+  assert.equal(await miniSpell.locator('.sb-spell-icon').evaluate(el => el.outerHTML), glyph)
   assert.equal(await miniSpell.isEnabled(), true)
   await miniSpell.click()
   assert.equal((await hero()).mana, 0)
@@ -96,8 +147,11 @@ export async function testHero(page, url) {
     useSettingsStore.setState({ lang: 'en' })
     useUIStore.getState().setActiveTab('battle')
   })
+  await openSheet()
   await page.getByTitle('Refund Strength for 315 gold', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
   const arenaSpell = page.locator('#battle-panel').locator(efficient)
+  await checkGround(page)
   assert.equal(await arenaSpell.isDisabled(), true)
   assert.match(await arenaSpell.getAttribute('title'), /3 left/)
   await page.locator('#hero-panel [title*="Party:"][title*="Weapons:"]').first().waitFor()

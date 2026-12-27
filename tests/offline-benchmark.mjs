@@ -13,12 +13,13 @@ const savedAt = Date.UTC(2026, 0, 1, 12)
 const heartbeatMs = 16
 const scenarios = ['simple', 'advanced']
 const durations = [1, 4, 8, 24]
-// Pre-batching reference, from the Worker response before the live clock restarts.
+// Unbatched Worker reference before the live clock restarts. Full remeasured
+// after BAL-01 with 432000 fixed ticks; dungeon retains its original baseline.
 const reference24h = {
   full: {
-    battles: 6462, level: 86, xp: 85613, gold: 55359, sand: 101461.6772,
-    combat: [1276677372, -2095649356, 99542421, -359968215],
-    world: [1349228699, 19086141, 1135127702, 321752169],
+    battles: 6558, level: 86, xp: 2507202, gold: 61262, sand: 102686.1504,
+    combat: [-1255873734, 1086999994, -1845958341, -1394718657],
+    world: [-888858296, 289269601, -1140427067, 2086912339],
   },
   dungeon: {
     battles: 14818, level: 85, xp: 46, gold: 0, sand: 100656,

@@ -129,6 +129,8 @@ test('level cap blocks unexplored tiles only; manual paths may cross them', () =
   assert.deepEqual(findNearestUnexplored(grid, origin), point(1, 0))
   assert.deepEqual(findNearestUnexplored(grid, origin, 10), point(-2, 0))
   assert.equal(findNearestUnexplored(grid, origin, 9), null)
+  assert.equal(findNextStep(grid, origin, point(2, 0), 10), null)
+  assert.deepEqual(findNextStep(grid, origin, point(-2, 0), 10), point(-1, 0))
   assert.deepEqual(findNextStep(grid, origin, point(2, 0)), point(1, 0))
 })
 

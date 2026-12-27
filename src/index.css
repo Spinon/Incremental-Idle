@@ -15,7 +15,6 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .arena-bg .arena-forest-frame:first-child { opacity: 1; }
 }
 
 /* ── Battle arena backgrounds (theme-aware) ──────────────── */
@@ -31,22 +30,37 @@
 }
 
 .arena-bg--forest {
-  background-color: #07140f;
   image-rendering: pixelated;
-}
-
-.dark .arena-bg--forest {
-  background-color: #07140f;
 }
 
 .arena-forest-frame {
   position: absolute;
   inset: 0;
+  /* Give each transparent PNG the arena sky, not the previous frame's branches. */
+  background-image: inherit;
+}
+
+.arena-forest-frame[data-ready="false"] {
+  background-image: linear-gradient(#213e35, #476758 60%, #263f2b 86%, #382e21);
+}
+
+.arena-forest-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--forest-image);
   background-position: center bottom;
   background-repeat: repeat-x;
   background-size: auto 100%;
   image-rendering: pixelated;
+}
+
+/* Frame 000 stays painted underneath the eight delayed frames. */
+.arena-forest-frame ~ .arena-forest-frame {
   opacity: 0;
+}
+
+.arena-forest-frame ~ .arena-forest-frame[data-ready="true"] {
   animation: forest-frame-cycle 1.89s steps(1) infinite;
 }
 
@@ -62,8 +76,8 @@
 }
 
 @keyframes forest-frame-cycle {
-  0%, 11.1% { opacity: 1; }
-  11.2%, 100% { opacity: 0; }
+  0% { opacity: 1; }
+  11.111111%, 100% { opacity: 0; }
 }
 
 /* Subtle vignette */

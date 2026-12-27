@@ -7,12 +7,12 @@ efeito de atualizar a fila.
 
 ## Próximas prioridades DEV
 
-As três primeiras etapas independem da ART e têm precedência sobre as integrações visuais.
+As três primeiras etapas independem da ART. A consolidação aprovada de UI-ART-01 avançou em paralelo.
 
 1. **Consolidar a branch DEV e validar [QA-01](docs/fila/QA-01.md) no GitHub.** Conferir os arquivos necessários em checkout limpo e registrar o resultado do QA remoto no PR de `codex/ii-modular`, com referência ao commit correspondente. Sem deploy.
-2. **Revisar o balanceamento com [BAL-01](docs/fila/BAL-01.md).** A fazer: propor metas para progressão após o nível 50, economia, ganhos offline e armas de duas mãos. Comparar cenários com as mesmas seeds e apresentar os resultados antes de alterar bônus, XP ou curvas.
-3. **FUTURE-01 · Planejar a próxima expansão.** A fazer: comparar biomas, chefes, prestígio, coleções e temporadas. Recomendar uma primeira entrega com valor para o jogador, dependências, impacto nos saves, migração e reversão. Implementação sujeita a aprovação separada.
-4. **Integrar a interface por entregas liberadas.** Primeira prioridade do [bloco dependente da ART](#fim-da-fila-dev--dependências-da-art). Não esperar a conclusão de toda a arte para integrar uma parte já autorizada.
+2. **[BAL-01](docs/fila/BAL-01.md) aplicado em DEV.** Limite de exploração escolhido pelo jogador, sem trocar peças bloqueadas. Curva de XP, fragmentos, mercado de peças e venda opcional revistos. Acompanhar descarte e comparar armas com magias antes de qualquer nova alteração.
+3. **[FUTURE-01 · Conquistas, torres e andares](docs/fila/FUTURE-01.md).** [BAL-02](docs/fila/FUTURE-01.md#bal-02--xp-acumulado) concluído sem alterar a curva. [CYCLE-01 e STATS-01](docs/fila/FUTURE-01.md#ciclos-e-estatísticas), [ACH-01 e ACH-02](docs/fila/FUTURE-01.md#motor-de-conquistas) e [ACH-03](docs/fila/FUTURE-01.md#menu-de-conquistas) implementados em DEV. Próximo: WORLD-02 (andares independentes da mesma jornada). Primeira expansão de mundo recomendada: Torre Branca e Deserto. Implementação sujeita a aprovação separada.
+4. **[UI-ART-01](docs/fila/UI-ART-01.md) integrada na DEV local.** Navegação, arena, ficha, painéis, interiores, tiles da grade e do deck e marcador do herói integrados. Slider BAL-01 mantido; oitava aba ativa com ACH-03. Personagens modulares e novas animações de cenário seguem no [bloco dependente da ART](#fim-da-fila-dev--dependências-da-art).
 
 ## Estado técnico atual
 
@@ -38,8 +38,8 @@ compartilhados. [GAME-01](docs/fila/GAME-01.md): relógio da sessão compartilha
 com seis cenários iniciais, dois limites de recursos, dois controles de
 bloqueio da dungeon e nove jornadas de 10 min.
 [LOOT](docs/fila/LOOT.md): recompensas, inventário, mercados e forja validados
-localmente. [BAL-01](docs/fila/BAL-01.md): 36 prévias locais. Bônus e XP
-por mão preservados; limites exploratórios não autorizam alteração de curvas.
+localmente. [BAL-01](docs/fila/BAL-01.md): controles de progressão e
+exploração repetidos após as alterações. Bônus e XP por mão preservados.
 [HERO](docs/fila/HERO.md): atributos e recursos integrados, custos efetivos
 e reembolsos progressivos por nível validados localmente.
 [CORE](docs/fila/CORE.md) e [SAVE](docs/fila/SAVE.md): progressão de areia,
@@ -129,7 +129,7 @@ até decisão explícita. Não misturar refatoração de regras com o visual.
 | --- | --- | --- |
 | [QA-01](docs/fila/QA-01.md) | Validado localmente | Perfil completo: 10 etapas, 225 unitários, 67 verificações de integração e 12 cenários de diálogos. Consultar o check QA no PR para a execução remota do commit. |
 | [DEVTOOLS](docs/fila/DEVTOOLS.md) | Validado localmente | Comandos locais para cinco inspetores, consultas e testes. 222 testes aprovados em `npm test`. Build Pages e testes de navegador de PERF-02 aprovados em PT/EN. |
-| [CONTENT](docs/fila/CONTENT.md) | Validado localmente | Validação de 24 palavras, 126 magias, 6 monstros, 5 classes e 8 regras de fog. Consultas por ID e par, referências e efeitos de entrada. |
+| [CONTENT](docs/fila/CONTENT.md) | Validado localmente | Validação de 24 palavras, 126 magias, 6 monstros, 5 classes, 8 regras de fog e 18 conquistas. Consultas por ID e par, referências e efeitos de entrada. |
 
 ### Critérios incorporados aos módulos
 
@@ -145,7 +145,7 @@ aceite, mesmo quando exige mais de um módulo.
 | [PERF-01](docs/fila/PERF-01.md) | Alta | SAVE, validado localmente | Grade de 1.024 casas em 10 s: 10 → 2 mapas completos, 40 → 42 escritas com relógio, diário 78% menor em volume acumulado. Quedas: último lote restaurado, 1 s pendente nas duas amostras. |
 | [PERF-02](docs/fila/PERF-02.md) | Média | CORE → UI, validado localmente | Após CONTENT: entrada 521.928 bytes, batalha 894.387 de 900.000. Navegação sob demanda e falha de carregamento testadas. |
 | [UX-01](docs/fila/UX-01.md) | Alta | UI atual, parcial | Teclado, foco, nomes, movimento reduzido e diálogos em PT/EN no desktop e celular emulado. Validar com leitor de tela real e aparelho físico. Repetir após integração visual. |
-| [BAL-01](docs/fila/BAL-01.md) | Média | QA, medido localmente | Progressão após nível 50, tempo por vitória, ganhos offline, recursos e duas mãos (75% + 55%) versus armas independentes. Definir metas e limites antes de alterar curvas. Abandono e uso real do offline exigem decisão separada sobre coleta; não inferir comportamento de jogadores com simulações. |
+| [BAL-01](docs/fila/BAL-01.md) | Média | Implementado em DEV | Limite relativo da exploração, progressão após 60, XP de inimigos fracos, proteção de fragmentos, preços e mochila cheia. Duas mãos (75% + 55%) preservadas. Simulações sintéticas, sem coleta de uso real. |
 
 **GAME-02: regressões por módulo**
 
@@ -173,7 +173,7 @@ de cada item. Nenhuma dependência de arte bloqueia GAME-01, OFFLINE-01 ou QA t�
 
 As fichas de integração e referências a prévias locais ficam em `docs/fila/<ID>.md` no ambiente de trabalho, fora do pacote técnico.
 
-- **Interface e cenários primeiro:** UI-ART-01. Integrar por versão, com materiais disponíveis e autorização específica para a DEV. Preservar o trabalho local no checkout principal. A cada integração, repetir UX-01 e QA visual nos fluxos alterados.
+- **UI-ART-01 · Continuação:** aguardar aprovação das animações ART-018. Antes de alterar a memória da névoa, confirmar a regra da seleção. Preservar a integração já validada e repetir UX-01 nos fluxos alterados.
 - TOOL-ART-01 · Editor de sprites e animação 2D. Arquitetura modular aprovada na ART. Começar pelo núcleo e pela spritesheet de ataque. Exigir cobertura por Codex e ChatGPT conectado em cada módulo.
 - UI-ART-02 · Herói modular e UI-ART-03 · Magias: integrar conforme cada entrega for liberada, com os mesmos critérios de autorização e QA.
 - **UX-02 · Proposta, sem autorização de execução.** Após estabilizar a UI e UX-01, testar a primeira sessão e identificar onde o jogador perde o próximo objetivo. Propor introdução, feedback e metas de médio prazo com base nesses pontos.

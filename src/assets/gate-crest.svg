@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 152 68">
+  <defs>
+    <linearGradient id="trim" x2="0" y2="1">
+      <stop stop-color="#fff6bf"/>
+      <stop offset=".45" stop-color="#f8c768"/>
+      <stop offset=".75" stop-color="#b46626"/>
+      <stop offset="1" stop-color="#ffde8c"/>
+    </linearGradient>
+    <g id="wing" transform="translate(0 13) scale(.867)">
+      <path fill="#e6aa52" d="M1 2 58 12 57 21 14 13ZM12 16 56 24 56 31 24 25ZM25 29 56 34 58 42 37 38Z"/>
+      <path fill="#fff1bd" d="m1 2 57 10v2L5 6Zm11 14 44 8v2l-41-7Zm13 13 31 5v2l-28-4Z"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(152 0) scale(-1 1)"/>
+  <g transform="translate(46 0) scale(.938)">
+    <path fill="url(#trim)" stroke="#29172a" stroke-width="2" d="M32 2Q46 12 61 12V32Q61 54 32 70 3 54 3 32V12Q18 12 32 2Z"/>
+    <path fill="#141c41" stroke="#704025" stroke-width="2" d="M32 9Q42 16 55 17V32Q55 49 32 63 9 49 9 32V17Q21 16 32 9Z"/>
+    <path fill="#4354a2" d="M32 13Q22 19 12 20V32Q12 48 32 59Z"/>
+    <path fill="#263774" d="M32 13Q42 19 52 20V32Q52 48 32 59Z"/>
+    <path fill="url(#trim)" stroke="#241535" stroke-width="1.5" d="M32 16 37 30 48 33 36 37 32 54 28 37 16 33 27 30Z"/>
+    <path fill="#fff5c6" d="M32 16 32 33 16 33 27 30ZM32 33 48 33 36 37 32 54Z"/>
+    <path fill="#ffb441" stroke="#914216" d="M32 28 36 33 32 39 28 33Z"/>
+  </g>
+</svg>

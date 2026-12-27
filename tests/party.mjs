@@ -4,7 +4,7 @@ import { initialRandomState, resumeRandom } from '../src/core/simulation.ts'
 import { assertSaveEntry, SaveValidationError } from '../src/core/saveValidation.ts'
 import { generateQuest } from '../src/formulas/quests.ts'
 import { advanceQuests } from '../src/modules/party/quests.ts'
-import { assignMember, changeMode, restoreRoster, starterSlots } from '../src/modules/party/roster.ts'
+import { assignMember, canAssign, changeMode, restoreFormation, restoreRoster, starterSlots } from '../src/modules/party/roster.ts'
 
 const pos = { x: 4, y: 5 }
 const roster = () => ({ slots: starterSlots(), knownNpcs: [{ id: 'n' }, { id: 'p', kind: 'pet' }] })
@@ -28,6 +28,71 @@ test('slot moves validate before freeing the old slot; reselecting preserves a p
   r.slots[1].allowedKinds = ['pet']
   assignMember(r, 'slot_2', 'p', next)
   assert.equal(r.slots[1].memberId, 'p')
+})
+
+test('swaps check both kinds before writing, keep slot modes and anchor only new explorers', () => {
+  const r = roster()
+  const [first, second] = r.slots
+  first.memberId = 'n'
+  second.memberId = 'p'
+  second.allowedKinds = ['npc', 'pet']
+  for (const [slot, id] of [[first, 'p'], [second, 'n']]) {
+    const before = structuredClone(r)
+    assert.equal(canAssign(r, slot.id, id), false)
+    assignMember(r, slot.id, id, pos)
+    assert.deepEqual(r, before)
+  }
+  first.allowedKinds = ['npc', 'pet']
+  assignMember(r, first.id, 'p', pos)
+  assert.deepEqual(r.slots.map(s => [s.memberId, s.mode]), [['p', 'follow'], ['n', 'explore'], [null, 'explore']])
+  assert.deepEqual(r.knownNpcs[0].explorerPos, pos)
+  changeMode(r, first.id, 'explore', pos)
+  assignMember(r, second.id, 'p', { x: 1, y: 1 })
+  assert.deepEqual(r.knownNpcs.map(n => n.explorerPos), [pos, pos])
+  r.knownNpcs.push({ id: 'new' })
+  assignMember(r, second.id, 'new', pos)
+  assert.deepEqual(r.slots.map(s => s.memberId), ['n', 'new', null])
+  assert.equal(r.knownNpcs.length, 3)
+})
+
+test('undo revalidates the whole formation and cannot rewind exploration or recruitment', () => {
+  const r = roster()
+  const before = starterSlots()
+  before[1].memberId = 'n'
+  before[2].memberId = 'p'
+  Object.assign(r.knownNpcs[0], { explorerPos: pos, explorerWins: 11, lastRewardText: '+10 XP' })
+  r.knownNpcs.push({ id: 'recruit' })
+  r.slots[0].memberId = 'n'
+  r.slots[1].mode = 'follow'
+  const latest = structuredClone(r)
+  const grid = { '4,5': { ...pos, explored: true, content: { type: 'empty' }, connections: [] } }
+  assert.equal(restoreFormation(r, before, grid, pos), false)
+  assert.deepEqual(r, latest)
+  before[2].memberId = 'n'
+  assert.equal(restoreFormation(r, before, grid, pos), false)
+  assert.deepEqual(r, latest)
+  before[2].memberId = null
+  assert.equal(restoreFormation(r, before, grid, pos), true)
+  assert.deepEqual(r.slots, before)
+  assert.deepEqual(r.knownNpcs, latest.knownNpcs)
+})
+
+test('undo after a map change relocates missing, blocked, hidden or unreachable patrols without clearing rewards', () => {
+  const formation = starterSlots()
+  formation[1].memberId = 'n'
+  const home = { x: 0, y: 0 }
+  const tile = { explored: true, content: { type: 'empty' }, connections: [] }
+  const loading = roster()
+  assert.equal(restoreFormation(loading, formation, {}, pos), false)
+  assert.deepEqual(loading, roster())
+  for (const old of [undefined, { ...tile, content: { type: 'dungeonObstacle' } }, { ...tile, explored: false }, tile]) {
+    const r = roster()
+    const npc = r.knownNpcs[0]
+    Object.assign(npc, { explorerPos: pos, explorerWins: 4, lastRewardText: '+7 XP' })
+    const grid = { '0,0': tile, '4,5': old }
+    assert.equal(restoreFormation(r, formation, grid, home), true)
+    assert.deepEqual(npc, { id: 'n', explorerPos: home, explorerWins: 4, lastRewardText: '+7 XP' })
+  }
 })
 
 test('legacy members retain valid progress, duplicate and missing assignments are removed', () => {

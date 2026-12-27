@@ -30,6 +30,7 @@ export function tickChestOpening(deltaMs: number, derived: DerivedStats): void {
   const loot = rollChestLoot(chest, rng.random, 'chest_' + seed.join('_'))
   useInventoryStore.setState({ chestRng: rng.snapshot() })
   useInventoryStore.getState().clearOpenedChest()
+  useMapStore.getState().recordProgress('chestsOpened')
   if (useInventoryStore.getState().autoOpenNextChest) {
     useInventoryStore.getState().startNextChest()
   }
@@ -57,7 +58,7 @@ export function tickChestOpening(deltaMs: number, derived: DerivedStats): void {
     body:     parts.join(' · '),
     bodyEn:   partsEn.join(' · '),
     rarity:   chest.rarity,
-    scrollTo: 'equips',
-    actions:  [{ label: 'Ver Inventário', labelEn: 'View Inventory', kind: 'scroll', payload: 'equips' }],
+    scrollTo: 'inventory',
+    actions:  [{ label: 'Ver Inventário', labelEn: 'View Inventory', kind: 'scroll', payload: 'inventory' }],
   })
 }

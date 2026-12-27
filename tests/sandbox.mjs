@@ -10,18 +10,19 @@ import { testSandboxManagement } from './sandbox-management.mjs'
 import { testProgressionWorker } from './progression-worker.mjs'
 import { testMapClock, testSaveFrequency } from './save-frequency.mjs'
 import { testHero } from './hero-browser.mjs'
-import { testWorldEscape, testWorldOrigin, testWorldPlacement } from './world-browser.mjs'
+import { testAchievements } from './achievements-browser.mjs'
+import { testAutoGap, testWorldEscape, testWorldOrigin, testWorldPlacement } from './world-browser.mjs'
 import { testFightSpells } from './fight-spells.mjs'
 import { testFightClock, testFightReplay, testFightRescue, testFightSkip } from './fight-browser.mjs'
 import { testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
-import { testPartyConflict, testFightConflict, testProgressionConflict, testProgressionSave, testWorldConflict } from './progression-save.mjs'
+import { testAchievementConflict, testAchievementUpgrade, testCycleConflict, testPartyConflict, testFightConflict, testProgressionConflict, testProgressionSave, testWorldConflict } from './progression-save.mjs'
 import { testRecovery } from './recovery.mjs'
 import { testCloudUploads } from './cloud-uploads.mjs'
 import { testTabOwnership } from './tab-ownership.mjs'
 import { testLongReplay, testPreviewOwner, testResourceBoundaries, testSessionReplay, testWorkerFailure } from './session-browser.mjs'
 import { testSessionFailures } from './session-failures.mjs'
 import { testPartyJourney, testPartyMovement, testPartyOffline, testPartyReplay } from './party-browser.mjs'
-import { testSceneTowers, testSceneChain, testSceneBlocked, testSceneBoss } from './scene-browser.mjs'
+import { testSceneTowers, testSceneControls, testSceneChain, testSceneBlocked, testSceneBoss } from './scene-browser.mjs'
 import { testDungeonRestore } from './dungeon-restore.mjs'
 import { testInvalidRemote } from './invalid-remote.mjs'
 import { testSaveRecovery, testOfflinePreview } from './save-recovery.mjs'
@@ -57,8 +58,9 @@ try {
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,
     testVictory, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testFullLoot, testFightSpells,
     testFightClock, testFightSkip, testFightReplay, testFightRescue, testFightConflict,
-    testWorldEscape, testWorldOrigin, testWorldPlacement, testWorldConflict,
-    testSceneTowers, testSceneChain, testSceneBlocked, testSceneBoss,
+    testWorldEscape, testWorldOrigin, testWorldPlacement, testAutoGap, testWorldConflict, testCycleConflict,
+    testAchievementConflict, testAchievementUpgrade, testAchievements,
+    testSceneTowers, testSceneControls, testSceneChain, testSceneBlocked, testSceneBoss,
     testPartyMovement, testPartyJourney, testPartyReplay, testPartyOffline, testPartyConflict,
     testSessionReplay, testResourceBoundaries, testLongReplay, testWorkerFailure, testPreviewOwner]
   const selected = process.argv.slice(2)

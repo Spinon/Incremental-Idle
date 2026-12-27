@@ -90,13 +90,14 @@ export function HeroSprite({
     height: frameSize,
     position: 'absolute',
     bottom: 0,
+    translate: '0 var(--hero-foot-inset, 0%)',
     left: Math.round((size - frameSize) / 2),
     backgroundImage: `url(${heroAttackSheet})`,
     backgroundSize: `${FRAME_COUNT * 100}% 100%`,
     backgroundPosition: `${(frame / (FRAME_COUNT - 1)) * 100}% 0%`,
     backgroundRepeat: 'no-repeat',
     imageRendering: 'pixelated',
-    filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
+    filter: 'var(--ii-hero-dye, brightness(1)) drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
   }
 
   return (
@@ -106,6 +107,7 @@ export function HeroSprite({
         width: size,
         height: Math.round(size * 1.5),
         display: 'inline-flex',
+        verticalAlign: 'bottom',
         alignItems: 'flex-end',
         justifyContent: 'center',
         overflow: 'visible',

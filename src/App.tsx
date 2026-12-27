@@ -1,9 +1,8 @@
 import { saveStorage } from './store/save'
-import { saveContext } from './infrastructure/saveSession'
+import './game-shell.css'
 import { lazy, useEffect, useRef } from 'react'
 import MiniBattlePlayer from './components/MiniBattlePlayer'
 import BattleArena from './components/BattleArena'
-import SandboxControls from './components/SandboxControls'
 import TabBoundary from './components/TabBoundary'
 import { useSceneLifecycle } from './hooks/useInteriorTimer'
 import AuthGate from './components/AuthGate'
@@ -17,9 +16,9 @@ import RedTowerInterior from './components/RedTowerInterior'
 import RedTowerVictory from './components/RedTowerVictory'
 import RedTowerBlockedTransition from './components/RedTowerBlockedTransition'
 import HeroPanel from './components/HeroPanel'
-import SettingsMenu from './components/SettingsMenu'
+import HeroDyes, { heroDye } from './components/icons/hero/HeroDyes'
 import StickyBar from './components/StickyBar'
-import BottomNav from './components/BottomNav'
+import GameNav from './components/GameNav'
 import NotifToast from './components/NotifToast'
 import { useCloudSaveSync } from './hooks/useCloudSaveSync'
 import { useGameLoop } from './hooks/useGameLoop'
@@ -28,6 +27,7 @@ import { useCloudSaveStore } from './store/cloudSaveStore'
 import { useHeroStore } from './store/heroStore'
 import { useBattleStore } from './store/battleStore'
 import { useMapStore } from './store/mapStore'
+import { ACHIEVEMENTS } from './data/achievements'
 import { useInventoryStore } from './store/inventoryStore'
 import { useSpellStore } from './store/spellStore'
 import { useSettingsStore } from './store/settingsStore'
@@ -39,13 +39,13 @@ import { LOCAL_PLAY_KEY } from './store/save'
 import { syncLiveScene } from './lib/session'
 import { useHeroStats } from './lib/heroDerived'
 import { battleStats } from './modules/hero/stats'
-import { useT } from './i18n/useT'
 import type { OfflineSyncState } from './hooks/useGameLoop'
 
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
 const QuestPanel = lazy(() => import('./components/QuestPanel'))
+const AchievementPanel = lazy(() => import('./components/AchievementPanel'))
 const PartyPanel = lazy(() => import('./components/PartyPanel'))
 
 // Zustand catches merge/migration exceptions and leaves the store at defaults.
@@ -207,7 +207,6 @@ function GameRoot() {
   useCloudSaveSync(gamePausedForSync)
 
   const lang         = useSettingsStore((s) => s.lang)
-  const t            = useT()
   const heroLevel    = useHeroStore((s) => s.level)
   const syncFromHero = useBattleStore((s) => s.syncFromHero)
   const scene        = useMapStore((s) => s.scene)
@@ -217,8 +216,30 @@ function GameRoot() {
   const clearSightedCells = useMapStore((s) => s.clearSightedCells)
   const { derived } = useHeroStats()
   const activeTab    = useUIStore((s) => s.activeTab)
+  const showMini = useUIStore(s => s.showMiniPlayer)
   const setShowMini  = useUIStore((s) => s.setShowMiniPlayer)
   const pushNotif    = useNotifStore((s) => s.push)
+  const skin = useMapStore(s => s.cycle.cosmetics.skin)
+  const unlocked = useMapStore(s => s.cycle.achievements.unlocked)
+  const previousUnlocks = useRef(unlocked)
+  useEffect(() => {
+    // A preview can still be rejected. Compare only committed progress.
+    if (gamePausedForSync) return
+    const before = previousUnlocks.current
+    previousUnlocks.current = unlocked
+    if (before === unlocked) return
+    const earned = ACHIEVEMENTS.filter(a => unlocked.includes(a.id) && !before.includes(a.id))
+    if (!earned.length) return
+    const points = earned.reduce((total, a) => total + a.points, 0)
+    pushNotif({
+      title: earned.length === 1 ? 'Conquista desbloqueada' : earned.length + ' conquistas desbloqueadas',
+      titleEn: earned.length === 1 ? 'Achievement unlocked' : earned.length + ' achievements unlocked',
+      body: earned.map(a => a.name.pt).join(', ') + ' · +' + points + ' pontos',
+      bodyEn: earned.map(a => a.name.en).join(', ') + ' · +' + points + ' points',
+      rarity: 'set', scrollTo: 'achievements',
+      actions: [{ kind: 'scroll', payload: 'achievements', label: 'Ver conquistas', labelEn: 'View achievements' }],
+    })
+  }, [unlocked, gamePausedForSync, pushNotif])
   const prevLevel    = useRef(heroLevel)
   const startupInitialized = useRef(false)
 
@@ -296,34 +317,22 @@ function GameRoot() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
-      <MiniBattlePlayer />
-      <NotifToast />
+    <div className="ii-shell" data-tab-active={activeTab} data-mini={showMini} data-skin={skin ?? 'default'} style={heroDye(skin)}>
+      <HeroDyes />
+      {/* Keep rewards queued while the player is choosing a timed room action. */}
+      {(activeTab !== 'battle' || scene === 'map') && <NotifToast />}
       <CloudSaveConflictModal />
       {gamePausedForSync && !reviewingImport && !cloudPendingRemote && (
         <CloudSyncOverlay isEn={lang === 'en'} status={cloudStatus} />
       )}
-      {/* Header */}
-      <header className="border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 py-3 flex items-center gap-2 sm:gap-3">
-        <span className="text-indigo-600 dark:text-indigo-400 font-black text-base sm:text-lg tracking-tight">
-          {saveContext.slot === 'default' ? 'INCREMENTAL IDLE' : saveContext.slot.toUpperCase()}
-        </span>
-        <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
-        <span className="hidden sm:inline text-slate-400 dark:text-slate-500 text-sm">{t.build} v{__APP_VERSION__}</span>
-        <div className="ml-auto">
-          <SettingsMenu><SandboxControls /></SettingsMenu>
-        </div>
-      </header>
-
-      {/* Sticky HUD — speed controls + level/XP */}
       <StickyBar paused={gamePausedForSync} />
 
       {/* Main layout */}
-      <main className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-6">
+      <main className="ii-main">
 
         {activeTab === 'battle' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-4 lg:gap-6 items-start">
-            <div className="flex flex-col min-w-0">
+          <div className="ii-battle-layout">
+            <div className="ii-stage">
               {scene === 'home'   ? <HouseInterior /> :
                scene === 'market' ? <MarketInterior key={interiorKey} /> :
                scene === 'tileMarket' ? <TileMarketInterior key={interiorKey} /> :
@@ -338,18 +347,22 @@ function GameRoot() {
             </aside>
           </div>
         ) : (
-          <TabBoundary key={activeTab} isEn={lang === 'en'}>
-            {activeTab === 'map'         && <MapSection />}
-            {activeTab === 'party'       && <PartyPanel />}
-            {activeTab === 'equips'      && <InventoryPanel section="equips" />}
-            {activeTab === 'consumables' && <InventoryPanel section="consumables" />}
-            {activeTab === 'spells'      && <SpellbookPanel />}
-            {activeTab === 'quests'      && <QuestPanel />}
-          </TabBoundary>
+          <div key={activeTab} className="ii-tab-content">
+            <TabBoundary isEn={lang === 'en'}>
+              {activeTab === 'map'         && <MapSection />}
+              {activeTab === 'party'       && <PartyPanel />}
+              {activeTab === 'equips'      && <InventoryPanel section="equips" />}
+              {activeTab === 'consumables' && <InventoryPanel section="consumables" />}
+              {activeTab === 'spells'      && <SpellbookPanel />}
+              {activeTab === 'quests'      && <QuestPanel />}
+              {activeTab === 'achievements' && <AchievementPanel />}
+            </TabBoundary>
+          </div>
         )}
+        <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>
       </main>
 
-      <BottomNav />
+      <GameNav mobile />
     </div>
   )
 }

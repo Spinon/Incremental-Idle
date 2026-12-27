@@ -4,7 +4,8 @@ import {
   getWeaponCombatProfile,
   getWeaponStatBonuses,
   isWeaponAtForgeCap,
-  normalizeEquippedWeapons,
+  enforceWeaponLoadout,
+  weaponMaxLevelForTier,
   normalizeWeaponProgress,
   TWO_HANDED_WEAPONS,
   weaponForgeCost,
@@ -16,10 +17,9 @@ import {
   WEAPON_MAX_TIER,
   WEAPON_TYPES,
 } from '../formulas/weapons'
-import { cn } from '../lib/utils'
-import {
-  SwordIcon, DaggerIcon, AxeIcon, StaffIcon, BowIcon, ShieldIcon,
-} from './icons/EquipIcons'
+import { useState } from 'react'
+import { Anvil, ChevronRight } from 'lucide-react'
+import { GearIcon, Hands } from './InventoryGear'
 import type {
   EquippedWeapons,
   WeaponHand,
@@ -28,45 +28,12 @@ import type {
   WeaponType,
 } from '../types/weapon'
 
-type IconComp = React.ComponentType<{ size?: number; className?: string }>
-
-const WEAPON_ICON: Record<WeaponType, IconComp> = {
-  sword: SwordIcon,
-  dagger: DaggerIcon,
-  axe: AxeIcon,
-  staff: StaffIcon,
-  bow: BowIcon,
-  shield: ShieldIcon,
-}
-
 function pct(value: number): string {
   return `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`
 }
 
-function formatXp(value: number): string {
-  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
-  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}k`
-  return String(Math.round(value))
-}
-
 function formatMaterialPlan(plan: Array<{ tier: number; count: number }>): string {
   return plan.map(entry => `${entry.count}x T${entry.tier}`).join(' + ')
-}
-
-function confirmHigherTierForge(
-  type: WeaponType,
-  requiredTier: number,
-  plan: Array<{ tier: number; count: number }>,
-  isEn: boolean,
-): boolean {
-  if (!plan.some(entry => entry.tier > requiredTier)) return true
-
-  const weaponName = WEAPON_LABELS[type][isEn ? 'en' : 'pt']
-  return window.confirm(
-    isEn
-      ? `${weaponName} needs Forge Steel T${requiredTier}, but this forge will use higher tier material: ${formatMaterialPlan(plan)}. Continue?`
-      : `${weaponName} precisa de Aço de Forja T${requiredTier}, mas esta forja vai usar material de tier superior: ${formatMaterialPlan(plan)}. Continuar?`,
-  )
 }
 
 function weaponEffectText(
@@ -86,20 +53,6 @@ function weaponEffectText(
   }
 }
 
-function HandBadge({ label }: { label: string }) {
-  return (
-    <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wide text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300">
-      {label}
-    </span>
-  )
-}
-
-function previewLoadoutForWeapon(type: WeaponType): EquippedWeapons {
-  if (type === 'shield') return { mainHand: 'sword', offHand: 'shield' }
-  if (TWO_HANDED_WEAPONS.has(type)) return { mainHand: type, offHand: type }
-  return { mainHand: type, offHand: null }
-}
-
 function weaponLoadoutText(loadout: EquippedWeapons, isEn: boolean): string {
   const mainLabel = WEAPON_LABELS[loadout.mainHand][isEn ? 'en' : 'pt']
   if (loadout.offHand === loadout.mainHand && TWO_HANDED_WEAPONS.has(loadout.mainHand)) {
@@ -107,225 +60,20 @@ function weaponLoadoutText(loadout: EquippedWeapons, isEn: boolean): string {
   }
   return loadout.offHand
     ? `${mainLabel} + ${WEAPON_LABELS[loadout.offHand][isEn ? 'en' : 'pt']}`
-    : `${mainLabel} (${isEn ? 'two-handed' : 'duas mãos'})`
+    : mainLabel
 }
 
-/** Forge Steel stock per tier — always visible so drops have a clear home. */
-function ForgeSteelStrip({ materials, isEn }: { materials: WeaponMaterials; isEn: boolean }) {
-  const tiers = Array.from({ length: WEAPON_MAX_TIER }, (_, i) => i + 1)
-  const ownedTiers = tiers.filter(t => (materials[t] ?? 0) > 0)
-
-  return (
-    <div className="rounded-lg border border-amber-300/50 dark:border-amber-700/50 bg-amber-50/70 dark:bg-amber-950/20 px-3 py-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">
-          ⚒ {WEAPON_MATERIAL_LABELS[isEn ? 'en' : 'pt']}
-        </p>
-        {ownedTiers.length === 0 ? (
-          <span className="text-[10px] text-amber-700/70 dark:text-amber-300/70">
-            {isEn ? 'None yet — found inside chests (higher chest level → higher tiers)' : 'Nenhum ainda — vem dentro de baús (baú de nível maior → tiers maiores)'}
-          </span>
-        ) : (
-          ownedTiers.map(t => (
-            <span
-              key={t}
-              className="rounded-md border border-amber-400/60 bg-white/70 px-2 py-0.5 text-[10px] font-black text-amber-800 dark:border-amber-600/60 dark:bg-amber-900/40 dark:text-amber-100"
-            >
-              T{t} ×{materials[t]}
-            </span>
-          ))
-        )}
-        <span className="basis-full text-[9px] font-semibold text-amber-700/75 dark:text-amber-300/75">
-          {isEn
-            ? 'Higher tiers can forge lower tiers; exact tiers are spent first.'
-            : 'Tiers superiores podem forjar tiers inferiores; tiers exatos são gastos primeiro.'}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function WeaponCard({
-  type,
-  progress,
-  loadout,
-  materials,
-  isEn,
-  onEquip,
-  onForge,
-}: {
-  type: WeaponType
-  progress: Record<WeaponType, WeaponProgress>
-  loadout: EquippedWeapons
-  materials: WeaponMaterials
-  isEn: boolean
-  onEquip: (hand: WeaponHand, type: WeaponType) => void
-  onForge: (type: WeaponType) => void
-}) {
-  const p = progress[type]
-  const Icon = WEAPON_ICON[type]
-  const isMain = loadout.mainHand === type
-  const isOff = loadout.offHand === type
-  const equippedHere = isMain || isOff
-  const bothHands = isMain && isOff
-
-  const xpPct = p.level >= p.maxLevel ? 100 : Math.max(0, Math.min(100, (p.xp / p.xpToNext) * 100))
-  const atCap = isWeaponAtForgeCap(p)
-  const materialTier = weaponForgeMaterialTier(p)
-  const forgeCost = weaponForgeCost(p)
-  const usableMaterials = countUsableWeaponMaterials(materials, materialTier)
-  const forgePlan = weaponMaterialSpendPlan(materials, materialTier, forgeCost)
-  const usesHigherTier = forgePlan.some(entry => entry.tier > materialTier)
-  const canForge = atCap && usableMaterials >= forgeCost
-  const maxedOut = p.tier >= WEAPON_MAX_TIER && p.level >= p.maxLevel
-
-  const effectLoadout: EquippedWeapons = equippedHere
-    ? loadout
-    : previewLoadoutForWeapon(type)
-
-  const canMain = type !== 'shield'
-  const canOff = canEquipWeapon('offHand', type, loadout)
-  const forgeTitle = canForge
-    ? `${WEAPON_MATERIAL_LABELS[isEn ? 'en' : 'pt']} T${materialTier}+: ${formatMaterialPlan(forgePlan)}`
-    : `${WEAPON_MATERIAL_LABELS[isEn ? 'en' : 'pt']} T${materialTier}+: ${usableMaterials}/${forgeCost}`
-
-  function handleForgeClick() {
-    if (!canForge) return
-    if (!confirmHigherTierForge(type, materialTier, forgePlan, isEn)) return
-    onForge(type)
-  }
-
-  return (
-    <div
-      className={cn(
-        'flex flex-col rounded-xl border p-3 transition-colors',
-        equippedHere
-          ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/20'
-          : 'border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/50',
-      )}
-    >
-      {/* Header: icon + name + tier */}
-      <div className="flex items-center gap-2.5">
-        <div className={cn(
-          'flex h-11 w-11 items-center justify-center rounded-lg border',
-          equippedHere
-            ? 'border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900'
-            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60',
-        )}>
-          <Icon size={28} className={equippedHere ? 'opacity-100' : 'opacity-55'} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="truncate text-xs font-black text-slate-700 dark:text-slate-200">
-              {WEAPON_LABELS[type][isEn ? 'en' : 'pt']}
-            </p>
-            {bothHands && <HandBadge label="×2" />}
-            {isMain && !bothHands && <HandBadge label={isEn ? 'Main' : 'Princ.'} />}
-            {isOff && !bothHands && <HandBadge label={isEn ? 'Off' : 'Sec.'} />}
-          </div>
-          <p className="text-[9px] text-slate-400 dark:text-slate-500">
-            {isEn ? 'Effect' : 'Efeito'}: {WEAPON_EFFECT_LABELS[type][isEn ? 'en' : 'pt']}
-          </p>
-        </div>
-        <span className={cn(
-          'rounded-md px-1.5 py-0.5 text-[10px] font-black',
-          atCap
-            ? 'bg-amber-200/80 text-amber-900 dark:bg-amber-800/60 dark:text-amber-100'
-            : 'bg-slate-200/80 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-        )}>
-          T{p.tier}
-        </span>
-      </div>
-
-      {/* Level + XP bar */}
-      <div className="mt-2.5">
-        <div className="flex items-center justify-between text-[9px] font-bold text-slate-500 dark:text-slate-400">
-          <span>Lv.{p.level}/{p.maxLevel}</span>
-          <span>{atCap ? (isEn ? 'Forge to keep leveling' : 'Forje para continuar evoluindo') : `${formatXp(p.xp)}/${formatXp(p.xpToNext)} XP`}</span>
-        </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div
-            className={cn('h-full rounded-full transition-[width] duration-300', atCap ? 'bg-amber-400' : 'bg-indigo-500')}
-            style={{ width: `${xpPct}%` }}
-          />
-        </div>
-      </div>
-
-      {/* Current effect numbers */}
-      <p className="mt-2 min-h-4 text-[10px] text-slate-500 dark:text-slate-400">
-        {weaponEffectText(type, progress, effectLoadout, isEn)}
-        {bothHands && (
-          <span className="ml-1 font-bold text-amber-500 dark:text-amber-300">
-            {isEn ? '(both hands)' : '(duas mãos)'}
-          </span>
-        )}
-      </p>
-
-      {/* Actions */}
-      <div className="mt-auto flex items-center gap-1.5 pt-2.5">
-        {canMain && (
-          <button
-            type="button"
-            onClick={() => onEquip('mainHand', type)}
-            disabled={isMain}
-            className={cn(
-              'rounded-md border px-2 py-1 text-[9px] font-black uppercase transition-colors',
-              isMain
-                ? 'border-indigo-400 bg-indigo-500 text-white'
-                : 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-500',
-            )}
-          >
-            {isEn ? 'Main' : 'Principal'}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => onEquip('offHand', type)}
-          disabled={!canOff || isOff}
-          className={cn(
-            'rounded-md border px-2 py-1 text-[9px] font-black uppercase transition-colors',
-            isOff
-              ? 'border-indigo-400 bg-indigo-500 text-white'
-              : canOff
-                ? 'border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-500'
-                : 'border-slate-200 dark:border-slate-800 text-slate-300 dark:text-slate-600 cursor-not-allowed',
-          )}
-          title={!canOff && TWO_HANDED_WEAPONS.has(loadout.mainHand)
-            ? (isEn ? 'Locked by two-handed main weapon' : 'Bloqueado por arma principal de duas mãos')
-            : undefined}
-        >
-          {isEn ? 'Off-hand' : 'Secundária'}
-        </button>
-        {!maxedOut && (
-          <button
-            type="button"
-            onClick={handleForgeClick}
-            disabled={!canForge}
-            title={forgeTitle}
-            className={cn(
-              'ml-auto rounded-md border px-2 py-1 text-[9px] font-black uppercase transition-colors',
-              canForge
-                ? 'border-amber-400 bg-amber-100 text-amber-800 hover:bg-amber-200 dark:border-amber-600 dark:bg-amber-900/50 dark:text-amber-200'
-                : 'border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-600',
-            )}
-          >
-            ⚒ {isEn ? 'Forge' : 'Forjar'} {usableMaterials}/{forgeCost}
-            {usesHigherTier && (
-              <span className="ml-1 text-[8px] text-amber-600 dark:text-amber-300">
-                T{materialTier}+
-              </span>
-            )}
-          </button>
-        )}
-        {maxedOut && (
-          <span className="ml-auto text-[9px] font-black uppercase text-amber-500">MAX</span>
-        )}
-      </div>
-    </div>
-  )
+function LoadoutIcons({ value, isEn }: { value: EquippedWeapons; isEn: boolean }) {
+  return <span className="gear-pair" role="img" aria-label={weaponLoadoutText(value, isEn)}>
+    <GearIcon type={value.mainHand}/>
+    {TWO_HANDED_WEAPONS.has(value.mainHand)
+      ? (isEn ? 'Both hands' : 'Duas mãos')
+      : value.offHand && <> + <GearIcon type={value.offHand}/></>}
+  </span>
 }
 
 export default function WeaponsPanel({
+  initialWeapon,
   progress,
   equipped,
   materials,
@@ -333,6 +81,7 @@ export default function WeaponsPanel({
   onEquip,
   onForge,
 }: {
+  initialWeapon?: WeaponType
   progress: Record<WeaponType, WeaponProgress>
   equipped: EquippedWeapons
   materials: WeaponMaterials
@@ -341,7 +90,7 @@ export default function WeaponsPanel({
   onForge: (type: WeaponType) => void
 }) {
   const weaponProgress = normalizeWeaponProgress(progress)
-  const loadout = normalizeEquippedWeapons(equipped)
+  const loadout = enforceWeaponLoadout(equipped)
   const statBonuses = getWeaponStatBonuses(weaponProgress, loadout)
 
   const statChips = [
@@ -352,41 +101,135 @@ export default function WeaponsPanel({
     statBonuses.magicDamage ? `${isEn ? 'Magic' : 'Mágico'} +${statBonuses.magicDamage}` : null,
   ].filter(Boolean) as string[]
 
-  return (
-    <div className="mb-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/30 p-3 space-y-2.5">
-      {/* Header: loadout + total bonuses */}
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 dark:text-slate-500">
-          {isEn ? 'Weapons' : 'Armas'}
-        </p>
-        <span className="text-[11px] font-bold text-indigo-500 dark:text-indigo-400">
-          {weaponLoadoutText(loadout, isEn)}
-        </span>
-        <div className="ml-auto flex flex-wrap gap-1">
-          {statChips.map(chip => (
-            <span key={chip} className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[9px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {chip}
-            </span>
-          ))}
-        </div>
-      </div>
+  const [type, setType] = useState(initialWeapon ?? loadout.mainHand)
+  const [chosenHand, setChosenHand] = useState<WeaponHand | null>(null)
+  const [forging, setForging] = useState(false)
+  const [details, setDetails] = useState(false)
+  function select(next: WeaponType) {
+    setType(next)
+    setChosenHand(null)
+    setForging(false)
+    setDetails(false)
+  }
 
-      <ForgeSteelStrip materials={materials} isEn={isEn} />
+  const lang = isEn ? 'en' : 'pt'
+  const label = WEAPON_LABELS[type][lang]
+  const effect = WEAPON_EFFECT_LABELS[type][lang]
+  const p = weaponProgress[type]
+  const atCap = isWeaponAtForgeCap(p)
+  const tier = weaponForgeMaterialTier(p)
+  const cost = weaponForgeCost(p)
+  const available = countUsableWeaponMaterials(materials, tier)
+  const plan = weaponMaterialSpendPlan(materials, tier, cost)
+  const higher = plan.filter(entry => entry.tier > tier)
+  const stock = Object.entries(materials).filter(([, count]) => count > 0)
+    .map(([t, count]) => `T${t} × ${count}`).join(' · ') || '0'
+  const forgeable = atCap && p.tier < WEAPON_MAX_TIER
+  const canForge = forgeable && available >= cost
+  const mainAllowed = canEquipWeapon('mainHand', type, loadout)
+  const offAllowed = canEquipWeapon('offHand', type, loadout)
+  const blocked = type === 'shield' && TWO_HANDED_WEAPONS.has(loadout.mainHand)
+  const chooseHand = mainAllowed && offAllowed
+  const hand = chooseHand && chosenHand ? chosenHand
+    : offAllowed && (!mainAllowed || type !== loadout.mainHand) ? 'offHand' : 'mainHand'
+  const canEquip = (hand === 'mainHand' ? mainAllowed : offAllowed) && loadout[hand] !== type
+  const preview = canEquip ? enforceWeaponLoadout({ ...loadout, [hand]: type }) : loadout
+  const effectPreview = blocked ? { mainHand: 'sword', offHand: type } as const : preview
+  const level = isEn ? 'Lv.' : 'Nv.'
+  const xp = (v: number) => v.toLocaleString(isEn ? 'en-US' : 'pt-BR')
+  const current = weaponLoadoutText(loadout, isEn)
+  const equipText = blocked ? (isEn ? 'Off-hand locked' : 'Secundária ocupada')
+    : !canEquip ? (isEn ? 'Equipped' : 'Equipada')
+    : hand === 'offHand' ? (isEn ? 'Equip off-hand' : 'Equipar na secundária')
+    : chooseHand ? (isEn ? 'Equip main hand' : 'Equipar na principal')
+    : (isEn ? 'Equip ' : 'Equipar ') + label.toLowerCase()
 
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {WEAPON_TYPES.map(type => (
-          <WeaponCard
-            key={type}
-            type={type}
-            progress={weaponProgress}
-            loadout={loadout}
-            materials={materials}
-            isEn={isEn}
-            onEquip={onEquip}
-            onForge={onForge}
-          />
-        ))}
-      </div>
+  return <div className="gear-layout gear-weapons">
+    <div className="gear-side">
+      <div className="gear-heading"><h3>{label}</h3>T{p.tier} · {level} {p.level}/{p.maxLevel}</div>
+      <div className="gear-scene"><GearIcon type={type}/><h3>{effect}</h3></div>
+      <Hands loadout={loadout} isEn={isEn} onSelect={select}/>
+      <small>{isEn ? 'In use' : 'Em uso'} · {current}</small>
     </div>
-  )
+    <div className="gear-main">
+      <div className="gear-heading">
+        <h3>{isEn ? 'Weapons' : 'Armas'}</h3>
+        <small><Anvil size={16}/> {WEAPON_MATERIAL_LABELS[lang]} {stock}</small>
+      </div>
+      <div className="gear-weapon-grid">
+        {WEAPON_TYPES.map(key => {
+          const weapon = weaponProgress[key]
+          return <button key={key} onClick={() => select(key)} aria-pressed={key === type}>
+            <GearIcon type={key}/>
+            <span>{WEAPON_LABELS[key][lang]}<small>T{weapon.tier} · {level} {weapon.level}/{weapon.maxLevel}</small></span>
+            <progress aria-label={WEAPON_LABELS[key][lang] + ' XP'} max={weapon.xpToNext}
+              value={isWeaponAtForgeCap(weapon) ? weapon.xpToNext : weapon.xp}/>
+          </button>
+        })}
+      </div>
+      {forging && forgeable ? <div className="gear-detail gear-forge">
+        <div className="gear-heading"><Anvil size={20}/>{isEn ? 'Forge' : 'Forjar'} {label}<b>T{p.tier} → T{p.tier + 1}</b></div>
+        <div>
+          <div className="gear-row">{isEn ? 'Level cap' : 'Nível máximo'}<b>{p.maxLevel} → {weaponMaxLevelForTier(p.tier + 1)}</b></div>
+          <div className="gear-row">{isEn ? 'In stock' : 'Em estoque'}<b>{stock}</b></div>
+          <div className="gear-row">{isEn ? 'Steel cost' : 'Custo em aço'}<b>{canForge ? formatMaterialPlan(plan) : `${cost}x T${tier}+`}</b></div>
+        </div>
+        <p className="gear-note">
+          {higher.length > 0 && (isEn
+            ? `Higher tier steel instead of T${tier}: ${formatMaterialPlan(higher)}. `
+            : `Aço superior no lugar de T${tier}: ${formatMaterialPlan(higher)}. `)}
+          {isEn ? `Weapon stays at level ${p.level}.` : `A arma continua no nível ${p.level}.`}
+        </p>
+        <div className="gear-actions">
+          <button onClick={() => setForging(false)}>{isEn ? 'Cancel' : 'Cancelar'}</button>
+          <button className="gear-primary" disabled={!canForge} onClick={() => {
+            onForge(type)
+            setForging(false)
+          }}>{isEn ? 'Confirm forge' : 'Confirmar forja'}</button>
+        </div>
+      </div> : <div className="gear-detail">
+        <div className="gear-heading">
+          <strong>{label} · {effect}</strong>
+          <b>{atCap ? (isEn ? 'Max level' : 'Nível máx.') : `${xp(p.xp)} / ${xp(p.xpToNext)} XP`}</b>
+        </div>
+        {chooseHand && <div className="gear-hand-choice" role="group" aria-label={isEn ? 'Equip destination' : 'Mão de destino'}>
+          <button type="button" aria-pressed={hand === 'mainHand'} onClick={() => setChosenHand('mainHand')}>
+            {isEn ? 'Main hand' : 'Mão principal'}
+          </button>
+          <button type="button" aria-pressed={hand === 'offHand'} onClick={() => setChosenHand('offHand')}>
+            {isEn ? 'Off-hand' : 'Mão secundária'}
+          </button>
+        </div>}
+        <div className="gear-preview">
+          <LoadoutIcons value={loadout} isEn={isEn}/>
+          {(blocked || canEquip) && <ChevronRight size={19}/>}
+          {blocked ? <span className="gear-pair gear-loss"><GearIcon type={type}/>{isEn ? 'Unavailable' : 'Indisponível'}</span>
+            : canEquip && <LoadoutIcons value={preview} isEn={isEn}/>}
+        </div>
+        {blocked ? <p className="gear-note">{isEn
+          ? 'Both hands are occupied. Equip a sword or dagger in the main hand to use the shield.'
+          : 'As duas mãos estão ocupadas. Equipe espada ou adaga na principal para liberar a secundária.'}</p>
+          : <p aria-live="polite">{canEquip ? (isEn ? 'After equipping: ' : 'Após equipar: ') + weaponLoadoutText(preview, isEn)
+            : (isEn ? 'In use: ' : 'Em uso: ') + current}
+            {TWO_HANDED_WEAPONS.has(type) && (isEn ? '. Equip a one-handed weapon to use the shield.' : '. Para usar o escudo, equipe uma arma de uma mão.')}
+          </p>}
+        {details && <div className="gear-note">
+          <p>{label}: {weaponEffectText(type, weaponProgress, effectPreview, isEn)}</p>
+          <p>{current}: {statChips.join(' · ')}</p>
+          <p>{isEn ? 'Exact steel tier is spent first, then higher tiers.' : 'A forja usa primeiro o aço do grau exato, depois graus superiores.'}</p>
+        </div>}
+        {(forgeable || details) && <button disabled={!canForge} onClick={() => setForging(true)}>
+          <Anvil size={15}/>{p.tier === WEAPON_MAX_TIER ? 'MAX' :
+            `${isEn ? 'Forge' : 'Forjar'} T${tier}+ · ${available}/${cost}`}
+        </button>}
+        <div className="gear-actions">
+          <button aria-expanded={details} onClick={() => setDetails(!details)}>{isEn ? 'Details' : 'Detalhes'}</button>
+          <button className="gear-primary" disabled={!canEquip} onClick={() => {
+            setChosenHand(hand)
+            onEquip(hand, type)
+          }}>{equipText}</button>
+        </div>
+      </div>}
+    </div>
+  </div>
 }

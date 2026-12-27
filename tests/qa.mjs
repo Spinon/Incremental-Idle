@@ -5,7 +5,9 @@ import { qaEnv, qaPlan, runPlan } from '../scripts/qa-plan.mjs'
 test('QA runs the browser against a fresh Pages build and adds isolated checks only in full mode', () => {
   const normal = qaPlan([])
   const full = qaPlan(['--full'])
-  assert.deepEqual(normal.map(([id]) => id), ['unit', 'types', 'pages', 'ui', 'dialogs', 'sandbox'])
+  assert.deepEqual(normal.map(([id]) => id), [
+    'unit', 'types', 'pages', 'ui', 'dialogs', 'inventory', 'mini', 'spells', 'formation', 'sandbox',
+  ])
   assert.deepEqual(full.slice(0, normal.length), normal)
   assert.deepEqual(full.slice(normal.length).map(([id]) => id), ['pglite', 'dungeon-24h', 'auto-24h', 'balance'])
   assert.throws(() => qaPlan(['deploy']))
@@ -27,7 +29,8 @@ test('QA records failure and skips downstream steps even if a prior build exists
       return { status: id === 'pages' ? status : 0 }
     }, results => { last = structuredClone(results) })
     assert.equal(code, status ?? 1)
-    assert.deepEqual(last.map(row => row.status), ['passed', 'passed', 'failed', 'skipped', 'skipped', 'skipped'])
+    assert.deepEqual(last.slice(0, 3).map(row => row.status), ['passed', 'passed', 'failed'])
+    assert.ok(last.slice(3).every(row => row.status === 'skipped'))
   }
 })
 

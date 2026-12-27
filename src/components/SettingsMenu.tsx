@@ -1,4 +1,5 @@
 import DecisionDialog from './DecisionDialog'
+import { Settings } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
 import { availableSources } from '../modules/legacyImport/source'
@@ -113,6 +114,8 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
       }}>
         <button
           ref={trigger}
+          aria-label={t.settings.title}
+          title={t.settings.title}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={cn(
@@ -122,7 +125,8 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
               : 'border-transparent text-slate-500 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           )}
         >
-          {t.settings.title}
+          <Settings size={authOnly ? 18 : 21} aria-hidden="true" />
+          {authOnly && <span>{t.settings.title}</span>}
         </button>
 
         {open && (
@@ -132,6 +136,9 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
             rounded-2xl shadow-2xl shadow-black/20 dark:shadow-black/60
             p-4 flex flex-col gap-4 max-h-[75dvh] overflow-y-auto"
           >
+            {!authOnly && <div className="flex items-center justify-between text-sm font-bold">
+              {t.settings.title}<small>v{__APP_VERSION__}</small>
+            </div>}
             {/* Theme */}
             <div>
               <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-2 font-semibold">

@@ -1,8 +1,11 @@
+import { Coins, FlaskConical, Store } from 'lucide-react'
+import art from '../assets/interiors/market.webp'
+import { InteriorScene, rarityLabel } from './InteriorScene'
+import { MarketFooter, Offer } from './InteriorMarket'
+import { AccIcon, ChestIcon, FeetIcon, GlovesIcon, HeadIcon, LegsIcon, ShoulderIcon } from './icons/EquipIcons'
 import { marketStock } from '../lib/visitMarket'
-import { useInteriorTimer } from '../hooks/useInteriorTimer'
 import { buyMarketProduct } from '../lib/marketPurchase'
 import { useHeroStats } from '../lib/heroDerived'
-import { marketPrice } from '../modules/hero/stats'
 import { useState } from 'react'
 import { useMapStore, gridKey } from '../store/mapStore'
 import { useInventoryStore } from '../store/inventoryStore'
@@ -11,37 +14,12 @@ import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore } from '../store/uiStore'
 import { ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
 import { MarketSpriteIcon } from './icons/ArcaneIcons'
-import { cn } from '../lib/utils'
-import type { Item, Consumable, ItemRarity, ItemStats, MarketOffer } from '../types/item'
+import type { Item, Consumable, ItemStats, MarketOffer } from '../types/item'
 
-// ─── Rarity colours (minimal palette) ────────────────────────────────────────
-
-const RARITY_BORDER: Record<ItemRarity, string> = {
-  common:   'border-slate-400  dark:border-slate-600',
-  uncommon: 'border-green-500  dark:border-green-600',
-  rare:     'border-blue-500   dark:border-blue-600',
-  epic:     'border-purple-500 dark:border-purple-600',
-  set:      'border-yellow-400 dark:border-yellow-500',
-  unique:   'border-orange-500 dark:border-orange-400',
+const equipmentIcons = {
+  head: HeadIcon, shoulder: ShoulderIcon, chest: ChestIcon, gloves: GlovesIcon,
+  legs: LegsIcon, feet: FeetIcon, acc: AccIcon,
 }
-const RARITY_TEXT: Record<ItemRarity, string> = {
-  common:   'text-slate-400   dark:text-slate-500',
-  uncommon: 'text-green-400   dark:text-green-500',
-  rare:     'text-blue-400    dark:text-blue-400',
-  epic:     'text-purple-400  dark:text-purple-400',
-  set:      'text-yellow-400  dark:text-yellow-300',
-  unique:   'text-orange-400  dark:text-orange-300',
-}
-const RARITY_LABEL_PT: Record<ItemRarity, string> = {
-  common: 'Comum', uncommon: 'Incomum', rare: 'Raro', epic: 'Épico',
-  set: 'Conjunto', unique: 'Único',
-}
-const RARITY_LABEL_EN: Record<ItemRarity, string> = {
-  common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic',
-  set: 'Set', unique: 'Unique',
-}
-
-// ─── Consumable description ───────────────────────────────────────────────────
 
 function consumableDesc(c: Consumable, isEn: boolean): string {
   switch (c.effect) {
@@ -56,21 +34,21 @@ function consumableDesc(c: Consumable, isEn: boolean): string {
     case 'skip':
       return isEn
         ? `+${c.magnitude} Skip Charge${c.magnitude > 1 ? 's' : ''}`
-        : `+${c.magnitude} Turbo Charge${c.magnitude > 1 ? 's' : ''}`
+        : `+${c.magnitude} carga${c.magnitude > 1 ? 's' : ''} de Pular`
     case 'xp':
       return `+${Math.round(c.magnitude)} XP`
     case 'resetAttrs':
       return isEn
         ? `+${Math.round(c.magnitude)} free attribute refund${Math.round(c.magnitude) !== 1 ? 's' : ''}`
-        : `+${Math.round(c.magnitude)} refund${Math.round(c.magnitude) !== 1 ? 's' : ''} gratis`
+        : `+${Math.round(c.magnitude)} ${Math.round(c.magnitude) === 1 ? 'recuperação' : 'recuperações'} de atributo grátis`
     case 'normalizeTile':
-      return isEn ? 'Sets a map or deck tile to hero level' : 'Iguala um tile do mapa ou deck ao nivel do heroi'
+      return isEn ? 'Sets a map or deck tile to hero level' : 'Iguala uma peça do mapa ou deck ao nível do herói'
     case 'shield':
       return `${isEn ? 'Shield' : 'Escudo'} ${Math.round(c.magnitude)}`
     case 'statBuff':
       return formatConsumableBuff(c, isEn)
     case 'physicalDamage':
-      return `${Math.round(c.magnitude)} ${isEn ? 'physical damage' : 'dano fisico'}`
+      return `${Math.round(c.magnitude)} ${isEn ? 'physical damage' : 'dano físico'}`
     case 'enemyDebuff':
       return `${isEn ? 'Weakens enemy' : 'Enfraquece inimigo'} (${c.durationTurns ?? 2} ${isEn ? 'turns' : 'turnos'})`
   }
@@ -90,9 +68,9 @@ function formatConsumableBuff(c: Consumable, isEn: boolean): string {
     atk: ['ATK', 'ATK'],
     def: ['DEF', 'DEF'],
     atkSpeed: ['Vel.Atk', 'AtkSpd'],
-    magicDamage: ['Magico', 'Magic'],
+    magicDamage: ['Mágico', 'Magic'],
     dropChance: ['Drop', 'Drop'],
-    xpBonus: ['Bonus XP', 'XP Bonus'],
+    xpBonus: ['Bônus XP', 'XP Bonus'],
   }
   const stat = c.stat
   const statLabel = stat ? labels[stat]?.[isEn ? 1 : 0] ?? stat : (isEn ? 'stat' : 'atributo')
@@ -110,10 +88,6 @@ const PERCENT_ITEM_STATS = new Set([
   'atkSpeed', 'moveSpeed', 'dropChance', 'goldMult', 'xpBonus',
   'critChance', 'accuracy', 'resIgnea', 'resGlacial', 'resSombria', 'resVital',
 ])
-
-function itemDisplayName(item: Item, isEn: boolean): string {
-  return getItemDisplayName(item, isEn)
-}
 
 function formatMarketStat(key: string, value: number): string {
   if (PERCENT_ITEM_STATS.has(key)) {
@@ -164,16 +138,12 @@ const SLOT_NAME_EN: Record<string, string> = {
   gloves: 'Gloves', legs: 'Legs', feet: 'Feet', acc: 'Accessory',
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-// ─── Main component ───────────────────────────────────────────────────────────
-
 export default function MarketInterior() {
   const exitMarket   = useMapStore(s => s.exitMarket)
   const setSellMode  = useInventoryStore(s => s.setSellMode)
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
-  const { paused, pauseSceneAuto, pct } = useInteriorTimer('market')
+  const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
   const setActiveTab = useUIStore(s => s.setActiveTab)
 
   function leaveMarket() {
@@ -193,7 +163,6 @@ export default function MarketInterior() {
 
   // Carisma-based market discount: prices divided by goldEfficiency
   const { derived } = useHeroStats()
-  const eff = (base: number) => marketPrice(base, derived.goldEfficiency)
 
   // Use the saved offer for this tile, or generate one on first visit.
   // This prevents refresh-to-reroll exploits — the same shop persists
@@ -218,329 +187,55 @@ export default function MarketInterior() {
     if (buyMarketProduct(marketKey, id) === 'full') showFail(id)
   }
 
+  const level = isEn ? 'Lv.' : 'Nv.'
+  const purchase = ({ id, price }: { id: string; price?: number }) => ({
+    gold, base: price, bought: bought.has(id), efficiency: derived.goldEfficiency, onBuy: () => buy(id),
+  })
+
   return (
-    <div
-      id="market-panel"
-      className="rounded-2xl border border-indigo-900/40 dark:border-indigo-800/30 overflow-hidden"
-      style={{ background: 'linear-gradient(160deg, #0f0c1e 0%, #1a1340 50%, #0c0f1e 100%)' }}
-      onPointerDown={pauseSceneAuto}
-    >
-      {/* Awning */}
-      <div className="h-1.5 w-full" style={{ background: 'linear-gradient(90deg, #3730a3, #4f46e5, #3730a3)' }} />
-
-      <div className="p-5 flex flex-col gap-4">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-indigo-300 font-bold text-base">
-              ⚑ {isEn ? 'Market' : 'Mercado'}
-            </h2>
-            <p className="text-[10px] text-indigo-500/70 mt-0.5">
-              {isEn
-                ? `Level ${tileLevel} market — 2 consumables · 2 equipment`
-                : `Mercado nível ${tileLevel} — 2 consumíveis · 2 equipamentos`}
-            </p>
-          </div>
-          <div className="text-right">
-            <div className="text-yellow-400 font-bold text-sm">⬡ {gold}</div>
-            <div className="text-[10px] text-yellow-600/70">{isEn ? 'gold' : 'ouro'}</div>
-          </div>
-        </div>
-
-        {/* Auto-sell notice */}
-        {soldGold > 0 && (
-          <div className="rounded-lg bg-yellow-950/30 border border-yellow-800/30 px-3 py-1.5 text-[10px] text-yellow-400/80">
-            {isEn
-              ? `Auto-sell: sold items for ⬡ ${soldGold}`
-              : `Auto-venda: itens vendidos por ⬡ ${soldGold}`}
-          </div>
-        )}
-
-        <div className="h-px bg-indigo-900/40" />
-
-        {/* ── Consumables ── */}
-        <div>
-          <p className="text-[9px] text-indigo-400/60 uppercase tracking-widest font-semibold mb-2">
-            {isEn ? 'Consumables' : 'Consumíveis'}
-          </p>
-          <div className="flex flex-col gap-2">
-            {offer.consumables.map(c => {
-              const isBought  = bought.has(c.id)
-              const canAfford = gold >= eff(c.price)
-              const isFull    = failId === c.id
-              const rarLbl    = isEn ? RARITY_LABEL_EN[c.rarity] : RARITY_LABEL_PT[c.rarity]
-              return (
-                <div
-                  key={c.id}
-                  className={cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors',
-                    'bg-indigo-950/40',
-                    isBought ? 'border-green-800/40 opacity-60' : 'border-indigo-800/20',
-                  )}
-                >
-                  <span className="text-xl shrink-0">{c.icon}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[12px] font-semibold text-indigo-100">
-                        {isEn ? c.nameEn : c.name}
-                      </span>
-                      <span className={cn('text-[8px] font-semibold uppercase tracking-widest', RARITY_TEXT[c.rarity])}>
-                        {rarLbl}
-                      </span>
-                      <span className="text-[9px] text-indigo-500/60">Lv.{c.level}</span>
-                    </div>
-                    <div className="text-[10px] text-indigo-400/70 mt-0.5">{consumableDesc(c, isEn)}</div>
-                    {isFull && (
-                      <div className="text-[9px] text-red-400 mt-0.5">
-                        {isEn ? 'Consumable bag full!' : 'Bolsa de consumíveis cheia!'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-yellow-500 font-semibold tabular-nums">
-                      ⬡ {eff(c.price)}
-                      {eff(c.price) < c.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{c.price}</span>}
-                    </span>
-                    <button
-                      onClick={() => buy(c.id)}
-                      disabled={isBought || !canAfford}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
-                        isBought
-                          ? 'opacity-40 cursor-not-allowed bg-green-900/20 border-green-800/30 text-green-500'
-                          : canAfford
-                            ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500'
-                            : 'opacity-30 cursor-not-allowed bg-indigo-900/30 border-indigo-800/30 text-indigo-500',
-                      )}
-                    >
-                      {isBought ? (isEn ? 'Bought' : 'Comprado') : (isEn ? 'Buy' : 'Comprar')}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        <div className="h-px bg-indigo-900/40" />
-
-        {/* ── Equipment ── */}
-        <div>
-          <p className="text-[9px] text-indigo-400/60 uppercase tracking-widest font-semibold mb-2">
-            {isEn ? 'Equipment' : 'Equipamentos'}
-          </p>
-          <div className="flex flex-col gap-2">
-            {offer.equipment.map(item => {
-              const isBought  = bought.has(item.id)
-              const price     = item.price!
-              const canAfford = gold >= eff(price)
-              const isFull    = failId === item.id
-              const rarLbl    = isEn ? RARITY_LABEL_EN[item.rarity] : RARITY_LABEL_PT[item.rarity]
-              const slotName  = isEn ? SLOT_NAME_EN[item.slot] : SLOT_NAME_PT[item.slot]
-              return (
-                <div
-                  key={item.id}
-                  className={cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors',
-                    'bg-indigo-950/40',
-                    isBought ? 'border-green-800/40 opacity-60' : RARITY_BORDER[item.rarity] + '/40',
-                  )}
-                >
-                  {/* Slot icon placeholder */}
-                  <div className={cn(
-                    'w-8 h-8 rounded-lg border-2 flex items-center justify-center shrink-0 text-[9px] font-bold',
-                    RARITY_BORDER[item.rarity],
-                    RARITY_TEXT[item.rarity],
-                  )}>
-                    {slotName?.slice(0, 3).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={cn('text-[12px] font-semibold truncate', RARITY_TEXT[item.rarity])}>
-                        {itemDisplayName(item, isEn)}
-                      </span>
-                      <span className="text-[8px] font-semibold uppercase tracking-widest text-indigo-500/60">
-                        {rarLbl}
-                      </span>
-                      <span className="text-[9px] text-indigo-500/60">Lv.{item.level}</span>
-                    </div>
-                    <div className="text-[10px] text-indigo-400/60 mt-0.5 truncate">
-                      {itemStatLine(item, isEn)}
-                    </div>
-                    {isFull && (
-                      <div className="text-[9px] text-red-400 mt-0.5">
-                        {isEn ? 'Inventory full!' : 'Inventário cheio!'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-yellow-500 font-semibold tabular-nums">
-                      ⬡ {eff(price)}
-                      {eff(price) < price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{price}</span>}
-                    </span>
-                    <button
-                      onClick={() => buy(item.id)}
-                      disabled={isBought || !canAfford}
-                      className={cn(
-                        'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
-                        isBought
-                          ? 'opacity-40 cursor-not-allowed bg-green-900/20 border-green-800/30 text-green-500'
-                          : canAfford
-                            ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500'
-                            : 'opacity-30 cursor-not-allowed bg-indigo-900/30 border-indigo-800/30 text-indigo-500',
-                      )}
-                    >
-                      {isBought ? (isEn ? 'Bought' : 'Comprado') : (isEn ? 'Buy' : 'Comprar')}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Arcane resources */}
-        {(wordSandOffers.length > 0 || wordBitOffers.length > 0) && (
-          <>
-            <div className="h-px bg-indigo-900/40" />
-            <div>
-              <p className="text-[9px] text-indigo-400/60 uppercase tracking-widest font-semibold mb-2">
-                {isEn ? 'Arcane Resources' : 'Recursos Arcanos'}
-              </p>
-              <div className="flex flex-col gap-2">
-                {wordSandOffers.map(wo => {
-                  const isBought = bought.has(wo.id)
-                  const canAfford = gold >= eff(wo.price)
-                  return (
-                    <div
-                      key={wo.id}
-                      className={cn(
-                        'flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors bg-indigo-950/40',
-                        isBought ? 'border-green-800/40 opacity-60' : 'border-cyan-500/40',
-                      )}
-                    >
-                      <MarketSpriteIcon name="wordSand" className="shrink-0" size={36} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[12px] font-bold text-cyan-300">+{wo.amount} WS</span>
-                          <span className="text-[8px] font-semibold uppercase tracking-widest text-cyan-500/80">
-                            {isEn ? 'magic resource' : 'recurso magico'}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-indigo-400/60 mt-0.5">
-                          {isEn
-                            ? 'Used to generate word bits and create spells.'
-                            : 'Usada para gerar pedacos de palavra e criar magias.'}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] text-yellow-500 font-semibold tabular-nums">
-                          ⬡ {eff(wo.price)}
-                          {eff(wo.price) < wo.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{wo.price}</span>}
-                        </span>
-                        <button
-                          onClick={() => buy(wo.id)}
-                          disabled={isBought || !canAfford}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
-                            isBought
-                              ? 'opacity-40 cursor-not-allowed bg-green-900/20 border-green-800/30 text-green-500'
-                              : canAfford
-                                ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500'
-                                : 'opacity-30 cursor-not-allowed bg-indigo-900/30 border-indigo-800/30 text-indigo-500',
-                          )}
-                        >
-                          {isBought ? (isEn ? 'Bought' : 'Comprado') : (isEn ? 'Buy' : 'Comprar')}
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-                {wordBitOffers.map(wo => {
-                  const isBought = bought.has(wo.id)
-                  const canAfford = gold >= eff(wo.price)
-                  return (
-                    <div
-                      key={wo.id}
-                      className={cn(
-                        'flex items-center gap-3 rounded-xl px-3 py-2.5 border transition-colors bg-indigo-950/40',
-                        isBought ? 'border-green-800/40 opacity-60' : 'border-violet-500/40',
-                      )}
-                    >
-                      <MarketSpriteIcon name="wordBit" className="shrink-0" size={36} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[12px] font-bold text-violet-300">+{wo.amount} WB</span>
-                          <span className="text-[8px] font-semibold uppercase tracking-widest text-violet-500/80">
-                            {isEn ? 'free generations' : 'geracoes gratis'}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-indigo-400/60 mt-0.5">
-                          {isEn
-                            ? `Grants ${wo.amount} free use${wo.amount !== 1 ? 's' : ''} of the Generate Word Bit button (no Word Sand spent).`
-                            : `Concede ${wo.amount} uso${wo.amount !== 1 ? 's' : ''} gratis do botao Gerar Pedaco de Palavra (sem gastar Areia de Palavra).`}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] text-yellow-500 font-semibold tabular-nums">
-                          ⬡ {eff(wo.price)}
-                          {eff(wo.price) < wo.price && <span className="text-[9px] text-emerald-400 ml-0.5 line-through opacity-60">{wo.price}</span>}
-                        </span>
-                        <button
-                          onClick={() => buy(wo.id)}
-                          disabled={isBought || !canAfford}
-                          className={cn(
-                            'px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors',
-                            isBought
-                              ? 'opacity-40 cursor-not-allowed bg-green-900/20 border-green-800/30 text-green-500'
-                              : canAfford
-                                ? 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500'
-                                : 'opacity-30 cursor-not-allowed bg-indigo-900/30 border-indigo-800/30 text-indigo-500',
-                          )}
-                        >
-                          {isBought ? (isEn ? 'Bought' : 'Comprado') : (isEn ? 'Buy' : 'Comprar')}
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          </>
-        )}
-
-        {/* Footer actions */}
-        <div className="flex gap-2">
-          {/* Manual sell button — opens sell mode in inventory (stays in market) */}
-          <button
-            onClick={() => { setSellMode(true); setActiveTab('equips') }}
-            className="flex-1 py-2 rounded-lg text-sm font-semibold border border-yellow-700/40 bg-yellow-900/20 text-yellow-300 hover:bg-yellow-900/40 transition-colors"
-          >
-            💰 {isEn ? 'Sell Items' : 'Vender Itens'}
-          </button>
-
-          {/* Leave button */}
-          <div className="relative overflow-hidden rounded-lg flex-1">
-            <button
-              onClick={() => {
-                leaveMarket()
-              }}
-              className="w-full py-2 rounded-lg text-sm font-semibold border border-indigo-700/40 bg-indigo-900/20 text-indigo-300 hover:bg-indigo-900/40 transition-colors relative z-10"
-            >
-              {isEn ? '← Return to Map' : '← Retornar ao Mapa'}
-            </button>
-            {!paused && (
-              <div
-                className="absolute inset-0 rounded-lg bg-indigo-600/20 origin-left transition-none pointer-events-none"
-                style={{ transform: `scaleX(${pct / 100})` }}
-              />
-            )}
-          </div>
-        </div>
+    <InteriorScene id="market-panel" art={art} variant="ii-market" timed
+      badge={<><Store />{isEn ? 'Market' : 'Mercado'} · {level} {tileLevel}</>}>
+      {soldGold > 0 && <strong className="ii-notice" role="status">
+        <Coins />{isEn ? 'Auto-sell' : 'Venda automática'}: +{soldGold.toLocaleString(isEn ? 'en-US' : 'pt-BR')}
+      </strong>}
+      <div className="ii-stock" tabIndex={0} role="region" aria-label={isEn ? 'Offers' : 'Ofertas'}>
+        <h3>{isEn ? 'Consumables' : 'Consumíveis'}</h3>
+        {offer.consumables.map(c =>
+          <Offer key={c.id} title={isEn ? c.nameEn : c.name} icon={<FlaskConical fill="currentColor" fillOpacity={.3} />} rarity={c.rarity} {...purchase(c)}>
+            <strong>{rarityLabel(c.rarity, isEn)} · {level} {c.level}</strong>
+            <p>{consumableDesc(c, isEn)}</p>
+            {failId === c.id && <b className="ii-error" role="alert">
+              {isEn ? 'Consumable bag full!' : 'Bolsa de consumíveis cheia!'}
+            </b>}
+          </Offer>)}
+        <h3>{isEn ? 'Equipment' : 'Equipamentos'}</h3>
+        {offer.equipment.map(item => {
+          const Icon = equipmentIcons[item.slot]
+          return <Offer key={item.id} title={getItemDisplayName(item, isEn)} icon={<Icon size={30} />}
+            rarity={item.rarity} {...purchase(item)}>
+            <strong>{rarityLabel(item.rarity, isEn)} · {isEn ? SLOT_NAME_EN[item.slot] : SLOT_NAME_PT[item.slot]} · {level} {item.level}</strong>
+            <p>{itemStatLine(item, isEn)}</p>
+            {failId === item.id && <b className="ii-error" role="alert">
+              {isEn ? 'Inventory full!' : 'Inventário cheio!'}
+            </b>}
+          </Offer>
+        })}
+        {(wordSandOffers.length > 0 || wordBitOffers.length > 0) &&
+          <h3>{isEn ? 'Arcane Resources' : 'Recursos arcanos'}</h3>}
+        {wordSandOffers.map(bundle =>
+          <Offer key={bundle.id} {...purchase(bundle)} title={`${isEn ? 'Word Sand' : 'Areia de Palavra'} ×${bundle.amount}`}
+            icon={<MarketSpriteIcon name="wordSand" />} rarity="sand">
+            <strong>{isEn ? 'Arcane resource' : 'Recurso arcano'}</strong>
+            <p>{isEn ? 'Generate Word Bits and craft spells' : 'Gera fragmentos e cria magias'}</p>
+          </Offer>)}
+        {wordBitOffers.map(bundle =>
+          <Offer key={bundle.id} {...purchase(bundle)} title={`${isEn ? 'Credits' : 'Créditos'} ×${bundle.amount}`}
+            icon={<MarketSpriteIcon name="wordBit" />} rarity="credits">
+            <strong>{isEn ? 'Word Bit generation' : 'Geração de fragmentos'}</strong>
+            <p>{isEn ? 'Generate Word Bits without Word Sand' : 'Gere fragmentos sem gastar areia'}</p>
+          </Offer>)}
       </div>
-
-      {/* Floor */}
-      <div className="h-2 w-full" style={{ background: 'linear-gradient(90deg, #1e1b4b, #312e81, #1e1b4b)' }} />
-    </div>
+      <MarketFooter leave={leaveMarket} sell={() => { pauseSceneAuto(); setSellMode(true); setActiveTab('equips') }} />
+    </InteriorScene>
   )
 }

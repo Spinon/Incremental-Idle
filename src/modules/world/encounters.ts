@@ -269,7 +269,7 @@ export function processTileEntry(st: TileEntryState, tile: PlacedTile): TileEntr
 export function reopenEncounter(tile: PlacedTile, firstMonster: boolean, bounty: boolean) {
   const { type, specialEncounter } = tile.content
   if (type === 'npcRescue' || type === 'treasure' || specialEncounter || firstMonster || bounty) {
+    if (tile.explored || type === 'monster' || type === 'treasure') tile.retryEncounter = true
     tile.explored = false
-    if (type === 'monster' || type === 'treasure') tile.retryEncounter = true
   }
 }

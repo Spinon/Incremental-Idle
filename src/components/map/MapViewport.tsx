@@ -3,7 +3,8 @@ import type { MapTile, PlacedTile, TileContent } from '../../types/map'
 import { getVisionRadius, useMapStore } from '../../store/mapStore'
 import { canPlaceTile, chebyshevDistance, DIR_DELTA, DIRS, DUNGEON_BOUNDS, gridKey } from '../../modules/world/grid'
 import MapTileCell, { type Visibility } from './MapTileCell'
-import { MonsterIcon, TreasureIcon, MarketIcon, TileMarketIcon, QuestIcon, BlueTowerIcon, RedTowerIcon, WallIcon, BossStarIcon } from '../icons/MapIcons'
+import { TileIcon } from './TileArt'
+import { Flag, Package, Swords } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { QuestMapMarker, QuestDifficulty } from '../../types/quest'
 import type { PartyExplorerMarker } from '../../types/party'
@@ -14,8 +15,9 @@ interface Props {
   playerPos: { x: number; y: number }
   destination: { x: number; y: number } | null
   selectedPos: { x: number; y: number } | null
+  teleportOriginKey: string | null
+  teleportDestinationKeys: ReadonlySet<string> | undefined
   vision: number
-  heroLevel: number
   zoom: number
   cameraPos: { x: number; y: number }  // grid units (float); camera centre
   draggingId: string | null
@@ -38,41 +40,24 @@ const DIFF_RING: Record<QuestDifficulty, string> = {
   medium: 'border-amber-400  bg-amber-900/60',
   hard:   'border-red-400    bg-red-900/60',
 }
-const DIFF_TEXT: Record<QuestDifficulty, string> = {
-  easy:   'text-green-300',
-  medium: 'text-amber-300',
-  hard:   'text-red-300',
-}
 
 function MarkerIcon({ kind }: { kind: QuestMapMarker['kind'] }) {
   switch (kind) {
-    case 'escort':              return <span>🚩</span>
-    case 'delivery':            return <span>📦</span>
-    case 'bounty':              return <span>⚠</span>
-    case 'extermination_center':return <span>⚔</span>
-    default:                    return null
+    case 'escort': return <Flag size="85%" />
+    case 'delivery': return <Package size="85%" />
+    case 'bounty': return <TileIcon kind="bounty" />
+    case 'extermination_center': return <Swords size="85%" />
+    default: return null
   }
 }
 
-function ghostBg(content: TileContent): string {
-  if (content.type === 'monster')  return 'bg-red-950/30'
-  if (content.type === 'treasure') return 'bg-yellow-950/25'
-  if (content.type === 'market')   return 'bg-indigo-950/25'
-  if (content.type === 'tileMarket') return 'bg-sky-950/25'
-  if (content.type === 'quest')    return 'bg-emerald-950/25'
-  if (content.type === 'blueTower') return 'bg-sky-950/25'
-  if (content.type === 'redTower') return 'bg-red-950/30'
-  if (content.type === 'dungeonObstacle') return 'bg-slate-950/45'
-  if (content.type === 'dungeonEvent') return 'bg-yellow-950/45'
-  if (content.type === 'npcRescue') return 'bg-purple-950/30'
-  return ''
-}
-
 export default function MapViewport({
-  grid, sightedCells, playerPos, destination, selectedPos, vision, heroLevel, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
+  grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
 }: Props) {
   const tilePx    = Math.round(52 * zoom)
-  const previewIconSize = Math.max(10, Math.min(18, Math.floor(tilePx * 0.34)))
+  const pins = questMarkers.filter(m => m.kind !== 'extermination_area')
+  const objectives = new Set(pins.map(m => gridKey(m.x, m.y)))
+  const allies = new Set(partyMarkers.map(m => gridKey(m.x, m.y)))
   const visRadius = getVisionRadius(vision)
   const bounds = useMapStore(state => state.dungeonRun ? DUNGEON_BOUNDS : undefined)
 
@@ -115,7 +100,7 @@ export default function MapViewport({
     const update = () => {
       const w = el.clientWidth || 676
       setVpW(w)
-      setVpH(Math.max(300, Math.min(468, Math.round(w * 0.62))))
+      setVpH(el.offsetHeight)
     }
     update()
     const ro = new ResizeObserver(update)
@@ -253,6 +238,7 @@ export default function MapViewport({
 
   // Build visible cells
   type Cell = {
+    key: string
     gx: number; gy: number
     left: number; top: number
     tile: PlacedTile | null
@@ -261,10 +247,33 @@ export default function MapViewport({
     placement: 'valid' | 'invalid' | 'none'
   }
   const cells: Cell[] = []
+  const labelSpace = new Set<string>()
+
+  // Reserve a clear stretch of the row for each callout. In dense rows the
+  // coordinates stay inside the destination instead of covering another tile.
+  function towerLabel(x: number, y: number) {
+    const left = tileLeft(x)
+    const top = tileTop(y)
+    if (left < 0 || left + tilePx > vpW || top + tilePx <= 0 || top >= vpH) return
+    const center = top + tilePx / 2
+    const offset = Math.max(12, Math.min(center, vpH - 12)) - center
+    const width = `(${x}, ${y})`.length * 7 + 16
+    const count = Math.ceil(width / tilePx)
+    for (const side of ['left', 'right'] as const) {
+      const dir = side === 'left' ? -1 : 1
+      const edge = left + (dir === 1 ? tilePx : 0) + dir * width
+      if (edge < 0 || edge > vpW) continue
+      const keys = Array.from({ length: count }, (_, i) => gridKey(x + dir * (i + 1), y))
+      if (keys.some(k => grid[k] || sightedCells[k] || labelSpace.has(k))) continue
+      keys.forEach(k => labelSpace.add(k))
+      return { side, offset }
+    }
+  }
 
   for (let gy = gyMin; gy <= gyMax; gy++) {
     for (let gx = gxMin; gx <= gxMax; gx++) {
-      const tile = grid[gridKey(gx, gy)] ?? null
+      const key = gridKey(gx, gy)
+      const tile = grid[key] ?? null
       const dist = chebyshevDistance({ x: gx, y: gy }, playerPos)
 
       const rawVis: Visibility =
@@ -276,11 +285,11 @@ export default function MapViewport({
           ? 'clear'
           : rawVis
 
-      const previewContent = sightedCells[gridKey(gx, gy)] ?? null
+      const previewContent = sightedCells[key] ?? null
       const sight = (!tile && (vis !== 'fog' || previewContent?.type === 'dungeonEvent')) ? previewContent : null
       const placement = placementState(gx, gy)
 
-      cells.push({ gx, gy, left: tileLeft(gx), top: tileTop(gy), tile, sight, vis, placement })
+      cells.push({ key, gx, gy, left: tileLeft(gx), top: tileTop(gy), tile, sight, vis, placement })
     }
   }
 
@@ -291,7 +300,7 @@ export default function MapViewport({
         'relative rounded-xl border border-slate-200 dark:border-slate-800 select-none',
         draggingId === null ? 'cursor-grab active:cursor-grabbing' : '',
       )}
-      style={{ width: '100%', height: vpH, overflow: 'hidden', touchAction: 'none' }}
+      style={{ width: '100%', aspectRatio: '100 / 62', minHeight: 'var(--map-floor, 300px)', maxHeight: 'var(--map-ceiling, 468px)', overflow: 'hidden', touchAction: 'none' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -306,10 +315,10 @@ export default function MapViewport({
         className="absolute inset-0 rounded-xl"
         style={{
           backgroundImage:
-            'linear-gradient(rgba(100,116,139,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(100,116,139,.07) 1px,transparent 1px)',
+            'linear-gradient(#1b303e 1px,transparent 1px),linear-gradient(90deg,#1b303e 1px,transparent 1px)',
           backgroundSize: `${tilePx}px ${tilePx}px`,
           backgroundPosition: `${bgX}px ${bgY}px`,
-          backgroundColor: 'rgb(2 6 23)',
+          backgroundColor: '#0e1e2b',
         }}
       />
 
@@ -329,11 +338,11 @@ export default function MapViewport({
         )
       })}
 
-      {cells.map(({ gx, gy, left, top, tile, sight, vis, placement }) => (
+      {cells.map(({ key, gx, gy, left, top, tile, sight, vis, placement }) => (
         <div
-          key={`${gx},${gy}`}
+          key={key}
           className="absolute"
-          style={{ left, top, width: tilePx, height: tilePx, padding: 2 }}
+          style={{ left, top, width: tilePx, height: tilePx, padding: tilePx < 36 ? 1 : 2 }}
         >
           {tile ? (
             <MapTileCell
@@ -341,7 +350,11 @@ export default function MapViewport({
               isPlayer={gx === playerPos.x && gy === playerPos.y}
               isDestination={!!(destination?.x === gx && destination?.y === gy)}
               isSelected={!!(selectedPos?.x === gx && selectedPos?.y === gy)}
-              heroLevel={heroLevel}
+              teleportRole={key === teleportOriginKey ? 'origin' : teleportDestinationKeys?.has(key) ? 'destination' : undefined}
+              towerLabel={teleportDestinationKeys?.has(key) ? towerLabel(gx, gy) : undefined}
+              dungeon={!!bounds}
+              objective={objectives.has(key)}
+              ally={allies.has(key)}
               visibility={vis}
               tileSize={tilePx}
               onClick={() => {
@@ -354,7 +367,6 @@ export default function MapViewport({
             <div
               className={cn(
                 'w-full h-full rounded relative overflow-hidden transition-colors cursor-pointer hover:bg-slate-800/30',
-                sight ? ghostBg(sight) : '',
                 (draggingId || selectedDeckId) && placement === 'valid' && 'border-2 border-dashed border-emerald-400/70 bg-emerald-900/20 hover:bg-emerald-900/35 cursor-copy',
                 (draggingId || selectedDeckId) && placement === 'invalid' && 'border-2 border-dashed border-red-500/60 bg-red-950/25 hover:bg-red-950/35 cursor-not-allowed',
               )}
@@ -389,33 +401,15 @@ export default function MapViewport({
               }}
             >
               {sight && sight.type !== 'empty' && (
-                <div className={cn(
-                  'absolute inset-0 flex items-center justify-center pointer-events-none z-10',
-                  vis === 'clear' ? 'opacity-60' : 'opacity-30',
-                )}>
-                  {sight.type === 'monster'  && <MonsterIcon  size={previewIconSize} />}
-                  {sight.type === 'treasure' && <TreasureIcon size={previewIconSize} />}
-                  {sight.type === 'market'   && <MarketIcon   size={previewIconSize} />}
-                  {sight.type === 'tileMarket' && <TileMarketIcon size={previewIconSize} />}
-                  {sight.type === 'quest'    && <QuestIcon    size={previewIconSize} />}
-                  {sight.type === 'blueTower' && <BlueTowerIcon size={previewIconSize} />}
-                  {sight.type === 'redTower' && <RedTowerIcon size={previewIconSize} />}
-                  {sight.type === 'dungeonObstacle' && <WallIcon size={previewIconSize} />}
-                  {sight.type === 'dungeonEvent' && <BossStarIcon size={previewIconSize} />}
-                  {sight.type === 'npcRescue' && <MonsterIcon size={previewIconSize} />}
+                <div className="ii-map-preview" data-visibility={vis}>
+                  <TileIcon kind={sight.type} />
                 </div>
               )}
-              {vis === 'penumbra' && (
-                <div className="absolute inset-0 bg-slate-950/65 rounded pointer-events-none z-20" />
-              )}
-              {vis === 'fog' && (
-                <div className="absolute inset-0 bg-slate-950/70 rounded pointer-events-none z-20" />
-              )}
               {selectedPos?.x === gx && selectedPos?.y === gy && !(destination?.x === gx && destination?.y === gy) && (
-                <div className="absolute inset-0 z-40 rounded ring-2 ring-inset ring-sky-400/90 pointer-events-none" />
+                <div className="ii-tile-selected" />
               )}
               {destination?.x === gx && destination?.y === gy && (
-                <div className="absolute inset-0 z-40 rounded border-4 border-double border-indigo-300/90 shadow-[inset_0_0_0_1px_rgba(129,140,248,0.7)] pointer-events-none" />
+                <div className="ii-tile-destination" />
               )}
             </div>
           )}
@@ -423,38 +417,19 @@ export default function MapViewport({
       ))}
 
       {/* Quest pin markers — rendered above tiles */}
-      {questMarkers.filter(m => m.kind !== 'extermination_area').map((m, i) => {
+      {pins.map((m, i) => {
         const left = tileLeft(m.x)
         const top  = tileTop(m.y)
         if (left < -tilePx || left > vpW || top < -tilePx || top > vpH) return null
-        const pinSize = Math.max(18, Math.min(28, Math.round(tilePx * 0.48)))
-        const isBounty = m.kind === 'bounty'
+        const pinSize = Math.round(tilePx * 0.29)
         return (
           <div
             key={`qm-${i}-${m.x},${m.y}`}
-            className="absolute pointer-events-none z-50"
-            style={{ left: left + tilePx / 2, top: top + tilePx / 2, transform: 'translate(-50%, -50%)' }}
-            title={m.label}
+            className={cn('ii-map-pin absolute pointer-events-none z-50 flex items-center justify-center border', DIFF_RING[m.difficulty])}
+            style={{ left: left + tilePx * 0.08, top: top + tilePx * 0.08, width: pinSize, height: pinSize }}
+            title={`${m.label} (${m.x}, ${m.y})`}
           >
-            <div
-              className={cn(
-                'flex items-center justify-center rounded-full border-2 shadow-lg',
-                DIFF_RING[m.difficulty],
-                isBounty && 'anim-hp-pulse',
-              )}
-              style={{ width: pinSize, height: pinSize, fontSize: Math.max(10, pinSize * 0.55) }}
-            >
-              <MarkerIcon kind={m.kind} />
-            </div>
-            {/* Coordinate label */}
-            <div className={cn(
-              'absolute top-full left-1/2 -translate-x-1/2 mt-0.5',
-              'text-[7px] font-bold tabular-nums whitespace-nowrap leading-none',
-              DIFF_TEXT[m.difficulty],
-              'drop-shadow-[0_0_3px_rgba(0,0,0,1)]',
-            )}>
-              {m.x},{m.y}
-            </div>
+            <MarkerIcon kind={m.kind} />
           </div>
         )
       })}
@@ -464,16 +439,16 @@ export default function MapViewport({
         const left = tileLeft(m.x)
         const top  = tileTop(m.y)
         if (left < -tilePx || left > vpW || top < -tilePx || top > vpH) return null
-        const size = Math.max(12, Math.min(20, Math.round(tilePx * 0.36)))
+        const size = Math.max(4, Math.round(tilePx * 0.22))
         return (
           <div
             key={`party-${m.id}`}
             className="absolute pointer-events-none z-50"
-            style={{ left: left + tilePx * 0.28, top: top + tilePx * 0.72, transform: 'translate(-50%, -50%)' }}
+            style={{ left: left + tilePx * 0.8, top: top + tilePx * 0.8, transform: 'translate(-50%, -50%)' }}
             title={m.name}
           >
             <div
-              className="rounded-full border-2 border-white/60 shadow-[0_0_0_2px_rgba(15,23,42,0.8),0_8px_16px_rgba(0,0,0,0.35)]"
+              className="rounded-full border border-[#08121b] shadow-[0_0_0_1px_#08121b]"
               style={{ width: size, height: size, backgroundColor: m.color }}
             />
           </div>

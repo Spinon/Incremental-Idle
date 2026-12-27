@@ -6,8 +6,8 @@ interface InteriorState {
   scene: MapScene
   grid: Record<string, PlacedTile>
   playerPos: Point
-  destination: Point | null
-  blueTowerAutoTarget: Point | null
+  destination: (Point & { automatic?: boolean }) | null
+  blueTowerAutoTarget: (Point & { automatic?: boolean }) | null
   blueTowerEntryFrom: Point | null
   interiorEntryFrom: Point | null
 }
@@ -28,7 +28,7 @@ function pendingTarget(state: InteriorState) {
 }
 
 // Keep the tower distance rule independent of the length of the road.
-export function automaticTower(state: InteriorState): Point | null {
+export function automaticTower(state: InteriorState, maxLevel?: number): Point | null {
   if (state.scene !== 'tower') return null
   const target = pendingTarget(state)
   if (!target) return null
@@ -38,20 +38,25 @@ export function automaticTower(state: InteriorState): Point | null {
     if (!tile.explored || tile.content.type !== 'blueTower') continue
     const nextDistance = chebyshevDistance(tile, target)
     if (nextDistance >= distance) continue
-    if (!samePoint(tile, target) && !findNextStep(state.grid, tile, target)) continue
+    if (!samePoint(tile, target) && !findNextStep(state.grid, tile, target, target.automatic ? maxLevel : undefined)) continue
     best = { x: tile.x, y: tile.y }
     distance = nextDistance
   }
   return best
 }
 
-export function planInteriorExit(state: InteriorState, automatic: boolean) {
+export function planInteriorExit(state: InteriorState, automatic: boolean, maxLevel?: number) {
   const { grid, playerPos, scene, interiorEntryFrom, blueTowerEntryFrom } = state
   const target = pendingTarget(state)
-  const tower = automatic ? automaticTower(state) : null
-  const step = !tower && target ? findNextStep(grid, playerPos, target) : null
+  // Explicit map destinations are player decisions, even if the timer expires.
+  const limit = automatic && (!target || target.automatic) ? maxLevel : undefined
+  const tower = automatic ? automaticTower(state, limit) : null
+  const step = !tower && target ? findNextStep(grid, playerPos, target, limit) : null
   const from = scene === 'tower' ? blueTowerEntryFrom ?? interiorEntryFrom : interiorEntryFrom
-  const exits = connectedExits(grid, playerPos)
+  const exits = connectedExits(grid, playerPos).filter(({ x, y }) => {
+    const tile = grid[gridKey(x, y)]
+    return limit === undefined || tile.explored || tile.level <= limit
+  })
   const next = tower ?? step ?? exits.find(exit => !samePoint(exit, from)) ?? exits[0]
   if (!next) return null
   return {

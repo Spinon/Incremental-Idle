@@ -4,6 +4,7 @@ import type { PartyNpc, PartyRecruitOffer, PartySlot } from '../types/party'
 import type { Quest } from '../types/quest'
 import { SaveValidationError } from '../core/saveValidation'
 import type { ProgressionCursor } from '../core/progressionCursor'
+import { cycleRevision } from '../modules/progression/cycle'
 import { pendingImport, readSource, stageImport, type ImportSource } from '../modules/legacyImport/source'
 import { clearSlotSelection, sandboxGeneration, saveContext, selectSlot } from '../infrastructure/saveSession'
 import { serverNow } from '../infrastructure/serverClock'
@@ -259,6 +260,7 @@ function saveSummary(snapshot: LocalSaveSnapshot) {
     paidRefunds: num(hero.paidRefunds),
     refundCredits: num(hero.attributeRefundCredits),
     tilesPlaced: num(map.tilesPlaced),
+    hasCycleProgress: !!cycleRevision(map.cycle),
     inventoryCount: Array.isArray(inventory.inventory) ? inventory.inventory.length : 0,
     earnedWordCount: Array.isArray(spells.earnedWordIds) ? spells.earnedWordIds.length : 0,
     questCount: Array.isArray(quests.quests) ? quests.quests.length : 0,
@@ -296,6 +298,7 @@ function isFreshLocalSave(local: LocalSaveSnapshot): boolean {
     && s.gold === 0
     && s.paidRefunds === 0 && s.refundCredits === 0
     && s.tilesPlaced === 0
+    && !s.hasCycleProgress
     && s.inventoryCount === 0
     && s.earnedWordCount === 0
     && !spells.progression && !spells.wordSand && !spells.wordBitCredits
@@ -313,6 +316,8 @@ function progressRevision(snapshot: LocalSaveSnapshot): string {
   let base = paid || credits ? revision + ':refund:' + paid + ':' + credits : revision
   const map = readPersistedState(snapshot, 'map')
   const battle = readPersistedState(snapshot, 'battle')
+  const cycle = cycleRevision(map.cycle)
+  if (cycle) base += ':cycle:' + cycle
   if (map.worldRng) base += ':world:' + JSON.stringify([map.worldRng, map.fogSeed, map.tilesPlaced,
     map.playerPos, map.scene, battle.encounterOrigin])
   const party = readParty(snapshot)

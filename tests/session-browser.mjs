@@ -3,7 +3,7 @@ import { setup } from './scene-browser.mjs'
 
 export async function testSessionReplay(page, url) {
   await setup(page, url)
-  for (const profile of ['route', 'auto', 'defeat', 'full', 'boss', 'skip']) {
+  for (const profile of ['route', 'auto', 'defeat', 'full', 'gap', 'boss', 'skip']) {
     await replay(page, profile, 20260617, 90000)
   }
 }
@@ -50,6 +50,12 @@ async function replay(page, profile, runSeed, duration, split = 0) {
     map.setState({ scene: 'map', grid: grid(...cells), worldRng: seed(1), fogSeed: split ? runSeed : 4242, deck: [], sightedCells: {},
       playerPos: { x: 0, y: 0 }, destination: { x: 8, y: 0 }, autoExplore: profile === 'full' ? 'full' : 'move' })
     spells.setState({ progression: undefined })
+    if (profile === 'gap') {
+      hero.setState({ xpToNext: 1000000 })
+      map.setState({ autoExplore: 'full', autoLevelGap: 1, destination: null,
+        grid: grid(tile(0, 'empty', 'E')),
+        deck: [{ ...tile(1, 'empty', 'WE'), level: hero.getState().level + 1 }] })
+    }
     spells.getState().advanceProgression(0)
     battle.setState({ speed: profile === 'auto' ? 3 : 1, combatRng: seed(2) })
     party.setState({ partyRng: seed(3) })
@@ -120,6 +126,7 @@ async function replay(page, profile, runSeed, duration, split = 0) {
     // Pause the real pump with Playwright; both engines see the same cloned snapshot.
     party.getState().ensureStarterNpcs(hero.getState().level)
     const start = captureSession()
+    const initialCycle = structuredClone(start.map.cycle)
     async function simulate(session, duration) {
       const worker = new WorkerClass()
       try {
@@ -137,23 +144,60 @@ async function replay(page, profile, runSeed, duration, split = 0) {
     }
     const response = simulate(start, totalMs)
     const events = []
+    let defeated, restarted, splitAchievements
     let casts = 0
     const live = createSession(false, e => events.push(e))
     for (let t = 0; t < totalMs; t += 200) {
       const mana = hero.getState().mana
       live.advance()
       if (hero.getState().mana < mana) casts++
+      // Resume the route immediately after the first award, before later encounters.
+      if (profile === 'route' && !split && map.getState().cycle.lifetime.victories === 1) split = t + 200
+      if (profile === 'defeat' && !restarted) {
+        const { scene, defeatPending, cycle } = map.getState()
+        if (!defeated && scene === 'home' && defeatPending) {
+          // Resume the Worker while the defeat is recorded but the journey is still open.
+          split = t + 200
+          defeated = structuredClone(cycle)
+        } else if (defeated && scene === 'map' && !defeatPending) {
+          restarted = structuredClone(cycle)
+        }
+      }
+      if (t + 200 === split) splitAchievements = structuredClone(map.getState().cycle.achievements)
     }
     const snapshot = captureSession()
     const offline = await response
-    if (!split) return { events, snapshot, offline, casts }
+    const replay = { events, snapshot, offline, casts, initialCycle, sourceCycle: start.map.cycle }
+    if (!split) return replay
     const first = await simulate(start, split)
     const second = await simulate(first.session, totalMs - split)
     const resumed = { session: second.session,
       events: first.events.concat(second.events.map(e => ({ ...e, at: e.at + split }))) }
-    return { events, snapshot, offline, casts, resumed, capacity }
+    return { ...replay, resumed, capacity, defeated, restarted, splitAchievements, splitCycle: first.session.map.cycle }
   }, { profile, runSeed, totalMs: duration, split })
   const { events, snapshot, offline, resumed, casts } = result
+  const { initialCycle, sourceCycle, defeated, restarted } = result
+  const { cycle } = snapshot.map
+  const label = profile + ' seed ' + runSeed
+  assert.deepEqual(sourceCycle, initialCycle, label + ' changed the source cycle')
+  assert.deepEqual(offline.session.map.cycle, cycle, label + ' offline cycle')
+  if (resumed) {
+    assert.deepEqual(result.splitCycle.achievements, result.splitAchievements, label + ' achievements at split')
+    assert.deepEqual(resumed.session.map.cycle, cycle, label + ' resumed cycle')
+  }
+  const { unlocked, points, lifetimePoints } = cycle.achievements
+  assert.equal(new Set(unlocked).size, unlocked.length, label + ' duplicate achievement')
+  assert.equal(unlocked.includes('first-victory'), cycle.lifetime.victories > 0, label + ' first victory')
+  assert.equal(points, lifetimePoints, label + ' no points spent during replay')
+
+  // A victory can already have opened the next encounter when settle is emitted.
+  const settlements = events.filter(e => e.event === 'settle')
+  const losses = settlements.filter(e => e.winner === 'enemy').length
+  for (const scope of ['existence', 'lifetime']) {
+    assert.equal(cycle[scope].victories - initialCycle[scope].victories, settlements.length - losses,
+      label + ' hero victories: ' + scope)
+    assert.equal(cycle[scope].defeats - initialCycle[scope].defeats, losses, label + ' defeats: ' + scope)
+  }
   const diffs = []
   function compare(a, b, key) {
     if (a === b || diffs.length >= 5) return
@@ -196,10 +240,37 @@ async function replay(page, profile, runSeed, duration, split = 0) {
   if (split && (profile === 'dungeon' || profile === 'full')) {
     assert.ok(offline.steps < duration / 200 / 2, profile + ' no longer groups idle world ticks')
   }
-  if (profile === 'route') assert.ok(['tower', 'market', 'tileMarket', 'redTower'].every(scene => events.some(e => e.scene === scene)))
+  if (profile === 'route') {
+    assert.equal(result.splitCycle.lifetime.victories, 1)
+    assert.ok(result.splitCycle.achievements.unlocked.includes('first-victory'))
+    assert.ok(result.splitCycle.achievements.points >= 10)
+    assert.ok(['tower', 'market', 'tileMarket', 'redTower'].every(scene => events.some(e => e.scene === scene)))
+    assert.ok(cycle.journey.victories > 0)
+    assert.ok(cycle.journey.tilesExplored > 0)
+  }
   if (profile === 'auto') assert.equal(snapshot.inventory.consumables.some(c => c.id === 'drink'), false)
   if (profile === 'boss') assert.equal(snapshot.map.scene, 'redTowerVictory')
-  if (profile === 'defeat') assert.ok(events.some(e => e.scene === 'home'))
+  if (profile === 'gap') {
+    assert.equal(snapshot.map.autoLevelGap, 1)
+    assert.equal(snapshot.map.grid['1,0']?.level, 2)
+  }
+  if (profile === 'defeat') {
+    assert.ok(defeated && restarted, 'expected defeat at home followed by a new journey')
+    assert.deepEqual(result.splitCycle, defeated, 'Worker must record defeat before restarting')
+    for (const scope of ['journey', 'existence', 'lifetime']) {
+      const before = initialCycle[scope]
+      assert.equal(defeated[scope].defeats, before.defeats + 1)
+      assert.equal(defeated[scope].journeysEnded, before.journeysEnded)
+      assert.equal(defeated[scope].victories, before.victories)
+    }
+    for (const key of ['victories', 'defeats', 'tilesPlaced', 'tilesExplored', 'journeysEnded', 'manualResets', 'stuckResets']) {
+      assert.equal(restarted.journey[key], 0, 'new journey: ' + key)
+      for (const scope of ['existence', 'lifetime']) {
+        assert.equal(restarted[scope][key], defeated[scope][key] + (key === 'journeysEnded' ? 1 : 0),
+          'defeat restart: ' + scope + '.' + key)
+      }
+    }
+  }
   console.log('PASS: session', profile, runSeed, events.length, 'events,', offline.battles, 'settlements,', casts, 'mana spends')
 }
 
@@ -228,6 +299,9 @@ export async function testWorkerFailure(page, url) {
     if (localStorage.seeded) return
     localStorage.seeded = '1'
     localStorage['incremental-idle-local-play'] = '1'
+    localStorage['incremental-idle-map'] = JSON.stringify({
+      version: 2, state: { scene: 'home', stuckPending: true, autoExplore: 'manual' },
+    })
     localStorage['incremental-idle-settings'] = JSON.stringify({ version: 2, state: { lang: 'en' } })
     localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000)
     window.Worker = class { constructor() { throw Error('Synthetic startup failure') } }
@@ -235,12 +309,24 @@ export async function testWorkerFailure(page, url) {
   await page.goto(url)
   const button = name => page.getByRole('button', { name, exact: true })
   await button('Retry').waitFor()
+  const readCycle = () => page.evaluate(async () =>
+    (await import('/src/store/mapStore.ts')).useMapStore.getState().cycle)
+  const savedCycle = () => page.evaluate(() => JSON.parse(localStorage['incremental-idle-map']).state.cycle)
+  const origin = await readCycle()
+  const saved = await savedCycle()
   assert.equal(await page.evaluate(() => localStorage['incremental-idle-spells']), undefined)
   await button('Retry').click()
   await button('Use progress').waitFor()
+  const preview = await readCycle()
+  for (const scope of ['existence', 'lifetime']) {
+    assert.equal(preview[scope].stuckResets, origin[scope].stuckResets + 1)
+    assert.equal(preview[scope].manualResets, origin[scope].manualResets)
+  }
+  assert.deepEqual(await savedCycle(), saved, 'preview must not write the source cycle')
   assert.equal(await page.evaluate(() => localStorage['incremental-idle-spells']), undefined)
   await button('Discard').click()
   await page.locator('#hero-panel').waitFor({ state: 'attached' })
+  assert.deepEqual(await readCycle(), origin, 'discard must restore the original cycle')
   await page.evaluate(() => {
     localStorage['incremental-idle-battle'] = JSON.stringify({ version: 2, state: { speed: 0 } })
     localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000)
@@ -249,9 +335,11 @@ export async function testWorkerFailure(page, url) {
   await button('Use progress').waitFor()
   const expected = await page.evaluate(async () =>
     (await import('/src/store/spellStore.ts')).useSpellStore.getState().wordSand)
+  const acceptedCycle = await readCycle()
   assert.ok(expected > 0)
   await button('Use progress').evaluate(button => { button.click(); button.click() })
   await page.locator('#hero-panel').waitFor({ state: 'attached' })
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['incremental-idle-spells']).state.wordSand), expected)
+  assert.deepEqual(await savedCycle(), acceptedCycle, 'repeated acceptance commits the preview cycle once')
   console.log('PASS: EN worker failure, retry, discard and single commit on repeated acceptance')
 }

@@ -1,4 +1,6 @@
 import { tileMarketPrice } from '../modules/loot/market'
+import { buySkin, equipSkin, equipTitle } from '../modules/progression/achievements'
+import { createCycle, endJourney, recordProgress, restoreCycle, type Cycle, type ProgressEvent } from '../modules/progression/cycle'
 import { create } from 'zustand'
 import { persist, immer } from './sessionStore'
 import { useBattleStore } from './battleStore'
@@ -11,6 +13,7 @@ import {
   findNearestUnexplored, findNextStep, findTeleportCandidates, findValidPlacements, validPlacements, canPlaceTile,
 } from '../modules/world/grid'
 import { advanceDeck, addSpellTiles, createJourney, generateTile, withWorldRandom } from '../modules/world/deck'
+import { autoTileLimit, restoreAutoGap, validAutoGap } from '../modules/world/exploration'
 import { getVisionRadius, revealFog } from '../modules/world/fog'
 import {
   processTileEntry, contentFromBounty, reopenEncounter, type MapScene, type TileEntryResult, type TileEnemyQueue,
@@ -162,12 +165,17 @@ const INITIAL_TILE: PlacedTile = {
 }
 
 interface MapStore {
+  cycle: Cycle
+  recordProgress(event: ProgressEvent, amount?: number): void
+  buySkin(id: string): boolean
+  equipSkin(id: string | null): boolean
+  equipTitle(id: string | null): boolean
   worldRng: number[]
   fogSeed: number
   grid: Record<string, PlacedTile>
   deck: MapTile[]
   playerPos: { x: number; y: number }
-  destination: { x: number; y: number } | null
+  destination: (Point & { automatic?: boolean }) | null
   deckAccum: number
   pendingXp: number
   pendingGold: number
@@ -178,7 +186,7 @@ interface MapStore {
   pendingNpcRecruit: PartyNpc | null
   sightedCells: Record<string, TileContent>
   blueTowerBossPending: Record<string, boolean>
-  blueTowerAutoTarget: { x: number; y: number } | null
+  blueTowerAutoTarget: (Point & { automatic?: boolean }) | null
   blueTowerEntryFrom: { x: number; y: number } | null
   interiorEntryFrom: { x: number; y: number } | null
   /**
@@ -206,11 +214,7 @@ interface MapStore {
    * so the player can't immediately face a too-strong enemy after a defeat.
    */
   easyTilesRemaining: number
-  /**
-   * When true, auto-explore ignores the hero-level cap and paths into tiles
-   * above the hero's level.  Persisted so the choice survives page reloads.
-   */
-  riskMode: boolean
+  autoLevelGap: number | null
   /**
    * Market offers keyed by "x,y" of the market tile.
    * Persisted so the same shop is shown on every visit — prevents
@@ -231,7 +235,7 @@ interface MapStore {
   clearSightedCells(): number
   setDestination(x: number, y: number): void
   setAutoExplore(v: 'manual' | 'move' | 'full'): void
-  toggleRiskMode(): void
+  setAutoLevelGap(gap: number | null): void
   /**
    * Grants the chest of a treasure tile after its golden demon is defeated.
    * Converts the tile content to empty so it can't be farmed. Returns true
@@ -246,12 +250,12 @@ interface MapStore {
   goHome(): void
   leaveScene(): void
   exitMarket(): void
+  autoExitInterior(heroLevel: number): void
   returnFromRedTower(): void
   enterRedTowerDungeon(heroLevel: number): boolean
   beginRedTowerDungeonFailure(maxDeck: number): boolean
   completeRedTowerDungeon(success: boolean, rewards?: RedTowerVictoryRewards): void
   exitBlueTower(): void
-  autoExitBlueTower(): void
   holdBlueTower(): void
   /** Resolve the current map tile after startup, a spell or a completed encounter. */
   processMarketExitTile(): void
@@ -263,12 +267,10 @@ interface MapStore {
   teleportToBlueTower(x: number, y: number): boolean
   /**
    * Try to place a random valid deck tile on the grid.
-   * When `maxTileLevel` is provided only tiles at or below that level are
-   * considered — keeps placed tiles within the hero's auto-explore range so
-   * `findNearestUnexplored` can always find a reachable destination.
+   * Apply the same hero-relative limit as automatic movement.
    * Returns true if a tile was placed.
    */
-  tryAutoPlace(maxTileLevel?: number): boolean
+  tryAutoPlace(heroLevel: number): boolean
   /** Returns true if ANY deck tile can be legally placed (no level filter). */
   canAutoPlace(): boolean
   /** Send the player home and mark the map as stuck (triggers auto-restart UI). */
@@ -289,11 +291,11 @@ interface MapStore {
   tickMap(deltaMs: number, moveSpeed: number, maxDeck: number, vision: number, heroLevel: number): void
 }
 
-function leaveInterior(kind: 'market' | 'tower' | 'redTower', automatic = false) {
+function leaveInterior(kind: 'market' | 'tower' | 'redTower', automatic = false, maxLevel?: number) {
   const map = useMapStore.getState()
   if (map.scene !== kind && !(kind === 'market' && map.scene === 'tileMarket')
     && !(kind === 'redTower' && map.scene === 'redTowerVictory')) return
-  const plan = planInteriorExit(map, automatic)
+  const plan = planInteriorExit(map, automatic, maxLevel)
   if (!plan) return
 
   const { next, destination, teleport } = plan
@@ -309,12 +311,23 @@ function leaveInterior(kind: 'market' | 'tower' | 'redTower', automatic = false)
     st.interiorEntryFrom = null
     const tile = st.grid[gridKey(next.x, next.y)]
     if (!teleport) prepareInteriorLanding(st, tile, map.playerPos, destination)
-    result = processTileEntry(st, tile)
+    result = enterTile(st, tile)
   })
   if (result.enemy) startTileBattle(result.enemy)
   else useBattleStore.getState().reset()
   publishMovement('interior')
   if (result.questTileLevel !== null) createQuestFromTile(result.questTileLevel)
+}
+
+function enterTile(st: MapStore, tile: PlacedTile) {
+  const firstVisit = !tile.explored && !tile.retryEncounter
+  const result = processTileEntry(st, tile)
+  // Towers transition to explored later, when their own event resolves.
+  if (firstVisit && tile.explored) {
+    recordProgress(st.cycle, 'tilesExplored')
+    if (st.dungeonRun) recordProgress(st.cycle, 'dungeonTilesExplored')
+  }
+  return result
 }
 
 function placeDeckTile(st: MapStore, tileId: string, x: number, y: number): boolean {
@@ -332,6 +345,8 @@ function placeDeckTile(st: MapStore, tileId: string, x: number, y: number): bool
   delete st.sightedCells[key]
   st.deck.splice(idx, 1)
   st.tilesPlaced++
+  recordProgress(st.cycle, 'tilesPlaced')
+  if (st.dungeonRun) recordProgress(st.cycle, 'dungeonTilesPlaced')
   return true
 }
 
@@ -339,9 +354,20 @@ function placeDeckTile(st: MapStore, tileId: string, x: number, y: number): bool
 const explored = new WeakMap<MapStore['grid'], number>()
 const revealed = new WeakMap<MapStore['sightedCells'], { grid: MapStore['grid']; pos: Point; radius: number }>()
 
+function commitCycle(set: (update: Pick<MapStore, 'cycle'>) => void, cycle: Cycle | null): boolean {
+  if (!cycle) return false
+  set({ cycle })
+  return true
+}
+
 export const useMapStore = create<MapStore>()(
   persist(
     immer((set, get) => ({
+      cycle: createCycle(),
+      recordProgress: (event, amount) => set(st => { recordProgress(st.cycle, event, amount) }),
+      buySkin: id => commitCycle(set, buySkin(get().cycle, id)),
+      equipSkin: id => commitCycle(set, equipSkin(get().cycle, id)),
+      equipTitle: id => commitCycle(set, equipTitle(get().cycle, id)),
       grid: { [gridKey(0, 0)]: { ...INITIAL_TILE } },
       ...createJourney(Math.floor(Math.random() * 0x100000000)),
       playerPos: { x: 0, y: 0 },
@@ -367,13 +393,18 @@ export const useMapStore = create<MapStore>()(
       stuckPending: false,
       levelOffset: 0,
       easyTilesRemaining: 5,
-      riskMode: false,
+      autoLevelGap: 0,
       marketOffers: {},
       tileMarketOffers: {},
       bountyTiles: {},
 
       setAutoExplore:  (v) => set((st) => { st.autoExplore = v }),
-      toggleRiskMode:  ()  => set((st) => { st.riskMode = !st.riskMode }),
+      setAutoLevelGap: gap => set(st => {
+        if (!validAutoGap(gap) || st.autoLevelGap === gap) return
+        st.autoLevelGap = gap
+        if (st.destination?.automatic) st.destination = null
+        if (st.blueTowerAutoTarget?.automatic) st.blueTowerAutoTarget = null
+      }),
       saveMarketOffer: (key, offer) => set((st) => { st.marketOffers[key] = offer }),
       saveTileMarketOffer: (key, offer) => set((st) => { st.tileMarketOffers[key] = offer }),
       addDeckTile: (tile) => set((st) => {
@@ -464,7 +495,7 @@ export const useMapStore = create<MapStore>()(
           st.tileMarketOffers = {}
           st.stuckPending = false
           const entranceTile = st.grid[gridKey(st.playerPos.x, st.playerPos.y)]
-          if (entranceTile) tileResult = processTileEntry(st, entranceTile)
+          if (entranceTile) tileResult = enterTile(st, entranceTile)
           entered = true
         })
         if (entered) {
@@ -488,16 +519,21 @@ export const useMapStore = create<MapStore>()(
       completeRedTowerDungeon: (success, rewards) => {
         const { dungeonRun, scene } = get()
         if (!dungeonRun || scene !== (success ? 'map' : 'redTowerBlocked')) return
-        set(restoreDungeon(dungeonRun, success, rewards))
+        const restored = restoreDungeon(dungeonRun, success, rewards)
+        set(st => {
+          const tower = dungeonRun.snapshot.grid[dungeonRun.originKey]
+          if (tower?.content.type === 'redTower' && !tower.explored) recordProgress(st.cycle, 'tilesExplored')
+          recordProgress(st.cycle, success ? 'redTowersCleared' : 'redTowersBlocked')
+          // A saved dungeon snapshot must never rewind the live history.
+          Object.assign(st, restored, { cycle: st.cycle })
+        })
         publishMovement('dungeon-return')
       },
 
-      tryAutoPlace: (maxTileLevel?: number): boolean => {
+      tryAutoPlace: (heroLevel): boolean => {
         if (get().scene !== 'map') return false
-        // No reconcileActiveBounties here: placeTile reconciles inside its own
-        // set(), and placement validity only reads connections, which bounties
-        // never change.
-        const { grid, deck, dungeonRun } = get()
+        const { grid, deck, dungeonRun, autoLevelGap, bountyTiles } = get()
+        const maxTileLevel = autoTileLimit(heroLevel, autoLevelGap)
         const bounds = dungeonRun ? DUNGEON_BOUNDS : undefined
         // Only consider tiles within the hero's reachable level — tiles above
         // the cap would be invisible to findNearestUnexplored, making the hero
@@ -505,7 +541,10 @@ export const useMapStore = create<MapStore>()(
         const eligible = maxTileLevel !== undefined
           ? deck.filter(t => t.level <= maxTileLevel)
           : deck
-        const placements = findValidPlacements(grid, eligible, bounds)
+        let placements = findValidPlacements(grid, eligible, bounds)
+        if (!dungeonRun && maxTileLevel !== undefined && Object.keys(bountyTiles).length) {
+          placements = placements.filter(({ x, y }) => (bountyTiles[gridKey(x, y)]?.targetLevel ?? 0) <= maxTileLevel)
+        }
         if (placements.length === 0) return false
         let placed = false
         set(st => {
@@ -541,7 +580,7 @@ export const useMapStore = create<MapStore>()(
           if (!tile) return
           const entryFrom = st.interiorEntryFrom ? { ...st.interiorEntryFrom } : null
           if (entryFrom) prepareInteriorLanding(st, tile, entryFrom, st.destination)
-          result = processTileEntry(st, tile)
+          result = enterTile(st, tile)
           if (st.scene === 'map') st.interiorEntryFrom = null
         })
 
@@ -550,8 +589,14 @@ export const useMapStore = create<MapStore>()(
       },
 
       exitMarket: () => leaveInterior('market'),
+      autoExitInterior: heroLevel => {
+        const { scene, autoLevelGap } = get()
+        const kind = scene === 'tileMarket' ? 'market' : scene
+        if (kind === 'market' || kind === 'tower' || kind === 'redTower') {
+          leaveInterior(kind, true, autoTileLimit(heroLevel, autoLevelGap))
+        }
+      },
       exitBlueTower: () => leaveInterior('tower'),
-      autoExitBlueTower: () => leaveInterior('tower', true),
       holdBlueTower: () => set(st => {
         if (st.scene !== 'tower') return
         st.destination = null
@@ -559,7 +604,9 @@ export const useMapStore = create<MapStore>()(
       }),
 
       handleDefeat: () => {
+        if (get().defeatPending) return
         set((st) => {
+          recordProgress(st.cycle, 'defeats')
           st.pendingGold = 0
           st.pendingMonsterXp = []
           st.scene         = 'home'
@@ -598,6 +645,7 @@ export const useMapStore = create<MapStore>()(
           delete st.blueTowerBossPending[key]
           const tile = st.grid[key]
           if (tile?.content.type === 'blueTower') {
+            if (!tile.explored) recordProgress(st.cycle, 'tilesExplored')
             tile.explored = true
             if (!samePoint(st.playerPos, origin)) return
             st.scene = 'tower'
@@ -620,6 +668,7 @@ export const useMapStore = create<MapStore>()(
           const chosen = withWorldRandom(st, random => candidates[Math.floor(random() * candidates.length)])
           const tower = st.grid[gridKey(chosen.x, chosen.y)].content.type === 'blueTower'
           if (fighting) {
+            recordProgress(st.cycle, 'escapes')
             const key = gridKey(origin.x, origin.y)
             const source = st.grid[key]
             if (source) reopenEncounter(source, battle.nextEnemyEnraged, !!battle.activeEnemyQuestId)
@@ -732,13 +781,13 @@ export const useMapStore = create<MapStore>()(
           reconcileActiveBounties(st)
           // Only active bounties can change the level cap during reconciliation.
           const grid = Object.keys(st.bountyTiles).length ? st.grid : base.grid
+          const cap = heroLevel === undefined ? undefined : autoTileLimit(heroLevel, st.autoLevelGap)
           if (!st.destination && st.autoExplore !== 'manual') {
-            const cap    = (heroLevel !== undefined && !st.riskMode) ? heroLevel : undefined
             // Repeated farming on a cleared grid has no path to search.
             // Placement changes tilesPlaced even on a mutable worker snapshot.
             if (explored.get(grid) !== st.tilesPlaced) {
               const target = findNearestUnexplored(grid, base.playerPos, cap)
-              if (target) st.destination = target
+              if (target) st.destination = { ...target, automatic: true }
               else if (Object.values(grid).every(t => t.explored)) explored.set(grid, st.tilesPlaced)
             }
           }
@@ -747,7 +796,7 @@ export const useMapStore = create<MapStore>()(
 
           const previous = { ...st.playerPos }
           const destinationBeforeStep = { ...st.destination }
-          const next = findNextStep(grid, base.playerPos, st.destination)
+          const next = findNextStep(grid, base.playerPos, st.destination, st.destination.automatic ? cap : undefined)
           if (next) {
             st.playerPos = next
             didMove = true
@@ -757,7 +806,7 @@ export const useMapStore = create<MapStore>()(
             const tile = st.grid[gridKey(next.x, next.y)]
             if (tile) {
               prepareInteriorLanding(st, tile, previous, destinationBeforeStep)
-              tileResult = processTileEntry(st, tile)
+              tileResult = enterTile(st, tile)
             }
           } else {
             st.destination = null
@@ -771,6 +820,7 @@ export const useMapStore = create<MapStore>()(
 
       resetMap: (startLevel) => {
         set(st => {
+          endJourney(st.cycle, st.defeatPending ? 'defeat' : st.stuckPending ? 'stuck' : 'manual')
           // First tiles are always 5 levels below the hero to avoid defeat loops
           const deckLevel = Math.max(1, (startLevel ?? 1) - 5)
           st.grid               = { [gridKey(0, 0)]: { ...INITIAL_TILE, level: deckLevel } }
@@ -834,8 +884,10 @@ export const useMapStore = create<MapStore>()(
       // saves (and migrate only runs on version bumps), so coerce to array here.
       merge: (persisted, current) => {
         // Saved grids are complete snapshots. Deep merging would add the world's (0,0) to dungeons.
-        const { grid, ...rest } = (persisted ?? {}) as Partial<MapStore>
+        const { grid, riskMode, cycle, ...rest } = (persisted ?? {}) as Partial<MapStore> & { riskMode?: boolean }
         const merged = mergeSave(rest, current)
+        merged.cycle = restoreCycle(cycle)
+        merged.autoLevelGap = restoreAutoGap(rest.autoLevelGap, riskMode)
         if (grid && typeof grid === 'object' && !Array.isArray(grid)) merged.grid = grid
         if (merged.dungeonRun) {
           merged.bountyTiles = {}

@@ -6,8 +6,10 @@ export interface WordProgress {
   wordBits: Record<string, number>
   wordSand: number
   wordBitCredits: number
+  wordBitMisses: number
 }
 
+export const WORD_BIT_MISS_LIMIT = 5
 export const WORD_BIT_BASE_COST = 180
 export const WORD_BIT_REQUIREMENTS: Record<SpellRarity, number> = {
   common: 2, uncommon: 4, rare: 6, epic: 10, unique: 20,
@@ -30,20 +32,32 @@ export function knownWords(earned: string[], bits: Record<string, number>) {
   return [...new Set([...earned, ...fromBits.map(w => w.id)])]
 }
 
-// Caller owns the draft. Free rewards and purchases roll from the same pool,
-// including completed words, and a denied purchase consumes no random draw.
+export function isWordCatalogComplete(known: string[]) {
+  return ALL_WORDS.every(word => known.includes(word.id))
+}
+
+// Rewards and purchases share the streak. Even a guaranteed bit uses exactly one draw.
 export function rollWordBit(state: WordProgress, random: () => number, source: 'reward' | 'purchase') {
+  const known = knownWords(state.earnedWordIds, state.wordBits)
+  if (isWordCatalogComplete(known)) return null
   const paid = source === 'purchase'
   const credit = paid && state.wordBitCredits > 0
-  const cost = paid && !credit ? getWordBitCost(knownWords(state.earnedWordIds, state.wordBits).length) : 0
+  const cost = paid && !credit ? getWordBitCost(known.length) : 0
   if (cost > 0 && state.wordSand < cost) return null
-  const { id } = ALL_WORDS[Math.floor(random() * ALL_WORDS.length)]
+  const misses = state.wordBitMisses ?? 0
+  const pool = misses >= WORD_BIT_MISS_LIMIT ? ALL_WORDS.filter(w => !known.includes(w.id)) : ALL_WORDS
+  const { id } = pool[Math.floor(random() * pool.length)]
   if (credit) state.wordBitCredits--
   if (cost) state.wordSand -= cost
+  if (known.includes(id)) {
+    state.wordBitMisses = misses + 1
+    return { id, bits: state.wordBits[id] ?? 0, unlocked: false, cost, credit }
+  }
+  state.wordBitMisses = 0
   const required = getWordBitRequirement(id)
   const bits = Math.min(required, (state.wordBits[id] ?? 0) + 1)
   state.wordBits[id] = bits
-  const unlocked = bits >= required && !state.earnedWordIds.includes(id)
+  const unlocked = bits >= required
   if (unlocked) state.earnedWordIds.push(id)
   return { id, bits, unlocked, cost, credit }
 }

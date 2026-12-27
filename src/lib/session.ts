@@ -90,16 +90,10 @@ function settle(derived: DerivedStats, offline: boolean) {
     // ── Auto-place tiles (Full Auto mode only) ──────────────────────
     if (useMapStore.getState().scene === 'map' && useMapStore.getState().autoExplore === 'full') {
       const heroLv   = useHeroStore.getState().level
-      const riskMode = useMapStore.getState().riskMode
-
-      // In safe mode only place tiles the hero can actually path to
-      // (within the level cap).  In risk mode place any tile so the
-      // deck is consumed even for above-level zones.
-      const maxTileLv = riskMode ? undefined : heroLv
       let autoPlaced = 0
       while (
         autoPlaced < AUTO_PLACE_MAX_PER_STEP &&
-        useMapStore.getState().tryAutoPlace(maxTileLv)
+        useMapStore.getState().tryAutoPlace(heroLv)
       ) {
         autoPlaced += 1
       }
@@ -172,9 +166,9 @@ function updateInterior(clock: Timeline, deltaMs: number, offline: boolean) {
   clock.elapsedMs = 0
   switch (map.scene) {
     case 'market':
-    case 'tileMarket': map.exitMarket(); break
-    case 'tower': map.autoExitBlueTower(); break
-    case 'redTower': map.returnFromRedTower(); break
+    case 'tileMarket':
+    case 'tower':
+    case 'redTower': map.autoExitInterior(useHeroStore.getState().level); break
     case 'home':
       useBattleStore.getState().reset()
       map.resetMap(useHeroStore.getState().level)

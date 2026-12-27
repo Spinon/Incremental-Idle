@@ -14,6 +14,7 @@ npm run content -- pair manus scutum
 npm run content -- monsters wolf
 npm run content -- classes guardian
 npm run content -- rules npcRescue
+npm run content -- achievements first-victory
 ```
 
 Sem grupo, valida e resume. Com grupo, lista IDs na ordem declarada. Com
@@ -44,10 +45,19 @@ Use `node scripts/devtools.mjs content ...` para JSON sem cabeçalho do npm.
    opcional e criação em [fog](../../src/modules/world/fog.ts). Trate sua
    ativação em [encounters](../../src/modules/world/encounters.ts). O deck
    continua sem especiais. Eventos de dungeon ficam fora desse sorteio.
-5. Rode `npm test` e `npm run build:pages`. Adicione regressões do módulo
+5. [Conquistas](../../src/data/achievements.ts) usam ID permanente, categoria,
+   período, uma ou mais metas, pontos e textos PT/EN. Título e segredo são
+   opcionais. Todas as metas precisam ser atingidas no mesmo período.
+   Use IDs diferentes por patamar. Alterar IDs, pontos ou requisitos já
+   publicados exige migração dos registros anteriores. Veja
+   [ACH-01 e ACH-02](FUTURE-01.md#motor-de-conquistas).
+6. Rode `npm test` e `npm run build:pages`. Adicione regressões do módulo
    para as consequências da ativação e para compatibilidade de saves.
 
 ## Evidência e limites
+
+- [Conquistas](../../tests/achievements.mjs): 18 entradas, 6 categorias,
+  validação de metas, traduções, segredos, gastos e desbloqueio de todo o catálogo.
 
 - [Magia](../../tests/content-magic.mjs): 24 palavras, 126 magias explícitas,
   150 resultados padrão, nos dois sentidos, além de erros injetados.

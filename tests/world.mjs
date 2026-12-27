@@ -1,6 +1,30 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
+import { autoTileLimit, restoreAutoGap } from '../src/modules/world/exploration.ts'
+import { quotePurchase, tileMarketPrice } from '../src/modules/loot/market.ts'
+
+test('automation limits preserve legacy choices and reject ambiguous save settings', () => {
+  assert.equal(restoreAutoGap(undefined), 0)
+  assert.equal(restoreAutoGap(undefined, true), null)
+  assert.equal(restoreAutoGap(undefined, false), 0)
+  assert.equal(restoreAutoGap(0, true), 0)
+  assert.equal(autoTileLimit(60, 2), 62)
+  assert.equal(autoTileLimit(60, null), undefined)
+  const check = (key, state) => assertSaveEntry('incremental-idle-' + key, JSON.stringify({ version: 2, state }), 2)
+  for (const autoLevelGap of [0, 1, 2, 3, 4, null]) check('map', { autoLevelGap })
+  for (const autoLevelGap of [-1, 1.1, 5, '1', true]) assert.throws(() => check('map', { autoLevelGap }))
+  assert.throws(() => check('inventory', { autoSell: { overflow: 'false' } }))
+})
+
+test('tile quotes preserve early prices and use linear growth beyond level 20', () => {
+  for (const [level, price] of [[1, 343], [20, 5150], [21, 5395], [60, 14950], [85, 21075]]) {
+    const tile = { id: 'a', connections: ['E'], level, price: 34150 }
+    assert.equal(tileMarketPrice(tile), price)
+    assert.equal(quotePurchase({ tiles: [tile] }, 'a', price, 1).price, price)
+    assert.equal(quotePurchase({ tiles: [tile] }, 'a', price - 1, 1), null)
+  }
+})
 import { createJourney, addSpellTiles, advanceDeck, tileGenerationIntervalMs } from '../src/modules/world/deck.ts'
 import { processTileEntry, reopenEncounter } from '../src/modules/world/encounters.ts'
 import { availableRules, generateContent, revealFog } from '../src/modules/world/fog.ts'

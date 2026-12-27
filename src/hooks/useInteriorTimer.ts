@@ -13,6 +13,13 @@ export function useSceneLifecycle(paused: boolean) {
   const scene = useMapStore(s => s.scene)
   const position = useMapStore(s => s.scene === 'map' ? null : s.playerPos)
   const restart = useMapStore(s => s.defeatPending || s.stuckPending)
+  // The picker survives tab changes, but never a departure from its origin.
+  useEffect(() => {
+    const origin = useUIStore.getState().blueTowerTeleportOrigin
+    if (!origin || (scene === 'tower' && position?.x === origin.x && position.y === origin.y)) return
+    useUIStore.setState({ blueTowerTeleportSelecting: false, blueTowerTeleportOrigin: null })
+  }, [scene, position?.x, position?.y])
+
   useEffect(() => {
     if (paused || scene === 'map' || scene === 'redTowerVictory') return
     if (scene === 'redTowerBlocked') {

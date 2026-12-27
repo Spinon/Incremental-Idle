@@ -22,7 +22,7 @@ const loadouts = {
 }
 
 // Only the blank local harness runs on the page. Do not bootstrap the app or bind storage.
-async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProgress }) {
+async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProgress, route, equipped, species = 'goblin', study }) {
   const { captureSession } = await import('/src/lib/sessionSnapshot.ts')
   const { initialRandomState } = await import('/src/core/simulation.ts')
   const { createJourney } = await import('/src/modules/world/deck.ts')
@@ -42,6 +42,14 @@ async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProg
   session.inventory.equipment.chest = {
     id: 'bal-armor', level, slot: 'chest', rarity: 'epic', stats: { def: level, hp: level * 8 },
   }
+  if (equipped) {
+    // Fill the other slots for upgrade comparisons without changing combat stats.
+    for (const key of ['head', 'shoulder', 'gloves', 'legs', 'feet', 'acc1', 'acc2', 'acc3']) {
+      session.inventory.equipment[key] = {
+        id: 'bal-' + key, level, slot: key.startsWith('acc') ? 'acc' : key, rarity: 'rare', stats: {},
+      }
+    }
+  }
   session.battle.speed = 4
   session.battle.combatRng = initialRandomState(seed)
   session.party.partyRng = initialRandomState(seed + 1)
@@ -50,10 +58,18 @@ async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProg
   Object.assign(map, createJourney(seed + 3, target), { autoExplore: 'manual' })
   Object.assign(map.grid['0,0'], {
     level: target, explored: gap !== 0,
-    content: { type: 'monster', monsterType: 'goblin', monsterRarity: 'normal' },
+    content: { type: 'monster', monsterType: species, monsterRarity: 'normal' },
   })
+  if (route && route !== 'manual') map.autoExplore = 'full'
+  if (route === 'risk') map.autoLevelGap = null
+  if (route?.startsWith('+')) map.autoLevelGap = Number(route)
+  if (route === 'managed' || route === 'risk' || route?.startsWith('+') || route === 'overflow') {
+    session.inventory.autoOpenNextChest = true
+    session.inventory.autoSell.enabled = true
+    session.inventory.autoSell.overflow = route === 'overflow'
+  }
 
-  const worker = new Worker('/tests/balance-worker.mjs', { type: 'module' })
+  const worker = new Worker(study ? '/tests/balance-xp-worker.mjs' : '/tests/balance-worker.mjs', { type: 'module' })
   let timer
   try {
     return await new Promise((resolve, reject) => {
@@ -62,17 +78,21 @@ async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProg
       let ready
       worker.onmessage = ({ data }) => {
         if (data.type === 'error') reject(new Error(data.message))
+        if (data.type === 'study') {
+          if (study.offline && !ready) return reject(new Error('Missing offline result'))
+          resolve({ ...data.result, battles: ready?.battles ?? data.result.battles })
+        }
         if (data.type === 'ready') {
           const { hero, spells, inventory } = data.session
           ready = {
             hero, inventory, sand: spells.wordSand, credits: spells.wordBitCredits,
             elapsed: spells.progression.nowMs, battles: data.battles, speed: data.session.battle.speed,
-            events: data.events.filter(e => e.event !== 'swing' || e.winner),
+            events: data.events?.filter(e => e.event !== 'swing' || e.winner),
           }
         }
         if (data.type === 'observed') resolve({ ...ready, ...data })
       }
-      worker.postMessage({ session, totalMs, trace: true })
+      worker.postMessage({ session, totalMs, trace: !route && !study, study })
     })
   } finally {
     clearTimeout(timer)
@@ -109,7 +129,7 @@ function measure({ level, build, totalMs, gap }, result) {
   let xp = hero.xp
   for (let l = level; l < hero.level; l++) xp += xpForLevel(l)
   assert.equal(hero.xpToNext, xpForLevel(hero.level))
-  assert.equal(xp > 0, gap <= 5)
+  assert.equal(xp > 0, gap < 10)
   if (totalMs === 8 * hour) assert.ok(firstLevelMs > 0)
   assert.ok(sand > 0 && hero.skipCharges > 0)
   assert.ok(gap ? hero.gold === 0 : hero.gold > 0)
@@ -160,8 +180,59 @@ function summary(runs) {
   }
 }
 
+async function compareRoutes(page, mode) {
+  const riskControl = mode === '--risk'
+  const equipped = mode === '--bag'
+  const routes = equipped ? ['managed', 'overflow']
+    : riskControl ? ['managed', '+1', '+2', '+3', '+4', 'risk'] : ['manual', 'full', 'managed', 'overflow']
+  for (const level of equipped ? [85] : riskControl ? [60, 85] : [60, 85, 100]) {
+    const hours = riskControl ? 1 : level === 60 ? 8 : 24
+    for (const route of routes) {
+      for (const build of builds) {
+        for (const seed of seeds) {
+          const totalMs = hours * hour
+          const input = { level, route, gap: 0, totalMs, equippedWeapons: loadouts[build], weaponProgress: weapons, seed, equipped }
+          const { hero, inventory, rewards, battles, elapsed, sand, credits, speed, route: metrics } =
+            await page.evaluate(simulate, input)
+          assert.equal(elapsed, totalMs)
+          assert.equal(rewards.length + metrics.deaths, battles)
+          assert.equal(metrics.firstLevelMs !== null, hero.level > level)
+          let xp = hero.xp
+          for (let l = level; l < hero.level; l++) xp += xpForLevel(l)
+          const chests = inventory.chests.reduce((sum, c) => sum + c.qty, 0)
+          console.log(JSON.stringify({ level, build, seed, hours, route, speed, xp, gold: hero.gold,
+            sand, credits, chests, steel: inventory.weaponMaterials, items: inventory.inventory.length,
+            wins: rewards.length, ...metrics }))
+        }
+      }
+    }
+  }
+}
+
 async function batch(page) {
   console.log(JSON.stringify({ seeds, node: process.version, vite: version, chromium: page.context().browser().version() }))
+  if (['--routes', '--risk', '--bag'].includes(process.argv[2])) return compareRoutes(page, process.argv[2])
+  if (process.argv[2] === '--weapons') {
+    for (const tier of [2, 4]) {
+      const weaponProgress = normalizeWeaponProgress(Object.fromEntries(
+        Object.keys(weapons).map(type => [type, { tier, level: tier * 10 - 1 }])))
+      for (const species of ['goblin', 'wolf']) {
+        for (const build of [...builds, 'bow', 'staff']) {
+          const equippedWeapons = loadouts[build] ?? normalizeEquippedWeapons({ mainHand: build })
+          const wins = []
+          for (const seed of seeds) {
+            const input = { level: 60, route: 'manual', gap: 0, totalMs: hour, equippedWeapons, weaponProgress, seed, species }
+            const { rewards, elapsed, battles } = await page.evaluate(simulate, input)
+            assert.equal(elapsed, hour)
+            assert.ok(battles > 0 && rewards.length === battles && rewards.every(e => e.monsterType === species))
+            wins.push(battles)
+          }
+          console.log(JSON.stringify({ tier, species, build, wins }))
+        }
+      }
+    }
+    return
+  }
   for (const [build, equipment] of Object.entries(loadouts)) {
     console.log(JSON.stringify({
       build, equipment, bonuses: getWeaponStatBonuses(weapons, equipment),
@@ -170,7 +241,7 @@ async function batch(page) {
   }
   const scenarios = [50, 60, 85].map(level => ({ level, totalMs: hour, gap: 0 }))
   scenarios.push({ level: 60, totalMs: 8 * hour, gap: 0 })
-  for (const gap of [5, 6]) scenarios.push({ level: 60, totalMs: 600000, gap })
+  for (const gap of [5, 6, 9, 10]) scenarios.push({ level: 60, totalMs: 600000, gap })
   for (const scenario of scenarios) {
     for (const build of builds) {
       const runs = []
@@ -224,9 +295,13 @@ try {
   })
   const page = await context.newPage()
   await page.goto(origin)
-  await batch(page)
+  const xpStudy = process.argv[2] === '--xp'
+  if (xpStudy) {
+    const { compareXp } = await import('./balance-xp.mjs')
+    await compareXp(page, simulate, { equippedWeapons: loadouts.axe, weaponProgress: weapons, gap: 0, totalMs: hour }, seeds)
+  } else await batch(page)
   assert.deepEqual(blocked, [])
-  console.log('BAL-01 OK')
+  console.log(xpStudy ? 'BAL-02 OK' : 'BAL-01 OK')
 } finally {
   await browser?.close()
   await server?.close()

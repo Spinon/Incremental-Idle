@@ -42,6 +42,19 @@ export const ALL_WORDS: Word[] = [
 
 export const WORD_MAP = indexContent(ALL_WORDS)
 
+const WORD_EN: Record<string, string> = {
+  ignis: 'Fire', glacies: 'Ice', vitae: 'Life', fulgur: 'Lightning', umbra: 'Shadow',
+  lux: 'Light', toxicum: 'Poison', tempus: 'Time', mortis: 'Death', caelum: 'Sky',
+  abyssus: 'Abyss', eternum: 'Eternity', sagitta: 'Arrow', manus: 'Hand', scutum: 'Shield',
+  unda: 'Wave', aura: 'Aura', pluvia: 'Rain', vortex: 'Vortex', arcanum: 'Arcane',
+  fortis: 'Strength', reformare: 'Reshape', chaos: 'Chaos', mutare: 'Transform',
+}
+
+export function wordMeaning(element: string, isEn: boolean): string {
+  const word = WORD_MAP.get(element)
+  return (isEn ? WORD_EN[element] : word?.namePt) ?? word?.nameEn ?? element
+}
+
 // Words that can be auto-unlocked by leveling / attributes (common + uncommon only)
 // Ordered as they unlock: interleaved elements and forms so combos unlock early
 export const LEARNABLE_WORDS: Word[] = [

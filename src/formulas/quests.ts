@@ -2,7 +2,7 @@ import type { PlacedTile } from '../types/map.ts'
 import type {
   Quest, QuestType, QuestDifficulty, QuestRewards,
 } from '../types/quest.ts'
-import { FOREST_MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters.ts'
+import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS, monsterName } from '../data/monsters.ts'
 import type { MonsterRarity } from '../types/monster.ts'
 import type { Item, Consumable } from '../types/item.ts'
 import { generateItem, generateConsumable } from './items.ts'
@@ -387,25 +387,30 @@ function makeBountyNpc({ tileLevel, difficulty, grid, random, playerPos, reserve
   }
 }
 
+export function collectionTarget(monsterType: string | null, en: boolean) {
+  const monster = monsterType && FOREST_MONSTER_MAP.get(monsterType)
+  return monster ? monsterName(monster, en) : en ? 'Creature' : 'Criatura'
+}
+
+export function collectionDescription(monsterType: string | null, required: number, en: boolean) {
+  if (!monsterType) return en ? `Defeat ${required} creatures.` : `Derrote ${required} criaturas.`
+  return en ? `Defeat ${required} enemies of this type.` : `Derrote ${required} inimigos deste tipo.`
+}
+
 function makeCollection({ tileLevel, difficulty, grid, random }: QuestRoll): Quest {
   const monsterTiles = Object.values(grid).filter(t => t.content.type === 'monster')
   const types = [...new Set(monsterTiles.map(t => t.content.monsterType).filter(Boolean))] as string[]
   const monsterType = types.length > 0 ? pickRandom(types, random) : null
-  const template = monsterType ? FOREST_MONSTERS.find(m => m.id === monsterType) : null
   const required = difficulty === 'easy' ? 3 : difficulty === 'medium' ? 7 : 15
 
-  const namePt = template ? template.namePt : 'Criatura'
-  const nameEn = template ? template.nameEn : 'Creature'
+  const namePt = collectionTarget(monsterType, false)
+  const nameEn = collectionTarget(monsterType, true)
   return {
     id: uid(random), type: 'collection', difficulty, status: 'active', tileLevel,
     title:       `Coleta: ${required}× ${namePt}`,
     titleEn:     `Hunt: ${required}× ${nameEn}`,
-    description: monsterType
-      ? `Derrote ${required} ${namePt}s.`
-      : `Derrote ${required} criaturas.`,
-    descriptionEn: monsterType
-      ? `Defeat ${required} ${nameEn}s.`
-      : `Defeat ${required} creatures.`,
+    description: collectionDescription(monsterType, required, false),
+    descriptionEn: collectionDescription(monsterType, required, true),
     objective: { type: 'collection', monsterType, required, collected: 0 },
     rewards: rollQuestRewards(tileLevel, difficulty, random),
   }

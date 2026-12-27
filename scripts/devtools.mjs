@@ -13,7 +13,7 @@ const inspectors = new Map([
 function help() {
   console.log('Uso: npm run devtools -- <comando> [argumentos]\n')
   for (const [name, usage] of inspectors) console.log('  ' + name.padEnd(14) + usage)
-  console.log('  content       [words|spells|monsters|rules|classes] [id]')
+  console.log('  content       [words|spells|monsters|rules|classes|achievements] [id]')
   console.log('  content pair  <palavra> <outra palavra>')
   console.log('  test          Validar conteúdo e executar os testes unitários locais')
   console.log('QA: npm run qa | npm run qa:full (inclui PGlite e simulações)')
@@ -33,15 +33,18 @@ async function run([name, ...args]) {
   // Keep the original scripts usable on their own, including their input checks.
   const command = name === 'test'
     ? ['--test',
+      'tests/achievements.mjs',
       'tests/cloud-save-scheduler.mjs',
       'tests/content-magic.mjs',
       'tests/content-world.mjs',
+      'tests/cycle.mjs',
       'tests/devtools.mjs',
       'tests/fight.mjs',
       'tests/hero-resources.mjs',
       'tests/hero.mjs',
       'tests/loot-weapons.mjs',
       'tests/loot.mjs',
+      'tests/quests.mjs',
       'tests/party-exploration.mjs',
       'tests/party.mjs',
       'tests/progression.mjs',

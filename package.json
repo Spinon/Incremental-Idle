@@ -32,9 +32,12 @@
     "vite": "^8.0.14"
   },
   "dependencies": {
+    "@fontsource-variable/cinzel": "^5.3.1",
+    "@fontsource-variable/nunito-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.107.0",
     "clsx": "^2.1.1",
     "immer": "^11.1.8",
+    "lucide-react": "^1.94.0",
     "pure-rand": "7.0.1",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",

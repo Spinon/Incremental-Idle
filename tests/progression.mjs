@@ -3,9 +3,9 @@ import test from 'node:test'
 import { indexContent } from '../src/core/content.ts'
 import { offlineDuration, shouldAdvance } from '../src/core/offlineTime.ts'
 import { createSimulation } from '../src/core/simulation.ts'
-import { progression, readProgress, resumeSnapshot, saveCursor } from '../src/modules/progression/simulation.ts'
+import { advancePassive, progression, readProgress, resumeSnapshot, saveCursor } from '../src/modules/progression/simulation.ts'
 import { ALL_WORDS, WORD_MAP } from '../src/data/words.ts'
-import { rollWordBit } from '../src/modules/magic/words.ts'
+import { getWordBitCost, getWordBitRequirement, rollWordBit } from '../src/modules/magic/words.ts'
 
 const hour = 3600000
 const seed = 20260617
@@ -30,6 +30,7 @@ test('legacy snapshots are projected without restoring, migrating or mutating th
     assert.equal(state.level, 12)
     assert.equal(state.skipCharges, 3)
     assert.equal(state.wordSand, 0)
+    assert.equal(state.wordBitMisses, 0)
     assert.deepEqual(state.earnedWordIds, ['ignis', 'sagitta'])
     state.earnedWordIds.push('test')
     assert.deepEqual(save, before)
@@ -58,7 +59,8 @@ test('offline boundary quantizes once and caps absence at 24 hours', () => {
 function snapshotOf(checkpoint, overrides = {}) {
   const { level, inteligencia, sabedoria, skipCharges, wordSand, wordBitCredits, earnedWordIds, wordBits } = checkpoint.state
   return fixture({ level, attributes: { inteligencia, sabedoria }, skipCharges }, {
-    wordSand, wordBitCredits, earnedWordIds, wordBits, progression: saveCursor(checkpoint, seed), ...overrides,
+    wordSand, wordBitCredits, earnedWordIds, wordBits, wordBitMisses: checkpoint.state.wordBitMisses,
+    progression: saveCursor(checkpoint, seed), ...overrides,
   })
 }
 
@@ -181,6 +183,71 @@ test('denial consumes no draw, credits precede sand, and purchases scale with un
   assert.equal(rollWordBit(state, () => 0, 'reward').unlocked, false)
   assert.deepEqual(state.earnedWordIds, ['ignis'])
   assert.equal(state.wordBits.ignis, 2)
+})
+
+test('only completed words count as misses; the sixth draw samples incomplete words once', () => {
+  const state = start({}, { earnedWordIds: ['ignis'], wordBits: { glacies: getWordBitRequirement('glacies') },
+    wordBitCredits: 1, wordSand: 2 * getWordBitCost(2) }).state
+  let draws = 0
+  const roll = (source, index) => rollWordBit(state, () => { draws++; return index / ALL_WORDS.length }, source)
+  for (const [i, source] of ['reward', 'purchase', 'purchase', 'reward', 'reward'].entries()) {
+    const result = roll(source, i % 2)
+    assert.equal(result.id, ALL_WORDS[i % 2].id)
+    assert.equal(result.unlocked, false)
+    assert.equal(state.wordBitMisses, i + 1)
+  }
+  assert.equal(state.wordBitCredits, 0)
+  assert.deepEqual(state.earnedWordIds, ['ignis'])
+  assert.deepEqual(state.wordBits, { glacies: getWordBitRequirement('glacies') })
+  assert.equal(state.wordSand, getWordBitCost(2))
+  const bit = roll('purchase', 0)
+  assert.equal(bit.id, ALL_WORDS[2].id)
+  assert.equal(bit.bits, 1)
+  assert.equal(bit.unlocked, false)
+  assert.equal(draws, 6)
+  assert.equal(state.wordSand, 0)
+  assert.equal(state.wordBitMisses, 0)
+  assert.equal(roll('reward', 0).id, 'ignis')
+  assert.equal(state.wordBitMisses, 1)
+  roll('reward', 3)
+  assert.equal(state.wordBitMisses, 0)
+})
+
+test('a pending guarantee survives denial, save restore and passive offline time without reseeding', () => {
+  const from = start({}, { earnedWordIds: ALL_WORDS.slice(1).map(w => w.id), wordBitCredits: 1 })
+  const first = [reward, buy, reward, reward, reward].map(value => timed(0, value))
+  const { checkpoint } = progression.run(from, first, 0)
+  assert.equal(checkpoint.state.wordBitMisses, 5)
+  assert.deepEqual(progression.run(checkpoint, [timed(0, buy)], 0).checkpoint, checkpoint)
+  assert.equal(start().state.wordBitMisses, 0)
+  const restored = resumeSnapshot(snapshotOf(checkpoint), () => assert.fail('reseed')).checkpoint
+  const offline = advancePassive(restored, 24 * hour)
+  assert.equal(offline.state.wordBitMisses, 5)
+  assert.deepEqual(offline.rng, checkpoint.rng)
+  const last = timed(24 * hour, buy)
+  const resumed = progression.run(offline, [last], last.atMs)
+  assert.equal(resumed.events[0].value.id, 'ignis')
+  assert.equal(resumed.checkpoint.state.wordBitMisses, 0)
+  assert.deepEqual(resumed.checkpoint, progression.run(from, [...first, last], last.atMs).checkpoint)
+})
+
+test('catalog completion in a batch stops rewards, credit and sand draws without advancing RNG', () => {
+  const from = start({}, { earnedWordIds: [...ALL_WORDS.slice(1).map(w => w.id), 'legacy-id'],
+    wordBits: { ignis: 1 }, wordBitMisses: 5, wordBitCredits: 1, wordSand: 10000 })
+  const one = progression.run(from, [timed(0, reward)], 0)
+  assert.equal(one.events[0].value.unlocked, true)
+  assert.equal(one.checkpoint.state.wordBitMisses, 0)
+  const batch = progression.run(from, [reward, reward, buy].map(value => timed(0, value)), 0)
+  assert.deepEqual(batch.events.slice(1).map(e => e.value.type), ['wordCatalogComplete', 'wordCatalogComplete'])
+  assert.deepEqual(batch.checkpoint, one.checkpoint)
+  const full = start({}, { wordBits: Object.fromEntries(ALL_WORDS.map(w => [w.id, getWordBitRequirement(w.id)])),
+    wordSand: 10000 })
+  assert.deepEqual(progression.run(full, [timed(0, buy)], 0).checkpoint, full)
+})
+
+test('save validation accepts only integer miss counts from zero through five when present', () => {
+  for (const wordBitMisses of [0, 1, 5]) assert.equal(start({}, { wordBitMisses }).state.wordBitMisses, wordBitMisses)
+  for (const wordBitMisses of [-1, 6, 1.5, '5', null]) assert.throws(() => start({}, { wordBitMisses }), /Invalid/)
 })
 
 test('content registry preserves roll order and rejects ambiguous ids', () => {

@@ -6,7 +6,8 @@ export function tileMarketPrice(tile: Pick<MapTile, 'level' | 'connections'>): n
   const exits = Math.max(1, tile.connections.length)
   const exitMult = exits === 1 ? 1 : exits === 2 ? 2.2 : exits === 3 ? 4.8 : 9.5
   const level = Math.max(1, tile.level)
-  return Math.max(250, Math.round((250 + level * 85 + level * level * 8) * exitMult))
+  const base = 250 + level * (85 + Math.min(level, 20) * 8)
+  return Math.max(250, Math.round(base * exitMult))
 }
 
 export function marketProduct(offer: MarketOffer | TileMarketOffer, id: string) {

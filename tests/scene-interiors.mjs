@@ -30,6 +30,19 @@ for (const scene of ['market', 'tileMarket', 'tower', 'redTower', 'redTowerVicto
   })
 }
 
+test('timed exits respect the cap without overriding a manual route or blocking the way back', () => {
+  for (const scene of ['market', 'tileMarket', 'tower', 'redTower']) {
+    const map = { ...line(), scene }
+    Object.assign(map.grid['1,0'], { level: 13, explored: false })
+    assert.deepEqual(planInteriorExit(map, true, 12).next, pos(-1))
+    assert.deepEqual(planInteriorExit(map, true, 13).next, pos(1))
+    map.destination = { ...pos(1), automatic: true }
+    assert.deepEqual(planInteriorExit(map, true, 12).next, pos(-1))
+    map.destination = pos(1)
+    assert.deepEqual(planInteriorExit(map, true, 12).next, pos(1))
+  }
+})
+
 test('automatic teleport requires an explored tower strictly closer with a route', () => {
   const map = line()
   assert.equal(automaticTower(map), null)

@@ -7,6 +7,21 @@ e o cursor de abertura de baús (`inventory.chestRng`), ambos opcionais no legad
 
 ## Contrato
 
+- [ACH-01/02](FUTURE-01.md#motor-de-conquistas): `map.cycle.achievements`
+  versão 1 registra IDs desbloqueados, saldo e total histórico. Em ciclos
+  anteriores sem o campo, só metas comprovadas pelos contadores disponíveis
+  são concedidas. Não somar créditos de snapshots ao aceitar a prévia.
+  A revisão inclui IDs em ordem canônica, saldo e total, sem alterar a
+  assinatura de ciclos sem prêmios. Não há mudança SQL.
+
+- [CYCLE-01/STATS-01](FUTURE-01.md#ciclos-e-estatísticas): `map.cycle` é
+  opcional em mapas v2 anteriores. Uma vez presente exige versão compatível
+  e contadores inteiros não negativos e coerentes entre os três períodos.
+  A revisão usa ordem fixa e trata ausência como histórico zerado; divergências
+  não reconhecidas exigem escolha mesmo com saldos e horários iguais.
+  Leitores antigos que recusam campos desconhecidos precisam ser atualizados
+  antes de ler saves com o novo campo.
+
 - O envelope v2 mantém as chaves atuais. A entrada de magias recebe o campo
   opcional `progression`: versão das regras, seed, quatro inteiros do gerador,
   tempo simulado e base de integração. Não há cópia do inventário nem mudança SQL.

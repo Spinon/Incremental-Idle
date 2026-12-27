@@ -1,18 +1,31 @@
 import { automaticTower } from '../modules/scene/interiors'
 import { ATTACK_MS } from '../modules/fight/clock'
-import { useState, useRef, useEffect, useCallback } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useRef, useLayoutEffect } from 'react'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { Castle, ChevronDown, ChevronUp, Droplet, Flame, FlaskConical, Heart, House,
+  Maximize2, Pause, Skull, Sparkles, Store, Swords, TriangleAlert, Trophy, X } from 'lucide-react'
+import houseArt from '../assets/interiors/house.webp'
+import marketArt from '../assets/interiors/market.webp'
+import tileMarketArt from '../assets/interiors/tiles.webp'
+import portalArt from '../assets/interiors/portal.webp'
+import starsArt from '../assets/interiors/stars.webp'
+import dungeonArt from '../assets/interiors/dungeon.webp'
+import sealedArt from '../assets/interiors/sealed.webp'
 import { useHeroStore } from '../store/heroStore'
 import { useBattleView, useFloatExpiry, useNewHits } from '../hooks/useBattleView'
 import { useUIStore } from '../store/uiStore'
-import { useMapStore } from '../store/mapStore'
+import { gridKey, useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { SPELL_ICONS, WORD_ICONS } from '../data/spells'
+import { useSpellStore } from '../store/spellStore'
+import { STATUS_ICONS, STATUS_LABEL_EN, STATUS_LABEL_PT } from '../types/element'
+import { SPELL_ICONS, SPELL_MAP } from '../data/spells'
+import { SpellGlyph } from './SpellGlyph'
 import { FOREST_MONSTER_MAP } from '../data/monsters'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { MonsterSprite, MONSTER_PIXEL_SPRITES } from './icons/MonsterSprites'
 import { cn } from '../lib/utils'
+import MiniBattleHistory from './MiniBattleHistory'
+import './MiniBattlePlayer.css'
 
 const MINI_RARITY_BORDER: Record<string, string> = {
   common:   'border-slate-500/70',
@@ -23,90 +36,72 @@ const MINI_RARITY_BORDER: Record<string, string> = {
   unique:   'border-orange-500/70',
 }
 
-const MINI_EFFECT_ICON: Record<string, string> = {
-  damage: '⚔',
-  heal: '✦',
-  buff: '▲',
-  debuff: '▼',
-  utility: '◎',
-  fizzle: '∅',
+function interiorArt({ scene, grid, playerPos }: ReturnType<typeof useMapStore.getState>) {
+  switch (scene) {
+    case 'home': return houseArt
+    case 'market': return marketArt
+    case 'tileMarket': return tileMarketArt
+    case 'tower': return Object.values(grid).filter(tile => tile.content.type === 'blueTower' && tile.explored).length > 1
+      ? portalArt : starsArt
+    case 'redTower': {
+      const tile = grid[gridKey(playerPos.x, playerPos.y)]
+      return tile?.content.type === 'redTower' && tile.explored ? sealedArt : dungeonArt
+    }
+    case 'redTowerBlocked':
+    case 'redTowerVictory': return sealedArt
+    default: return undefined
+  }
 }
 
-const MINI_PLAYER_DEFAULT_WIDTH = 236
-const MINI_PLAYER_MIN_WIDTH = 190
-const MINI_PLAYER_MAX_WIDTH = 360
-const MINI_PLAYER_SAFE_HEIGHT = 270
-const MINI_PLAYER_EDGE_GAP = 20
-
-
-function clampMiniWidth(width: number): number {
-  if (typeof window === 'undefined') return MINI_PLAYER_DEFAULT_WIDTH
-  const viewportMax = Math.max(MINI_PLAYER_MIN_WIDTH, window.innerWidth - MINI_PLAYER_EDGE_GAP * 2)
-  return Math.max(MINI_PLAYER_MIN_WIDTH, Math.min(Math.min(MINI_PLAYER_MAX_WIDTH, viewportMax), width))
-}
-
-// ─── Mini HP bar ──────────────────────────────────────────────────────────────
-
-function MiniHpBar({ label, current, max }: { label: string; current: number; max: number }) {
-  const pct = Math.max(0, Math.min(100, (current / max) * 100))
-  const bg =
-    pct > 60 ? '#22c55e' :
-    pct > 30 ? '#eab308' :
-               '#ef4444'
+function MiniBar({ label, current, max, kind = 'hp' }: {
+  label: string; current: number; max: number; kind?: 'hp' | 'mana' | 'fury'
+}) {
+  const pct = max > 0 ? Math.max(0, Math.min(100, current / max * 100)) : 0
+  const Icon = kind === 'hp' ? Heart : kind === 'mana' ? Droplet : Flame
+  const value = `${Math.floor(current)}/${Math.round(max)}`
 
   return (
-    <div className="relative w-full h-[18px] rounded overflow-hidden bg-slate-800">
-      <div
-        className="absolute inset-y-0 left-0 rounded transition-[width] duration-200"
-        style={{ width: `${pct}%`, background: bg }}
-      />
-      {/* Gloss */}
-      <div className="absolute inset-0 rounded pointer-events-none"
-        style={{ background: 'linear-gradient(180deg,rgba(255,255,255,0.12) 0%,transparent 55%)' }} />
-      {/* Labels */}
-      <div className="absolute inset-0 flex items-center px-1.5 gap-1">
-        <span className="text-[8px] font-semibold text-white drop-shadow truncate flex-1 leading-none">
-          {label}
-        </span>
-        <span className="text-[8px] font-bold text-white/90 tabular-nums shrink-0 leading-none">
-          {current}/{max}
-        </span>
-      </div>
-    </div>
+    <span className="mini-bar" data-kind={kind} title={`${label}: ${value}`}>
+      <span className="sr-only">{label}: </span>
+      <span className="mini-track"><span style={{ width: `${pct}%` }} /></span>
+      <Icon size={14} fill="currentColor" aria-hidden />
+      <strong>{value}</strong>
+      {kind === 'hp' && pct <= 30 && <TriangleAlert className="mini-low" size={13} aria-hidden />}
+    </span>
   )
 }
 
-function MiniManaBar({ current, max, label, color = 'bg-blue-500' }: { current: number; max: number; label: string; color?: string }) {
-  const pct = Math.max(0, Math.min(100, (current / max) * 100))
-
+function SlotFace({ icon, auto, remaining, cooldown, cost, short }: {
+  icon: React.ReactNode; auto: boolean; remaining: number; cooldown?: number; cost?: number; short?: boolean
+}) {
   return (
-    <div className="relative w-full h-[14px] rounded overflow-hidden bg-slate-800">
-      <div
-        className={cn('absolute inset-y-0 left-0 rounded transition-[width] duration-200', color)}
-        style={{ width: `${pct}%` }}
-      />
-      <div
-        className="absolute inset-0 rounded pointer-events-none"
-        style={{ background: 'linear-gradient(180deg,rgba(255,255,255,0.12) 0%,transparent 55%)' }}
-      />
-      <div className="absolute inset-0 flex items-center px-1.5 gap-1">
-        <span className="text-[7px] font-semibold text-white drop-shadow truncate flex-1 leading-none">
-          {label}
+    <>
+      <span className="mini-icon">
+        <span>{icon}</span>
+        {remaining > 0 && (
+          <span className="mini-cooldown">
+            <svg viewBox="0 0 32 32" aria-hidden>
+              <circle cx="16" cy="16" r="14" pathLength="100" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeDasharray={`${Math.min(100, 100 * remaining / (cooldown || remaining))} 100`} />
+            </svg>
+            {remaining}t
+          </span>
+        )}
+      </span>
+      {cost != null && (
+        <span className="mini-cost" data-short={short}>
+          <Droplet size={10} fill={short ? 'none' : 'currentColor'} aria-hidden />{cost}{short && '!'}
         </span>
-        <span className="text-[7px] font-bold text-white/90 tabular-nums shrink-0 leading-none">
-          {Math.floor(current)}/{Math.round(max)}
-        </span>
-      </div>
-    </div>
+      )}
+      {auto && <span className="mini-auto">A</span>}
+    </>
   )
 }
-
-// ─── Main component ───────────────────────────────────────────────────────────
 
 function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' }) {
   const sceneAuto = useUIStore(s => s.sceneAuto)
   const lang = useSettingsStore(s => s.lang)
-  const hasTeleportTarget = useMapStore(s => !!automaticTower(s))
+  const hasTeleportTarget = useMapStore(s => kind === 'tower' && !!automaticTower(s))
   const isEn = lang === 'en'
 
   if (!sceneAuto.active || sceneAuto.kind !== kind || sceneAuto.durationMs <= 0) return null
@@ -125,108 +120,92 @@ function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' 
       : (isEn ? `New journey in ${sec}s` : `Nova jornada em ${sec}s`)
 
   return (
-    <div className="px-2.5 pb-2.5">
-      <div className="h-1.5 rounded-full bg-slate-950/70 overflow-hidden border border-white/10">
-        <div className={cn('h-full rounded-full transition-none', fill)} style={{ width: `${pct}%` }} />
+    <div className="mini-timer">
+      <div className="mini-progress">
+        <div className={fill} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1 text-[9px] text-slate-400 text-center leading-none">{text}</p>
+      {text}
     </div>
   )
 }
 
 export default function MiniBattlePlayer() {
   const show = useUIStore(s => s.showMiniPlayer)
-  const [miniWidth, setMiniWidth] = useState(() => clampMiniWidth(MINI_PLAYER_DEFAULT_WIDTH))
-  const [pos, setPos] = useState(() => ({
-    x: Math.max(MINI_PLAYER_EDGE_GAP, window.innerWidth - MINI_PLAYER_DEFAULT_WIDTH - MINI_PLAYER_EDGE_GAP),
-    y: Math.max(MINI_PLAYER_EDGE_GAP, window.innerHeight - MINI_PLAYER_SAFE_HEIGHT - MINI_PLAYER_EDGE_GAP),
-  }))
-  return show ? <VisibleMini {...{ miniWidth, setMiniWidth, pos, setPos }} /> : null
+  const [width, setWidth] = useState<number>()
+  return show ? <VisibleMini width={width} setWidth={setWidth} /> : null
 }
 
-type MiniLayout = {
-  miniWidth: number
-  setMiniWidth: React.Dispatch<React.SetStateAction<number>>
-  pos: { x: number; y: number }
-  setPos: React.Dispatch<React.SetStateAction<{ x: number; y: number }>>
-}
-
-function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
+function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: number) => void }) {
   const setShow = useUIStore(s => s.setShowMiniPlayer)
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
 
-  const { store, derivedStats, mana, items, spells, isPlayerAttacking, isEnemyAttacking } = useBattleView()
-  const { player, enemy, phase, winner, attacker, log, speed: battleSpeed } = store
+  const { store, derivedStats, mana, items, spells, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { player, enemy, phase, winner, log, speed: battleSpeed } = store
+  const heroLevel = useHeroStore(s => s.level)
   const heroConfig = useHeroStore(s => s.heroConfig)
   const gold = useHeroStore(s => s.gold)
   const scene = useMapStore(s => s.scene)
+  const art = useMapStore(interiorArt)
   const defeatPending = useMapStore(s => s.defeatPending)
   const stuckPending = useMapStore(s => s.stuckPending)
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
-  // ── Drag ──────────────────────────────────────────────────────────────────
+  const buffs = useSpellStore(s => s.activeBuffs)
+  const activeTab = useUIStore(s => s.activeTab)
+  const narrow = useMediaQuery('(max-width: 719px)')
+  const normalDock = useState(false)
+  const partyDock = useState(true)
+  const achievementDock = useState(true)
+  const [collapsed, setCollapsed] = !narrow ? normalDock
+    : activeTab === 'party' ? partyDock : activeTab === 'achievements' ? achievementDock : normalDock
   const [openQuickslots, setOpenQuickslots] = useState<'consumables' | 'spells' | null>(null)
-  const drag = useRef<{ ox: number; oy: number; px: number; py: number; pointerId: number } | null>(null)
-  const resize = useRef<{ ox: number; ow: number; pointerId: number } | null>(null)
-
+  const anchor = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const clampMiniPos = useCallback((x: number, y: number, width = miniWidth) => ({
-    x: Math.max(MINI_PLAYER_EDGE_GAP, Math.min(window.innerWidth - width - MINI_PLAYER_EDGE_GAP, x)),
-    y: Math.max(MINI_PLAYER_EDGE_GAP, Math.min(window.innerHeight - (panel.current?.offsetHeight ?? MINI_PLAYER_SAFE_HEIGHT)
-      - (document.getElementById('bottom-nav')?.offsetHeight ?? 0) - MINI_PLAYER_EDGE_GAP, y)),
-  }), [miniWidth])
+  const resize = useRef<{ x: number; width: number; direction: number } | null>(null)
 
-  const onHeaderPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
-    if (e.button !== undefined && e.button !== 0) return
-    e.preventDefault()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    drag.current = { ox: e.clientX, oy: e.clientY, px: pos.x, py: pos.y, pointerId: e.pointerId }
-  }, [pos])
+  // Reveal the requested shortcuts inside the dock without scrolling the active tab.
+  useLayoutEffect(() => {
+    const player = panel.current
+    const slots = player?.querySelector<HTMLElement>('.mini-slots')
+    if (!player || !slots || collapsed) return
+    const reveal = () => {
+      const last = slots.lastElementChild as HTMLElement | null
+      if (!last) return
+      const overflow = last.getBoundingClientRect().bottom - player.getBoundingClientRect().bottom
+      if (overflow > 0) player.scrollTop += overflow + 3
+    }
+    const observer = new ResizeObserver(reveal)
+    observer.observe(player)
+    reveal()
+    return () => observer.disconnect()
+  }, [openQuickslots, collapsed, art])
 
-  const onResizePointerDown = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.button !== undefined && e.button !== 0) return
-    e.preventDefault()
-    e.stopPropagation()
-    e.currentTarget.setPointerCapture?.(e.pointerId)
-    resize.current = { ox: e.clientX, ow: miniWidth, pointerId: e.pointerId }
-  }, [miniWidth])
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      if (resize.current && resize.current.pointerId === e.pointerId) {
-        const width = clampMiniWidth(resize.current.ow + e.clientX - resize.current.ox)
-        setMiniWidth(width)
-        setPos(p => clampMiniPos(p.x, p.y, width))
-        return
-      }
-      if (drag.current && drag.current.pointerId === e.pointerId) {
-        setPos(clampMiniPos(drag.current.px + e.clientX - drag.current.ox, drag.current.py + e.clientY - drag.current.oy))
-      }
+  // The dock stays in the tree. Only fixed mobile layouts need space above the nav.
+  useLayoutEffect(() => {
+    const dock = anchor.current!
+    const shell = dock.closest<HTMLElement>('.ii-shell')
+    if (!shell) return
+    const mobile = window.matchMedia('(width < 1024px)')
+    const reserveSpace = () => {
+      if (mobile.matches) shell.style.setProperty('--ii-mini-height', `${dock.offsetHeight}px`)
+      else shell.style.removeProperty('--ii-mini-height')
     }
-    const onUp = (e: PointerEvent) => {
-      if (drag.current?.pointerId === e.pointerId) drag.current = null
-      if (resize.current?.pointerId === e.pointerId) resize.current = null
-    }
-    const onWindowResize = () => {
-      setMiniWidth(w => clampMiniWidth(w))
-      setPos(p => clampMiniPos(p.x, p.y))
-    }
-    const observer = new ResizeObserver(onWindowResize)
-    if (panel.current) observer.observe(panel.current)
-    onWindowResize()
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
-    window.addEventListener('resize', onWindowResize)
+    const observer = new ResizeObserver(reserveSpace)
+    observer.observe(dock)
+    mobile.addEventListener('change', reserveSpace)
+    reserveSpace()
     return () => {
       observer.disconnect()
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
-      window.removeEventListener('resize', onWindowResize)
+      mobile.removeEventListener('change', reserveSpace)
+      shell.style.removeProperty('--ii-mini-height')
     }
-  }, [clampMiniPos])
+  }, [])
+
+  function resizeTo(next: number) {
+    const available = anchor.current!.clientWidth
+    setWidth(Math.min(available, Math.max(260, next)))
+  }
 
   // ── Hit flash (key-based to restart animation on every hit) ───────────────
   const [playerHitKey, setPlayerHitKey] = useState(0)
@@ -237,7 +216,7 @@ function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
   const [floats,     setFloats]     = useState<FloatEntry[]>([])
   const floatIdRef   = useRef(0)
   const expire = useFloatExpiry(1100)
-  useNewHits(log, store.skipAnim, entries => {
+  useNewHits(log, store.skipAnim || !motion || collapsed, entries => {
     const nextFloats: FloatEntry[] = []
     entries.forEach((entry, index) => {
       const hitsPlayer = entry.defender === player.name
@@ -304,165 +283,39 @@ function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
     setOpenQuickslots(current => current === kind ? null : kind)
   }
 
-  function renderSceneMini() {
-    if (scene === 'home') {
-      const title = stuckPending
-        ? (isEn ? 'Map blocked' : 'Mapa bloqueado')
-        : defeatPending
-          ? (isEn ? 'Defeated' : 'Derrotado')
-          : (isEn ? 'At home' : 'Em casa')
-      const subtitle = defeatPending || stuckPending
-        ? (isEn ? 'Open home to restart' : 'Abra a casa para reiniciar')
-        : (isEn ? 'Open home actions' : 'Abrir a casa')
-
-      return (
-        <>
-          <button
-            type="button"
-            onClick={openBattleTabAndPause}
-            className="w-full text-left px-3 pt-3 pb-2 bg-[linear-gradient(160deg,#1c0f05_0%,#2d1a08_55%,#161006_100%)] hover:brightness-110 transition"
-            title={isEn ? 'Open home' : 'Abrir casa'}
-          >
-            <div className="h-16 rounded-lg border border-amber-800/40 bg-amber-950/30 px-3 py-2 flex flex-col justify-between">
-              <div className="flex items-center gap-2 text-2xl leading-none opacity-80">
-                <span>🔥</span><span>🪑</span><span>🪵</span><span>🕯️</span>
-              </div>
-              <div>
-                <p className="text-[11px] font-black text-amber-200 leading-none">{title}</p>
-                <p className="text-[9px] text-amber-500/70 mt-1 leading-none">{subtitle}</p>
-              </div>
-            </div>
-          </button>
-          <MiniAutoBar kind="home" />
-        </>
-      )
-    }
-
-    if (scene === 'market' || scene === 'tileMarket') {
-      const isTileMarket = scene === 'tileMarket'
-      return (
-        <>
-          <button
-            type="button"
-            onClick={openBattleTabAndPause}
-            className="w-full text-left px-3 pt-3 pb-2 bg-[linear-gradient(160deg,#0f0c1e_0%,#1a1340_55%,#0c0f1e_100%)] hover:brightness-110 transition"
-            title={isTileMarket ? (isEn ? 'Open tile market' : 'Abrir mercado de tiles') : (isEn ? 'Open market' : 'Abrir mercado')}
-          >
-            <div className="h-16 rounded-lg border border-indigo-700/40 bg-indigo-950/40 px-3 py-2 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg border border-indigo-500/30 bg-indigo-900/50 flex items-center justify-center text-xl">
-                ⚑
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-black text-indigo-200 leading-none">
-                  {isTileMarket ? (isEn ? 'Tile Market' : 'Mercado de Tiles') : (isEn ? 'Market' : 'Mercado')}
-                </p>
-                <p className="text-[9px] text-indigo-400/70 mt-1 leading-none">
-                  {isTileMarket ? (isEn ? 'Open tile offers' : 'Abrir ofertas de tiles') : (isEn ? 'Open shop actions' : 'Abrir a loja')}
-                </p>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-[11px] font-bold text-yellow-400 leading-none">⬡ {gold}</p>
-                <p className="text-[8px] text-yellow-600/70 mt-1 leading-none">{isEn ? 'gold' : 'ouro'}</p>
-              </div>
-            </div>
-          </button>
-          <MiniAutoBar kind="market" />
-        </>
-      )
-    }
-
-    if (scene === 'tower') {
-      return (
-        <>
-          <button
-            type="button"
-            onClick={openBattleTabAndPause}
-            className="w-full text-left px-3 pt-3 pb-2 bg-[linear-gradient(160deg,#06192d_0%,#082f55_55%,#040b16_100%)] hover:brightness-110 transition"
-            title={isEn ? 'Open blue tower' : 'Abrir torre azul'}
-          >
-            <div className="h-16 rounded-lg border border-sky-600/40 bg-sky-950/40 px-3 py-2 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg border border-sky-400/30 bg-sky-900/50 flex items-center justify-center text-xl">
-                T
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-black text-sky-100 leading-none">
-                  {isEn ? 'Blue Tower' : 'Torre Azul'}
-                </p>
-                <p className="text-[9px] text-sky-400/70 mt-1 leading-none">
-                  {isEn ? 'Open tower interior' : 'Abrir interior da torre'}
-                </p>
-              </div>
-            </div>
-          </button>
-          <MiniAutoBar kind="tower" />
-        </>
-      )
-    }
-
-    if (scene === 'redTower') {
-      return (
-        <>
-          <button
-            type="button"
-            onClick={openBattleTabAndPause}
-            className="w-full text-left px-3 pt-3 pb-2 bg-[linear-gradient(160deg,#2b0707_0%,#5f1111_55%,#120404_100%)] hover:brightness-110 transition"
-            title={isEn ? 'Open red tower' : 'Abrir torre vermelha'}
-          >
-            <div className="h-16 rounded-lg border border-red-600/40 bg-red-950/40 px-3 py-2 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg border border-red-400/30 bg-red-900/50 flex items-center justify-center text-xl">
-                T
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-black text-red-100 leading-none">
-                  {isEn ? 'Red Tower' : 'Torre Vermelha'}
-                </p>
-                <p className="text-[9px] text-red-300/70 mt-1 leading-none">
-                  {isEn ? 'Open tower interior' : 'Abrir interior da torre'}
-                </p>
-              </div>
-            </div>
-          </button>
-          <MiniAutoBar kind="redTower" />
-        </>
-      )
-    }
-
-    if (scene === 'redTowerVictory') {
-      return (
-        <button
-          type="button"
-          onClick={openBattleTabAndPause}
-          className="w-full text-left px-3 pt-3 pb-3 bg-[linear-gradient(160deg,#2a2108_0%,#76520a_55%,#120d04_100%)] hover:brightness-110 transition"
-          title={isEn ? 'Open red tower victory' : 'Abrir vitoria da torre vermelha'}
-        >
-          <div className="h-16 rounded-lg border border-yellow-500/40 bg-yellow-950/40 px-3 py-2 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg border border-yellow-300/40 bg-yellow-900/50 flex items-center justify-center text-xl">
-              ★
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-black text-yellow-100 leading-none">
-                {isEn ? 'Tower conquered' : 'Torre conquistada'}
-              </p>
-              <p className="text-[9px] text-yellow-300/70 mt-1 leading-none">
-                {isEn ? 'Open reward summary' : 'Abrir resumo das recompensas'}
-              </p>
-            </div>
-          </div>
-        </button>
-      )
-    }
-
-    return null
-  }
-
+  const home = scene === 'home'
+  const market = scene === 'market' || scene === 'tileMarket'
+  const victory = scene === 'redTowerVictory'
+  const blocked = scene === 'redTowerBlocked'
+  const interior = !!art
+  const timerKind = market ? 'market' : home || scene === 'tower' || scene === 'redTower' ? scene : null
+  const timer = timerKind && <MiniAutoBar kind={timerKind} />
+  const SceneIcon = home ? House : market ? Store : victory ? Trophy : interior ? Castle : Swords
+  const title = home ? (isEn ? 'Home' : 'Casa')
+    : scene === 'market' ? (isEn ? 'Market' : 'Mercado')
+    : scene === 'tileMarket' ? (isEn ? 'Tile Market' : 'Mercado de Tiles')
+    : scene === 'tower' ? (isEn ? 'Blue Tower' : 'Torre Azul')
+    : scene === 'redTower' ? (isEn ? 'Red Tower' : 'Torre Vermelha')
+    : blocked ? (isEn ? 'Dungeon sealed' : 'Masmorra selada')
+    : victory ? (isEn ? 'Tower conquered' : 'Torre conquistada')
+    : (isEn ? 'Battle' : 'Batalha')
+  const openLabel = home ? (isEn ? 'Open home' : 'Abrir casa')
+    : scene === 'market' ? (isEn ? 'Open market' : 'Abrir mercado')
+    : scene === 'tileMarket' ? (isEn ? 'Open tile market' : 'Abrir mercado de tiles')
+    : scene === 'tower' ? (isEn ? 'Open blue tower' : 'Abrir torre azul')
+    : scene === 'redTower' || blocked ? (isEn ? 'Open red tower' : 'Abrir torre vermelha')
+    : victory ? (isEn ? 'Open red tower victory' : 'Abrir vitoria da torre vermelha')
+    : (isEn ? 'Open battle tab' : 'Abrir aba de batalha')
+  const toggleLabel = collapsed
+    ? (isEn ? 'Expand mini player' : 'Expandir mini player')
+    : (isEn ? 'Collapse mini player' : 'Recolher mini player')
+  const closeLabel = isEn ? 'Close mini player' : 'Fechar mini player'
+  const resizeLabel = isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'
   const enemyTemplate = FOREST_MONSTER_MAP.get(enemy.monsterType ?? '')
-  const playerFloats = floats.filter(f => f.side === 'player')
-  const enemyFloats  = floats.filter(f => f.side === 'enemy')
-
-  const playerLabel = player.name
   const enemyName   = isEn ? (enemy.nameEn ?? enemy.name) : (enemy.namePt ?? enemy.name)
-  const enemyLabel  = `${enemyName}  ${isEn ? 'Lv.' : 'Nv.'}${enemy.level}`
-  const enemyResourceLabel = isEn ? 'FURY' : 'FURIA'
+  const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
+  const heroName = player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : player.name
+  const level = isEn ? 'Lv.' : 'Nv.'
   const animationSpeed = Math.max(0.1, battleSpeed)
   const attackDurationMs = ATTACK_MS / animationSpeed
   const enemyVisual = enemyTemplate && MONSTER_PIXEL_SPRITES[enemyTemplate.id]
@@ -472,7 +325,7 @@ function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
         rarity={enemy.rarity}
         enraged={enemy.enraged}
         variant={enemy.monsterVariant}
-        size={48}
+        size={82}
         attacking={isEnemyAttacking}
         attackDurationMs={attackDurationMs}
       />
@@ -483,276 +336,199 @@ function VisibleMini({ miniWidth, setMiniWidth, pos, setPos }: MiniLayout) {
       </span>
     )
 
-  const sceneMini = renderSceneMini()
+  const health = (unit: typeof player, name: string) => (
+    <MiniBar label={`${name} · ${isEn ? 'HP' : 'Vida'}`} current={unit.hp} max={unit.maxHp} />
+  )
 
-  return createPortal(
-    <div
-      ref={panel} id="mini-battle-player" className="fixed z-[9999] select-none overflow-y-auto rounded-xl max-h-[calc(100dvh-100px-env(safe-area-inset-bottom))] lg:max-h-[calc(100dvh-40px)]"
-      role="region" aria-label={isEn ? 'Mini battle' : 'Mini batalha'}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && openQuickslots) {
-          event.currentTarget.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus()
-          setOpenQuickslots(null)
-        }
-      }}
-      style={{ left: pos.x, top: pos.y, width: miniWidth, touchAction: 'none' }}
-    >
-      <div className="relative rounded-xl overflow-hidden pb-4 shadow-2xl ring-1 ring-slate-600/60 bg-slate-900/95 backdrop-blur-md">
-
-        {/* ── Header / drag handle ──────────────────────────────────────── */}
-        <div
-          className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-800/80 cursor-grab active:cursor-grabbing border-b border-slate-700/50 touch-none"
-          onPointerDown={onHeaderPointerDown}
-        >
-          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex-1 pointer-events-none">
-            {scene === 'home'
-              ? (isEn ? 'Home' : 'Casa')
-              : scene === 'market'
-                ? (isEn ? 'Market' : 'Mercado')
-                : scene === 'tileMarket'
-                  ? (isEn ? 'Tile Market' : 'Mercado de Tiles')
-                : scene === 'tower'
-                  ? (isEn ? 'Blue Tower' : 'Torre Azul')
-                  : `⚔ ${isEn ? 'Battle' : 'Batalha'}`}
-          </span>
-          <button
-            className="text-slate-500 hover:text-slate-200 text-xs leading-none px-0.5 transition-colors"
-            aria-label={isEn ? 'Close mini player' : 'Fechar mini player'}
-            onClick={() => {
-              setShow(false)
-              document.getElementById('mini-toggle')?.focus()
-            }}
-            onPointerDown={e => e.stopPropagation()}
-          >
-            ✕
+  return (
+    <div className="ii-mini-anchor" ref={anchor}>
+      <div className="mini-stack" style={{ width }}>
+      <div
+        ref={panel} id="mini-battle-player"
+        role="region" aria-label={isEn ? 'Mini battle' : 'Mini batalha'}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && openQuickslots && !collapsed && !interior) {
+            event.currentTarget.querySelector<HTMLButtonElement>('.mini-groups [aria-expanded="true"]')?.focus()
+            setOpenQuickslots(null)
+          }
+        }}
+      >
+        <div className="mini-header">
+          {collapsed ? (
+            <button type="button" className="mini-open" title={openLabel} aria-label={openLabel}
+              onClick={openBattleTabAndPause}>
+              <SceneIcon size={17} aria-hidden />
+              {interior && title}
+            </button>
+          ) : (
+            <span className="mini-open"><SceneIcon size={17} aria-hidden />{title}</span>
+          )}
+          {collapsed && !interior ? (
+            <div className="mini-summary">
+              {health(player, heroName)}
+              {health(enemy, enemyName)}
+            </div>
+          ) : !interior && (
+            <span className="mini-speed">
+              {battleSpeed ? `${battleSpeed}×` : <Pause size={13} aria-label={isEn ? 'Paused' : 'Pausado'} />}
+            </span>
+          )}
+          <button type="button" className="mini-collapse" title={toggleLabel} aria-label={toggleLabel}
+            aria-expanded={!collapsed} aria-controls="ii-mini-content" onClick={() => setCollapsed(!collapsed)}>
+            {collapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+          </button>
+          <button type="button" title={closeLabel} aria-label={closeLabel} onClick={() => {
+            setShow(false)
+            document.getElementById('mini-toggle')?.focus()
+          }}>
+            <X size={18} />
           </button>
         </div>
 
-        {/* ── Emoji arena ───────────────────────────────────────────────── */}
-        {sceneMini ?? (
-          <>
-        <div className="px-3 pt-3 pb-1 relative">
-          <div className="relative flex items-end justify-between h-14">
-
-            {/* Player side */}
-            <div className="relative flex flex-col items-center">
-              {playerFloats.map(f => (
-                <span
-                  key={f.id}
-                  className={cn(
-                    'absolute left-1/2 -translate-x-1/2 text-[11px] font-black anim-dmg-float whitespace-nowrap pointer-events-none',
-                    f.color,
-                  )}
-                  style={{ top: `${-20 - f.stack * 14}px` }}
-                >
-                  {f.text}
-                </span>
-              ))}
-              <button
-                type="button"
-                onClick={openBattleTabAndPause}
-                title={isEn ? 'Open battle tab' : 'Abrir aba de batalha'}
-                aria-label={isEn ? 'Open battle tab' : 'Abrir aba de batalha'}
-                key={`p-${playerHitKey}`}
-                className={cn('leading-none rounded-md transition hover:brightness-125 active:scale-95 focus:outline-none focus:ring-1 focus:ring-slate-400/60', playerHitKey > 0 && 'anim-flash')}
-                style={playerHitKey > 0 ? { animationDuration: '280ms' } : undefined}
-              >
-                <HeroSprite
-                  config={heroConfig}
-                  size={38}
-                  attacking={isPlayerAttacking}
-                  attackDurationMs={attackDurationMs}
-                />
-              </button>
+        <div id="ii-mini-content" hidden={collapsed}>
+          {art ? (
+            <div className="mini-interior" data-scene={scene}>
+              <img src={art} alt="" draggable={false} />
+              <div className="mini-interior-content">
+                <strong>{home && stuckPending ? (isEn ? 'Map blocked' : 'Mapa bloqueado')
+                  : home && defeatPending ? (isEn ? 'Defeated' : 'Derrotado') : title}</strong>
+                {market && <small>{gold} {isEn ? 'gold' : 'ouro'}</small>}
+                <button type="button" onClick={openBattleTabAndPause}>
+                  {victory ? (isEn ? 'Open reward summary' : 'Abrir resumo das recompensas') : openLabel}
+                  <Maximize2 size={14} aria-hidden />
+                </button>
+                {timer}
+              </div>
             </div>
-
-            {/* Centre indicator */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              {phase === 'attacking' && (
-                <span className={cn(
-                  'text-base font-black leading-none',
-                  attacker === 'player' ? 'text-yellow-400' : 'text-red-400',
-                )}>
-                  {attacker === 'player' ? '→⚔' : '⚔←'}
-                </span>
-              )}
-              {phase === 'over' && (
-                <span className="text-xl leading-none">
-                  {winner === 'player' ? '🏆' : '💀'}
-                </span>
-              )}
-              {phase === 'idle' && (
-                <span className="text-slate-700 dark:text-slate-700 text-[10px] font-bold leading-none">VS</span>
-              )}
-            </div>
-
-            {/* Enemy side */}
-            <div className="relative flex flex-col items-center">
-              {enemyFloats.map(f => (
-                <span
-                  key={f.id}
-                  className={cn(
-                    'absolute left-1/2 -translate-x-1/2 text-[11px] font-black anim-dmg-float whitespace-nowrap pointer-events-none',
-                    f.color,
-                  )}
-                  style={{ top: `${-20 - f.stack * 14}px` }}
-                >
-                  {f.text}
-                </span>
-              ))}
-              <span
-                key={`e-${enemyHitKey}`}
-                className={cn('leading-none', enemyHitKey > 0 && 'anim-flash')}
-                style={enemyHitKey > 0 ? { animationDuration: '280ms' } : undefined}
-              >
-                {enemyVisual}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ── HP bars ───────────────────────────────────────────────────── */}
-        <div className="px-2.5 pb-2.5 flex flex-col gap-1">
-          <MiniHpBar label={playerLabel} current={player.hp} max={player.maxHp} />
-          <MiniManaBar label={isEn ? 'MANA' : 'MANA'} current={mana} max={derivedStats.maxMana} />
-          <MiniHpBar label={enemyLabel} current={enemy.hp} max={enemy.maxHp} />
-          <MiniManaBar label={enemyResourceLabel} current={enemy.fury} max={enemy.furyMax} color="bg-red-500" />
-          <div className="grid grid-cols-2 gap-1 pt-0.5">
-            <button
-              type="button"
-              aria-expanded={openQuickslots === 'consumables'}
-              onClick={() => toggleQuickslotDrawer('consumables')}
-              className={cn(
-                'h-6 rounded border text-[9px] font-black uppercase tracking-wide transition-colors',
-                openQuickslots === 'consumables'
-                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200'
-                  : 'bg-slate-800/80 border-slate-700/70 text-slate-400 hover:text-slate-200',
-              )}
-            >
-              {isEn ? 'Items' : 'Consumíveis'}
-            </button>
-            <button
-              type="button"
-              aria-expanded={openQuickslots === 'spells'}
-              onClick={() => toggleQuickslotDrawer('spells')}
-              className={cn(
-                'h-6 rounded border text-[9px] font-black uppercase tracking-wide transition-colors',
-                openQuickslots === 'spells'
-                  ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-200'
-                  : 'bg-slate-800/80 border-slate-700/70 text-slate-400 hover:text-slate-200',
-              )}
-            >
-              {isEn ? 'Spells' : 'Magias'}
-            </button>
-          </div>
-          {openQuickslots === 'consumables' && (
-            <div className="grid grid-cols-4 gap-1 pt-0.5">
-              {items.map(({ item: c, itemCd, itemAuto, activate }, slot) => {
-                const label = c
-                  ? `[${slot + 1}] ${isEn ? c.nameEn : c.name}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
-                  : (isEn ? `Quickslot ${slot + 1} empty` : `Atalho ${slot + 1} vazio`)
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={activate}
-                    disabled={!c || itemCd > 0}
-                    title={label}
-                    aria-label={label}
-                    className={cn(
-                      'h-8 rounded border flex items-center justify-center transition',
-                      c
-                        ? cn(
-                            MINI_RARITY_BORDER[c.rarity],
-                            'relative bg-slate-800',
-                            itemCd > 0 ? 'cursor-not-allowed' : 'hover:bg-slate-700 active:scale-95',
-                          )
-                        : 'border-dashed border-slate-700 bg-slate-800/40 opacity-45 cursor-not-allowed',
-                    )}
-                  >
-                    <span className="text-base leading-none">{c ? c.icon : slot + 1}</span>
-                    {itemAuto && itemCd === 0 && (
-                      <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-500 border border-slate-900" />
-                    )}
-                    {itemCd > 0 && (
-                      <span className="absolute inset-0 rounded bg-black/55 flex items-center justify-center text-[9px] font-black text-white">
-                        {itemCd}
-                      </span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {openQuickslots === 'spells' && (
-            <div className="grid grid-cols-6 gap-1 pt-0.5">
-              {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
-                const label = spell && costs
-                  ? `[${slot + 5}] ${spell.name} - ${costs.mana} mana${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
-                  : (isEn ? `Spell slot ${slot + 1} empty` : `Slot de magia ${slot + 1} vazio`)
-                return (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={activate}
-                    disabled={!spell || !canCast}
-                    title={label}
-                    aria-label={label}
-                    className={cn(
-                      'relative h-8 rounded border flex items-center justify-center transition',
-                      spell
-                        ? cn(
-                            MINI_RARITY_BORDER[spell.rarity],
-                            'bg-slate-800',
-                            canCast ? 'hover:bg-slate-700 active:scale-95' : 'opacity-50 cursor-not-allowed',
-                          )
-                        : 'border-dashed border-slate-700 bg-slate-800/40 opacity-45 cursor-not-allowed',
-                    )}
-                  >
-                    {spell ? (
-                      <>
-                        <span className="text-sm leading-none">
-                          {SPELL_ICONS[spell.id] ?? WORD_ICONS[spell.word1Id] ?? MINI_EFFECT_ICON[spell.effect.type]}
-                        </span>
-                        {isAuto && cd === 0 && (
-                          <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-indigo-400" />
-                        )}
-                        {cd > 0 && (
-                          <span className="absolute inset-0 rounded bg-black/55 flex items-center justify-center text-[9px] font-black text-white">
-                            {cd}
+          ) : (
+            <>
+              <div className="mini-arena">
+                {[player, enemy].map((unit, i) => {
+                  const name = i ? enemyName : heroName
+                  const statuses = i ? store.enemyStatuses : store.heroStatuses
+                  return (
+                    <div key={i} className="mini-side">
+                      <div className="mini-name">
+                        <strong title={name}>{name}</strong>
+                        <span>{level} {i ? unit.level : heroLevel}</span>
+                      </div>
+                      {health(unit, name)}
+                      {i ? <MiniBar kind="fury" label={isEn ? 'Fury' : 'Fúria'} current={enemy.fury} max={enemy.furyMax} />
+                        : <MiniBar kind="mana" label="Mana" current={mana} max={derivedStats.maxMana} />}
+                      <div className="mini-status">
+                        {statuses.map(s => (
+                          <span key={s.element} title={statusLabels[s.type]}>
+                            {STATUS_ICONS[s.type]} {s.turnsLeft}t
                           </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-[9px] font-bold text-slate-500">✦</span>
-                    )}
-                  </button>
-                )
-              })}
-            </div>
+                        ))}
+                        {!i && buffs.map(b => (
+                          <span key={b.spellId} title={SPELL_MAP.get(b.spellId)?.name}>
+                            {SPELL_ICONS[b.spellId] ?? '▲'} {b.remaining}{b.durationUnit === 'battle' ? 'b' : 't'}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+                <button type="button" className="mini-fight" title={openLabel} aria-label={openLabel}
+                  onClick={openBattleTabAndPause}>
+                  <span key={playerHitKey} className={cn('mini-hero', playerHitKey > 0 && 'anim-flash')}>
+                    <HeroSprite config={heroConfig} size={54} attacking={isPlayerAttacking} attackDurationMs={attackDurationMs} />
+                  </span>
+                  <span key={`e-${enemyHitKey}`} className={cn('mini-enemy', enemyHitKey > 0 && 'anim-flash')}>
+                    {enemyVisual}
+                  </span>
+                  {phase === 'over' && (winner === 'player'
+                    ? <Trophy aria-label={isEn ? 'Victory' : 'Vitória'} />
+                    : <Skull aria-label={isEn ? 'Defeat' : 'Derrota'} />)}
+                </button>
+                {motion && floats.map(f => (
+                  <span key={f.id} className={cn('mini-float anim-dmg-float', f.color)}
+                    style={{ left: f.side === 'player' ? '37%' : '63%', bottom: 20 + f.stack * 14 }}>
+                    {f.text}
+                  </span>
+                ))}
+              </div>
+              <div className="mini-groups">
+                <button type="button" title={isEn ? 'Items' : 'Itens'} aria-expanded={openQuickslots === 'consumables'}
+                  onClick={() => toggleQuickslotDrawer('consumables')}>
+                  <FlaskConical size={14} aria-hidden />{isEn ? 'Items' : 'Itens'}
+                </button>
+                <button type="button" title={isEn ? 'Spells' : 'Magias'} aria-expanded={openQuickslots === 'spells'}
+                  onClick={() => toggleQuickslotDrawer('spells')}>
+                  <Sparkles size={14} aria-hidden />{isEn ? 'Spells' : 'Magias'}
+                </button>
+                <span title="Mana"><Droplet size={13} fill="currentColor" aria-hidden />
+                  <span className="sr-only">Mana: </span>{Math.floor(mana)}/{Math.round(derivedStats.maxMana)}
+                </span>
+              </div>
+              {openQuickslots === 'consumables' && (
+                <div className="mini-slots">
+                  {items.map(({ item, itemCd, itemAuto, activate }, slot) => {
+                    const label = item
+                      ? `[${slot + 1}] ${isEn ? item.nameEn : item.name}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
+                      : (isEn ? `Quickslot ${slot + 1} empty` : `Atalho ${slot + 1} vazio`)
+                    return (
+                      <button key={slot} type="button" disabled={!item || itemCd > 0} onClick={activate}
+                        className={item ? MINI_RARITY_BORDER[item.rarity] : 'mini-empty'}
+                        title={label} aria-label={label + (itemAuto ? ' · Auto' : '')}>
+                        {item ? <SlotFace icon={item.icon} auto={itemAuto} remaining={itemCd} cooldown={item.cooldownTurns} />
+                          : slot + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {openQuickslots === 'spells' && (
+                <div className="mini-slots">
+                  {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
+                    const short = !!costs && mana < costs.mana
+                    const label = spell && costs
+                      ? `[${slot + 5}] ${spell.name} - ${costs.mana} mana${cd > 0 ? ` (${cd} ${isEn ? 'left' : 'rest.'})` : ''}`
+                      : (isEn ? `Spell slot ${slot + 1} empty` : `Slot de magia ${slot + 1} vazio`)
+                    const detail = short ? (isEn ? ' · Not enough mana' : ' · Mana insuficiente') : ''
+                    return (
+                      <button key={slot} type="button" disabled={!spell || !canCast} onClick={activate}
+                        className={spell ? MINI_RARITY_BORDER[spell.rarity] : 'mini-empty'}
+                        title={label + detail} aria-label={label + detail + (spell && isAuto ? ' · Auto' : '')}>
+                        {spell && costs ? (
+                          <SlotFace icon={<SpellGlyph spell={spell} />}
+                            auto={isAuto} remaining={cd} cooldown={costs.cooldown} cost={costs.mana} short={short} />
+                        ) : slot + 5}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </>
           )}
+          <button type="button" className="mini-resize" aria-label={resizeLabel} title={resizeLabel}
+            onPointerDown={event => {
+              if (event.button !== 0 || !event.isPrimary) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              const width = panel.current!.offsetWidth
+              const direction = event.currentTarget.offsetLeft < width / 2 ? -1 : 1
+              resize.current = { x: event.clientX, width, direction }
+            }}
+            onPointerMove={event => {
+              const start = resize.current
+              if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) return
+              resizeTo(start.width + (event.clientX - start.x) * start.direction)
+            }}
+            onLostPointerCapture={() => { resize.current = null }}
+            onKeyDown={event => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+              event.preventDefault()
+              resizeTo(panel.current!.offsetWidth + (event.key === 'ArrowRight' ? 16 : -16))
+            }}
+          >
+            <span aria-hidden />
+          </button>
         </div>
-          </>
-        )}
-
-        <button
-          type="button"
-          aria-label={isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'}
-          title={isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'}
-          onPointerDown={onResizePointerDown}
-          onKeyDown={event => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-            event.preventDefault()
-            const width = clampMiniWidth(miniWidth + (event.key === 'ArrowRight' ? 16 : -16))
-            setMiniWidth(width)
-            setPos(p => clampMiniPos(p.x, p.y, width))
-          }}
-          className="absolute bottom-0 right-0 z-20 h-6 w-6 cursor-nwse-resize touch-none rounded-tl-lg border-l border-t border-slate-600/60 bg-slate-800/80 text-slate-400 hover:text-slate-100 active:text-slate-100"
-        >
-          <span className="absolute bottom-1 right-1 h-2.5 w-2.5 border-b-2 border-r-2 border-current" />
-        </button>
+        {collapsed && timer}
       </div>
-    </div>,
-    document.body,
+      {!collapsed && !interior && <MiniBattleHistory en={isEn} log={log} player={player} enemy={enemy} />}
+      </div>
+    </div>
   )
 }

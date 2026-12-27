@@ -19,6 +19,7 @@ const TARGET_TAB: Record<string, AppTab> = {
   spellbook: 'spells',
   'spellbook-panel': 'spells',
   quests: 'quests',
+  achievements: 'achievements',
   'quest-panel': 'quests',
 }
 
@@ -26,6 +27,9 @@ export function navigateToShortcut(target?: string): boolean {
   if (!target) return false
   const tab = TARGET_TAB[target]
   if (!tab) return false
-  useUIStore.getState().setActiveTab(tab)
+  const ui = useUIStore.getState()
+  if (target === 'inventory' || target === 'inventory-panel') ui.setInventoryPage('bag')
+  ui.setActiveTab(tab)
+  if (tab === 'achievements') ui.setAchievementView('list')
   return true
 }

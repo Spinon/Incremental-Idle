@@ -11,10 +11,12 @@ const stats = Object.freeze({
   maxStamina: 100, maxMana: 150, staminaRegen: 4, staminaEfficiency: 2, manaRegen: 0.5,
 })
 
-test('the level curve floors XP and applies the late multiplier only after level 50', () => {
-  assert.deepEqual([1, 2, 10, 50, 51, 100].map(xpForLevel), [102, 276, 6326, 266996, 293871, 16009707])
+test('the level curve compounds 5% after level 50 and 3% for each level past 60', () => {
+  assert.deepEqual([1, 2, 10, 50, 51, 60, 61, 85, 100].map(xpForLevel),
+    [102, 276, 6326, 266996, 293871, 671376, 719310, 3228366, 7418232])
   assert.deepEqual(inspectLevel(50), { level: 50, xpToNext: 266996, pointsPerLevel: 3, lateMultiplier: 1 })
   assert.deepEqual(inspectLevel(51), { level: 51, xpToNext: 293871, pointsPerLevel: 3, lateMultiplier: 1.05 })
+  assert.equal(inspectLevel(61).lateMultiplier, 1.05 ** 10 * 1.03)
 })
 
 test('XP rounds once after the bonus, including a gain exactly reaching the threshold', () => {
@@ -31,6 +33,15 @@ test('only the first threshold comes from the saved state', () => {
   const saved = { ...hero, level: 50, xpToNext: 20 }
   assert.deepEqual(gainHeroXp(saved, 293882, 1), {
     level: 52, xp: 1, xpToNext: 323159, freePoints: 13, actual: 293882,
+  })
+})
+
+test('a legacy level 85 save above the new cost keeps its original threshold until level 86', () => {
+  const saved = { level: 85, xp: 5221370, xpToNext: 5221372, freePoints: 4 }
+  const pending = gainHeroXp(saved, 1, 1)
+  assert.deepEqual(pending, { ...saved, xp: 5221371, actual: 1 })
+  assert.deepEqual(gainHeroXp(pending, 8, 1), {
+    level: 86, xp: 7, xpToNext: 3419481, freePoints: 7, actual: 8,
   })
 })
 

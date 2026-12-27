@@ -1,5 +1,6 @@
 import { SAVE_KEYS, SAVE_SCHEMA_VERSION } from './saveSchema.ts'
 import { parseSaveEntry, SaveValidationError } from './saveValidation.ts'
+import { validCycle } from '../modules/progression/cycle.ts'
 
 // Physical keys only. A snapshot, backup or guest import always sees a full v2 map.
 export const DECK_CLOCK_KEY = 'incremental-idle-deck-clock'
@@ -20,6 +21,10 @@ export function readLocalEntry(storage: Reader, key: string) {
   delete map.localMapId
   const state = map.state as MapState
   state.deckAccum = clock.deckAccum
+  if ('cycle' in clock) {
+    if (!state.cycle || !validCycle(clock.cycle)) throw new SaveValidationError('invalid')
+    state.cycle = clock.cycle
+  }
   return JSON.stringify(map)
 }
 
@@ -28,7 +33,8 @@ export function readLocalEntry(storage: Reader, key: string) {
 function sameMap(previous: MapState, next: MapState) {
   const keys = Object.keys(next)
   return keys.length === Object.keys(previous).length && keys.every(key =>
-    key === 'deckAccum' || (Object.prototype.hasOwnProperty.call(previous, key) && Object.is(previous[key], next[key])))
+    key === 'deckAccum' || (key === 'cycle' && 'cycle' in previous)
+    || (Object.prototype.hasOwnProperty.call(previous, key) && Object.is(previous[key], next[key])))
 }
 
 export function createMapWriter() {
@@ -45,7 +51,10 @@ export function createMapWriter() {
         changes[SAVE_KEYS.map] = JSON.stringify({ ...value, localMapId: id })
         base = { id, state }
       }
-      changes[DECK_CLOCK_KEY] = JSON.stringify({ id: base.id, deckAccum: state.deckAccum })
+      // Repeated victories on a cleared tile must not serialize the grid.
+      // Compare to the persisted base, not the previous tick: each delta replaces the last.
+      const cycle = state.cycle === base.state.cycle ? undefined : state.cycle
+      changes[DECK_CLOCK_KEY] = JSON.stringify({ id: base.id, deckAccum: state.deckAccum, cycle })
     },
   }
 }

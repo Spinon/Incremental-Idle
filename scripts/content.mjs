@@ -6,11 +6,13 @@ import { CLASS_LABELS as classes } from '../src/formulas/npcs.ts'
 import { SPECIAL_GRID_SPACE_RULES as rules } from '../src/modules/world/fog.ts'
 import { validateMagic } from './content-magic.mjs'
 import { validateWorld } from './content-world.mjs'
+import { ACHIEVEMENTS as achievements } from '../src/data/achievements.ts'
+import { validateAchievements } from './content-achievements.mjs'
 
-export const catalog = { words, spells, monsters, rules, classes }
+export const catalog = { words, spells, monsters, rules, classes, achievements }
 
 export function checkContent(data) {
-  return [...validateMagic(data), ...validateWorld(data)]
+  return [...validateMagic(data), ...validateWorld(data), ...validateAchievements(data)]
 }
 
 function inspect(group, id) {

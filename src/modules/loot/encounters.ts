@@ -6,6 +6,16 @@ export interface EncounterReward {
   monsterLevel: number
 }
 
+// Capture the level once: base XP or tile XP can level the hero before the encounter bonus.
+export function createMonsterXpGrant(heroLevel: number, xpBonus: number, gainXp: (xp: number, bonus: number) => number) {
+  return (xp: number, monsterLevel: number) => {
+    const gap = heroLevel - monsterLevel
+    if (gap >= 10) return 0
+    // Leave rounding to gainXp, after the hero bonus.
+    return gainXp(gap <= 5 ? xp : xp * (10 - gap) / 5, xpBonus)
+  }
+}
+
 // Roll at the original point of entry, but only the winning encounter can redeem it.
 export function rollEncounterReward(kind: 'monster' | 'blueTower', level: number, tilesPlaced: number,
   random = Math.random): EncounterReward {

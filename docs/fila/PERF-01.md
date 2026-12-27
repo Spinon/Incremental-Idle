@@ -34,6 +34,10 @@ requisições externas bloqueados. Não há PostgreSQL, Supabase real ou uploads
 [Persistência local](../../src/core/localMap.ts): a primeira gravação e as
 mudanças estruturais escrevem uma base identificada. Quando só muda
 `deckAccum`, o diário inclui apenas o relógio para essa parte do mapa.
+Desde [STATS-01](FUTURE-01.md#ciclos-e-estatísticas), o relógio também
+leva o ciclo completo se ele mudou em relação à base, inclusive nos ticks
+seguintes sem novas vitórias. A leitura recompõe o mapa antes da exportação.
+Uma nova base absorve os totais e dispensa essa cópia no relógio.
 A comparação por referência depende da imutabilidade no navegador e não
 roda no Worker. A chave respeita o escopo da conta e do sandbox.
 

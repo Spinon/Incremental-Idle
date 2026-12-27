@@ -100,10 +100,10 @@ function drawBits(spells: SpellStore, source: 'purchase' | 'reward', count: numb
   const result = progression.run(checkpoint, commands, checkpoint.nowMs)
   const first = result.events[0]?.value
   if (first?.type !== 'wordBit') return null
-  const { wordBits, earnedWordIds, wordSand, wordBitCredits } = result.checkpoint.state
+  const { wordBits, earnedWordIds, wordSand, wordBitCredits, wordBitMisses } = result.checkpoint.state
   return {
     id: first.id,
-    changes: { wordBits, earnedWordIds, wordSand, wordBitCredits, progression: saveCursor(result.checkpoint, seed) },
+    changes: { wordBits, earnedWordIds, wordSand, wordBitCredits, wordBitMisses, progression: saveCursor(result.checkpoint, seed) },
   }
 }
 
@@ -114,6 +114,7 @@ export const useSpellStore = create<SpellStore>()(
     wordBits:      {},
     wordSand:      0,
     wordBitCredits: 0,
+    wordBitMisses: 0,
     craftedSpellIds: [],
     spellSlots:    Array(SPELL_SLOT_COUNT).fill(null),
     cooldowns:     {},
@@ -182,6 +183,7 @@ export const useSpellStore = create<SpellStore>()(
         st.wordSand -= cost
         if (!st.craftedSpellIds.includes(spell.id)) st.craftedSpellIds.push(spell.id)
       })
+      useMapStore.getState().recordProgress('spellsCreated')
       requestCriticalCloudSave()
       return true
     },
@@ -432,6 +434,7 @@ export const useSpellStore = create<SpellStore>()(
       wordSand:      s.wordSand,
       progression:   s.progression,
       wordBitCredits: s.wordBitCredits,
+      wordBitMisses: s.wordBitMisses,
       craftedSpellIds: s.craftedSpellIds,
       spellSlots:    s.spellSlots,
       cooldowns:     s.cooldowns,

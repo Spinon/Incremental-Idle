@@ -108,6 +108,7 @@ export async function testPartyReplay(page, url) {
     const { partyRng, fightLog, knownNpcs } = party.getState()
     const { explorerPos, explorerWins, explorerLosses } = knownNpcs[0]
     return { partyRng, logs: fightLog.map(({ createdAt, ...log }) => log), explorerPos, explorerWins, explorerLosses,
+      stats: map.getState().cycle.journey,
       gold: hero.getState().gold - gold, isolated: before[0] === map.getState().worldRng && before[1] === battle.getState().combatRng }
   })
   const saved = await page.evaluate(() => ({ ...localStorage }))
@@ -115,6 +116,9 @@ export async function testPartyReplay(page, url) {
   assert.equal(first.isolated, true)
   assert.equal(first.logs.length, 40)
   assert.equal(first.explorerWins + first.explorerLosses, 45)
+  assert.equal(first.stats.explorerVictories, first.explorerWins)
+  assert.equal(first.stats.explorerDefeats, first.explorerLosses)
+  assert.equal(first.stats.victories, 0)
   assert.ok(first.explorerWins > 0 && first.explorerLosses > 0)
   assert.equal(first.gold, first.explorerWins * 23)
   assert.equal(new Set(first.logs.map(l => l.id)).size, 40)

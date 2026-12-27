@@ -1,25 +1,8 @@
 import { create } from 'zustand'
 
-export type AppTab = 'battle' | 'map' | 'party' | 'equips' | 'spells' | 'consumables' | 'quests'
+export type AppTab = 'battle' | 'map' | 'party' | 'equips' | 'spells' | 'consumables' | 'quests' | 'achievements'
 export type SceneAutoKind = 'home' | 'market' | 'tower' | 'redTower'
-
-export interface AppTabDef {
-  id: AppTab
-  label: string
-  labelEn: string
-  icon: string
-}
-
-/** Shared nav tabs — used by StickyBar (desktop top) and BottomNav (mobile). */
-export const APP_TABS: AppTabDef[] = [
-  { id: 'battle',      label: 'Batalha',     labelEn: 'Battle',      icon: '⚔' },
-  { id: 'map',         label: 'Mapa',        labelEn: 'Map',         icon: '🗺' },
-  { id: 'party',       label: 'Grupo',       labelEn: 'Party',       icon: '👥' },
-  { id: 'equips',      label: 'Equips',      labelEn: 'Equips',      icon: '🛡' },
-  { id: 'spells',      label: 'Magias',      labelEn: 'Spells',      icon: '✨' },
-  { id: 'consumables', label: 'Consumíveis', labelEn: 'Consumables', icon: '🧪' },
-  { id: 'quests',      label: 'Missões',     labelEn: 'Quests',      icon: '📜' },
-]
+type InventoryPage = 'bag' | 'hero' | 'weapons' | 'chests'
 
 interface SceneAutoState {
   kind: SceneAutoKind | null
@@ -36,6 +19,10 @@ interface UIStore {
   setShowMiniPlayer(v: boolean): void
   activeTab: AppTab
   setActiveTab(tab: AppTab): void
+  achievementView: 'list' | 'stats' | 'titles' | 'shop'
+  setAchievementView(view: UIStore['achievementView']): void
+  inventoryPage: InventoryPage
+  setInventoryPage(page: InventoryPage): void
   blueTowerTeleportSelecting: boolean
   blueTowerTeleportOrigin: { x: number; y: number } | null
   setBlueTowerTeleportSelecting(v: boolean): void
@@ -55,7 +42,15 @@ export const useUIStore = create<UIStore>()((set) => ({
   toggleMiniPlayer:       () => set(s => ({ showMiniPlayer: !s.showMiniPlayer })),
   setShowMiniPlayer: (v) => set({ showMiniPlayer: v }),
   activeTab:   'battle',
-  setActiveTab: (tab) => set({ activeTab: tab }),
+  setActiveTab: (tab) => set(s => ({
+    activeTab: tab,
+    achievementView: tab === s.activeTab ? s.achievementView : 'list',
+    inventoryPage: tab === s.activeTab ? s.inventoryPage : 'bag',
+  })),
+  inventoryPage: 'bag',
+  achievementView: 'list',
+  setAchievementView: (achievementView) => set({ achievementView }),
+  setInventoryPage: (inventoryPage) => set({ inventoryPage }),
   blueTowerTeleportSelecting: false,
   blueTowerTeleportOrigin: null,
   setBlueTowerTeleportSelecting: (v) => set({ blueTowerTeleportSelecting: v }),

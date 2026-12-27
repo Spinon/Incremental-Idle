@@ -70,7 +70,7 @@ export async function testSceneTowers(page, url) {
   const reward = await page.evaluate(() => {
     const { map, battle } = window.scenes
     const id = battle.getState().encounterId
-    map.getState().autoExitBlueTower()
+    map.getState().autoExitInterior(1)
     return [id === battle.getState().encounterId, !!battle.getState().encounterReward]
   })
   assert.deepEqual(reward, [true, true])
@@ -89,6 +89,49 @@ export async function testSceneTowers(page, url) {
   assert.deepEqual(await state(page), ['tower', 0, 4, 'empty'])
   await page.evaluate(() => window.scenes.map.getState().exitBlueTower())
   assert.deepEqual(await state(page), ['map', 1, 4, 'idle'])
+}
+
+export async function testSceneControls(page, url) {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await setup(page, url)
+  await page.evaluate(() => {
+    const { map, battle, tile, grid } = window.scenes
+    battle.getState().reset()
+    map.setState({ scene: 'tower', destination: null,
+      grid: grid(tile(0, 'blueTower', 'E'), tile(1, 'empty'), tile(2, 'blueTower', 'W')) })
+  })
+  await page.clock.resume()
+  await page.getByRole('button', { name: 'Escolher torre' }).click()
+  await page.locator('.ii-map[data-selecting=true]').waitFor()
+  await page.getByRole('button', { name: 'Abrir torre azul' }).click()
+  await page.locator('.ii-actions button').first().click()
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 800))
+  await page.clock.runFor(100)
+  assert.deepEqual(await page.evaluate(() => {
+    const { blueTowerTeleportSelecting, blueTowerTeleportOrigin } = window.scenes.ui.getState()
+    return [blueTowerTeleportSelecting, blueTowerTeleportOrigin]
+  }), [false, null])
+
+  await page.evaluate(async () => {
+    const { map, battle, tile, grid } = window.scenes
+    const { useNotifStore } = await import('/src/store/notifStore.ts')
+    battle.getState().reset()
+    map.setState({ scene: 'market', playerPos: { x: 0, y: 0 },
+      grid: grid(tile(0, 'market', 'E'), tile(1, 'empty', 'W')) })
+    useNotifStore.getState().push({ title: 'Aviso', titleEn: 'Notice', body: 'Teste', bodyEn: 'Test', actions: [] })
+  })
+  await page.locator('.ii-stock').waitFor()
+  await page.locator('.ii-stock').dispatchEvent('wheel', { deltaY: 120 })
+  await page.clock.runFor(6400)
+  assert.equal((await state(page))[0], 'market')
+  assert.equal(await page.locator('.ii-notifications').count(), 0)
+  await page.evaluate(() => window.scenes.map.getState().exitMarket())
+  const notice = page.locator('.ii-notifications')
+  await notice.getByText('Teste').waitFor()
+  await notice.getByText('Teste').dispatchEvent('pointerover', { pointerType: 'touch' })
+  await page.clock.runFor(5600)
+  assert.equal(await notice.count(), 0)
+  console.log('PASS: tower picker cleared, wheel paused market, queued toast resumed and expired')
 }
 
 export async function testSceneChain(page, url) {
@@ -111,7 +154,7 @@ export async function testSceneChain(page, url) {
   })
   await page.clock.runFor(2450)
   assert.deepEqual(await state(page), ['tower', 2, 5, 'over'])
-  await page.evaluate(() => window.scenes.map.getState().autoExitBlueTower())
+  await page.evaluate(() => window.scenes.map.getState().autoExitInterior(1))
   assert.deepEqual(await state(page), ['redTower', 3, 5, 'empty'])
   await page.evaluate(() => window.scenes.map.getState().returnFromRedTower())
   assert.deepEqual(await state(page), ['map', 4, 5, 'idle'])
@@ -143,6 +186,10 @@ export async function testSceneBlocked(page, url) {
   assert.deepEqual(await state(page), ['redTowerBlocked', 1, null, 'empty'])
   await page.clock.runFor(850)
   assert.deepEqual(await state(page), ['redTower', 0, 2, 'empty'])
+  assert.deepEqual(await page.evaluate(() => {
+    const { journey } = window.scenes.map.getState().cycle
+    return [journey.redTowersBlocked, journey.redTowersCleared, journey.tilesExplored, journey.dungeonTilesExplored]
+  }), [1, 0, 2, 1])
   assert.equal(await page.evaluate(() => window.scenes.map.getState().enterRedTowerDungeon(1)), false)
   await page.evaluate(() => window.scenes.map.getState().returnFromRedTower())
   assert.deepEqual(await state(page), ['map', 1, 2, 'idle'])
@@ -195,6 +242,10 @@ export async function testSceneBoss(page, url) {
       quests.getState().quests.map(q => q.status), quests.getState().quests[2].objective.killed]
   })
   assert.deepEqual(summary, [true, true, 'hunt', ['active', 'active', 'active'], 0])
+  const cycle = await page.evaluate(() => window.scenes.map.getState().cycle)
+  const { journey } = cycle
+  assert.deepEqual([journey.redTowersCleared, journey.redTowersBlocked, journey.bossesDefeated,
+    journey.victories, journey.tilesExplored, journey.dungeonTilesExplored], [1, 0, 1, 3, 4, 3])
   assert.deepEqual(await state(page), ['redTowerVictory', 0, 2, 'over'])
   await page.evaluate(() => { localStorage['incremental-idle-last-active-at'] = String(Date.now() - 60000) })
   await page.reload()
@@ -209,4 +260,6 @@ export async function testSceneBoss(page, url) {
     return [scene, playerPos.x, !!redTowerVictoryRewards, map.getState().scene, map.getState().playerPos.x]
   })
   assert.deepEqual(restored, ['redTowerVictory', 0, true, 'map', 1])
+  assert.deepEqual(await page.evaluate(async () =>
+    (await import('/src/store/mapStore.ts')).useMapStore.getState().cycle), cycle)
 }

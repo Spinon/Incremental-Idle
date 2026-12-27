@@ -5,6 +5,7 @@ import type { Quest } from '../types/quest'
 import { advanceQuests, type QuestEvent } from '../modules/party/quests'
 import { DIFFICULTY_LABEL_PT, DIFFICULTY_LABEL_EN } from '../formulas/quests'
 import { useHeroStore } from './heroStore'
+import { useMapStore } from './mapStore'
 import { useNotifStore } from './notifStore'
 import { useSpellStore } from './spellStore'
 import { useInventoryStore } from './inventoryStore'
@@ -46,6 +47,7 @@ export const useQuestStore = create<QuestStore>()(
           const q = st.quests.find(q => q.id === id)
           if (q) q.status = 'completed'
         })
+        useMapStore.getState().recordProgress('questsCompleted')
         const r = quest.rewards
         const xp = useHeroStore.getState().gainXp(r.xp)
         useHeroStore.getState().earnGold(r.gold)
