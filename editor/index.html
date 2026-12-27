@@ -7593,11 +7593,13 @@ dialog p:empty, #history-list:empty { display: none }
     ]
   };
   var el7 = (id) => document.getElementById("cloud-" + id);
-  function bindCloud({ text: text2, config, current, open, saved, canLeave }) {
+  function bindCloud({ text: text2, config, current, open, saved, report, canLeave }) {
     const cloud2 = createCloud(config);
     const dialog = el7("dialog");
     let link = null;
     let busy = false;
+    let loads = 0, closes = 0;
+    dialog.addEventListener("close", () => closes++);
     function show() {
       const email = cloud2.email();
       el7("login").hidden = !!email;
@@ -7621,6 +7623,7 @@ dialog p:empty, #history-list:empty { display: none }
       el7("body").inert = false;
       show();
       el7("status").textContent = message;
+      if (message && !dialog.open) report(message);
     }
     async function refresh2() {
       const projects = await cloud2.list();
@@ -7643,12 +7646,14 @@ dialog p:empty, #history-list:empty { display: none }
     }
     function openItem(id) {
       if (!canLeave()) return;
+      const start3 = closes;
       act(async () => {
         const { name, document: document2 } = await cloud2.load(id);
+        if (closes !== start3) return;
         await open(name, document2);
         link = { id, revision: document2.project.revision };
         dialog.close();
-        saved(text2("cloudOpened") + " \xB7 " + name);
+        saved(text2("cloudOpened") + " \xB7 " + name, document2);
       });
     }
     function removeItem(id, name) {
@@ -7664,13 +7669,18 @@ dialog p:empty, #history-list:empty { display: none }
       if (!item) return el7("status").textContent = text2("cloudDraft");
       const { name, document: document2 } = item;
       const { revision } = document2.project;
+      const target = asNew ? null : link;
+      const start3 = loads;
       act(async () => {
-        if (link && !asNew) {
-          if (revision !== link.revision) await cloud2.save(link.id, link.revision, document2);
-          link.revision = revision;
-        } else link = { id: await cloud2.create(name, document2), revision };
+        if (target) {
+          if (revision !== target.revision) await cloud2.save(target.id, target.revision, document2);
+          target.revision = revision;
+        } else {
+          const id = await cloud2.create(name, document2);
+          if (loads === start3) link = { id, revision };
+        }
         const message = text2("cloudSaved") + " \xB7 " + name;
-        saved(message);
+        saved(message, document2);
         await refresh2();
         return message;
       });
@@ -7706,6 +7716,7 @@ dialog p:empty, #history-list:empty { display: none }
       /** Another project was loaded, so later saves must not overwrite the linked one. */
       unlink() {
         link = null;
+        loads++;
       }
     };
   }
@@ -15177,9 +15188,14 @@ dialog p:empty, #history-list:empty { display: none }
       load(await readImage(document2.pngBase64), document2.project, null, null, name);
       el29("error").hidden = true;
     },
-    saved(message) {
-      dirty = false;
-      refresh();
+    saved(message, document2) {
+      if (document2.project === project) {
+        dirty = false;
+        refresh();
+      }
+      el29("message").textContent = message;
+    },
+    report(message) {
       el29("message").textContent = message;
     }
   });
@@ -15463,7 +15479,7 @@ dialog p:empty, #history-list:empty { display: none }
     animation = requestAnimationFrame(tick);
     refresh();
   }
-  function load(image, existing, grid4, ms, name) {
+  function load(image, existing, grid4, ms, name, sameProject = false) {
     pencil.cancel();
     const rgba = previewPixels(image);
     if (existing) verifySource(existing, rgba);
@@ -15484,7 +15500,7 @@ dialog p:empty, #history-list:empty { display: none }
     fileName = name;
     pngBase64 = image.src.split(",")[1];
     dirty = false;
-    cloud.unlink();
+    if (!sameProject) cloud.unlink();
     clips.reset();
     el29("mode").value = "forward";
     el29("sync").value = "time";
@@ -15801,7 +15817,7 @@ dialog p:empty, #history-list:empty { display: none }
   el29("redo").onclick = () => history.cursor < history.entries.length ? commit(redoProject, history.entries[history.cursor]) : switchTimeline("redo", "undo");
   var snapshot2 = () => ({ project, image: source, index });
   function showTimeline(next) {
-    load(next.image, next.project, null, null, fileName);
+    load(next.image, next.project, null, null, fileName, true);
     seek(next.index);
     dirty = true;
     refresh();
@@ -15812,7 +15828,7 @@ dialog p:empty, #history-list:empty { display: none }
     stop();
     timelines[to].push(snapshot2());
     const kept = { ...timelines };
-    showTimeline(next);
+    showTimeline({ ...next, project: { ...next.project, revision: project.revision + 1 } });
     Object.assign(timelines, kept);
     refresh();
   }
