@@ -64,6 +64,9 @@ a outra entrega são referências, não tarefas duplicadas.
 
 ## Entrada de planejamento
 
+**Antes do próximo deploy:** cumprir [DEPLOY-01](docs/fila/DEPLOY-01.md), com os
+requisitos do Editor 2D para o site e para a migração pendente.
+
 Marcadores: [DEV] para desenvolvimento e integração; [ART] para arte. São independentes dos IDs existentes.
 
 Para propor uma entrega, use [o modelo](docs/fila/MODELO.md) em `docs/fila/<id>.md` com
