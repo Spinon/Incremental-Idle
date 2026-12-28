@@ -9,7 +9,7 @@ conferência no código da branch do PR 2 (`4a04bd0`). A fila de entregas está 
 
 - **Palco**: a luta, sempre visível. Nos interiores, mostra o lugar.
 - **Mesa**: a área que troca de conteúdo ao lado do palco (embaixo, no celular).
-- **Poste**: os seis objetos que trocam a mesa: Mapa, Herói, Equipamento,
+- **Poste**: os seis objetos que trocam a mesa: Herói, Mapa, Equipamento,
   Grimório, Grupo e Diário.
 - **Cinto**: retrato, vida, mana, stamina, XP, atalhos e ouro, sempre visível.
 - **v1**: o protótipo avaliado por Lucas. ● tem · ◐ tem em parte · ○ falta.

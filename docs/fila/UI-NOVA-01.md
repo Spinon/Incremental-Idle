@@ -57,7 +57,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
 | W | **Caminhada do jogador até o próximo inimigo** | Só o jogador caminha. Inimigos têm parado e ataque; o super boss também tem o ultimate. Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
 | X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
-| Y | **Navegação**: seis objetos no poste, números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | Protótipo |
+| Y | **Navegação**: seis objetos no poste, com Herói antes de Mapa (Lucas, 27/12/2026), números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | Protótipo |
 
 Primeiro protótipo da fase 2: A, B e C juntos, porque dividem a mesma tela e
 são os exemplos que Lucas deu.
