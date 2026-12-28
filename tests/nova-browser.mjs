@@ -245,6 +245,7 @@ async function grimoire(page, mobile, en) {
   await press(mobile, table.locator('[data-tab=elements]'))
   await press(mobile, table.locator('.ng-wheel [data-kind]').first())
   assert.equal(await table.locator('.ng-table tbody tr').count(), 12)
+  assert((await box(table.locator('.ng-table'))).right <= (await box(table)).right, 'the prism table fits its page')
   assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0)
   await press(mobile, table.locator('header .ng-button'))
   await page.getByRole('dialog').waitFor()
@@ -464,10 +465,18 @@ async function belt(page, mobile, en) {
 }
 
 async function corner(page, mobile, en) {
-  await press(mobile, page.locator('#mini-toggle'))
-  await page.locator('#mini-battle-player').waitFor()
-  await press(mobile, page.locator('#mini-toggle'))
-  await page.locator('#mini-battle-player').waitFor({ state: 'hidden' })
+  // The fight is always on the stage: a computer has no mini player, even if it was open before.
+  if (mobile) {
+    await press(mobile, page.locator('#mini-toggle'))
+    await page.locator('#mini-battle-player').waitFor()
+    await press(mobile, page.locator('#mini-toggle'))
+    await page.locator('#mini-battle-player').waitFor({ state: 'hidden' })
+  } else {
+    const show = open => page.evaluate(async open => (await import('/src/store/uiStore.ts')).useUIStore.getState().setShowMiniPlayer(open), open)
+    await show(true)
+    assert.equal(await page.locator('#mini-toggle, #ii-mini-dock, #mini-battle-player').count(), 0)
+    await show(false)
+  }
   const cog = page.locator('#nv-cog'), settings = sheet(page).locator('.ns')
   const say = (pt, english) => settings.getByRole('button', { name: en ? english : pt, exact: true })
   await press(mobile, object(page, 'spells'))
