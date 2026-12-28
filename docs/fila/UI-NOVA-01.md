@@ -62,6 +62,24 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 Primeiro protótipo da fase 2: A, B e C juntos, porque dividem a mesma tela e
 são os exemplos que Lucas deu.
 
+## Estado do desenho (27/12/2026, 22h40 de Brasília)
+
+Lucas avaliou o protótipo: "quero heroi antes de mapa, mas acho que aqui a gente
+chegou num resultado satisfatório". Isso não autoriza, por si só, a integração.
+
+- **Desenhado e testado no protótipo**: A, B, C, D, F, G, H, I e a troca de
+  objetos de Y. Regras do jogo em `regras.js`, sem alteração.
+- **Desenhado em parte, com dados de exemplo**: K e M (equipar, usar poção e
+  abrir baú), N (criar magia por elemento e forma), P (grupo sem arrastar),
+  Q (missões e conquistas), R (interior do mercado).
+- **Sem desenho**: E, J, L, O, S, T, U, X; em V, claro e escuro; em R, a casa;
+  em Y, a última aba lembrada e o aviso com Recarregar.
+- **Provisório**: W. O herói desliza com dois quadros até a animação da ART-012.
+
+Fonte: `previas/ART-020-v2-overhaul` no repositório de arte, branch
+`claude/project-thread-x92r7b`. Os valores de cada bioma estão no início de
+`estilo.css`, e a correspondência com as variáveis `--ii-*`, no `LEIA-ME.md`.
+
 ## Limites para a integração
 
 - O código da Batalha está em 899.771 de 900.000 bytes. O histórico, o ajuste
