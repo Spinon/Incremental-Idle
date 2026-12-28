@@ -8,13 +8,15 @@ export function usePressHint() {
   const [text, setText] = useState('')
   const timer = useRef(0)
   const shown = useRef(false)
+  const start = useRef({ x: 0, y: 0 })
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
   function cancel() {
     if (!shown.current) window.clearTimeout(timer.current)
   }
   const events = {
-    onPointerDown(e: React.PointerEvent) {
+    onPointerDownCapture(e: React.PointerEvent) {
+      start.current = { x: e.clientX, y: e.clientY }
       window.clearTimeout(timer.current)
       shown.current = false
       setText('')
@@ -27,8 +29,12 @@ export function usePressHint() {
         timer.current = window.setTimeout(() => setText(''), SHOW_MS)
       }, HOLD_MS)
     },
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
+    // A drag is not a long press.
+    onPointerMoveCapture(e: React.PointerEvent) {
+      if (Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 8) cancel()
+    },
+    onPointerUpCapture: cancel,
+    onPointerCancelCapture: cancel,
     // Reading about a button must not press it.
     onClickCapture(e: React.MouseEvent) {
       if (!shown.current) return

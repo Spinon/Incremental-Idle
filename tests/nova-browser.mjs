@@ -112,7 +112,7 @@ async function map(page, mobile) {
     const { world } = window.nova
     const { generateTile } = await import('/src/modules/world/deck.ts')
     world.setState({ playerPos: { x: 0, y: 0 } })
-    const deck = Array.from({ length: 3 }, () => ({ ...generateTile(1), connections: { N: true, S: true, E: true, W: true } }))
+    const deck = Array.from({ length: 3 }, () => ({ ...generateTile(1), connections: ['N','S','E','W'] }))
     world.setState({ deck })
   })
   const piece = page.locator('.ii-deck-piece').first()
@@ -130,6 +130,7 @@ async function map(page, mobile) {
       const send = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point[0], y: point[1] }] : [] })
       await send('touchStart', [x, y])
       for (let i = 1; i <= 8; i++) await send('touchMove', [x + (cx + dx - x) * i / 8, y + (cy + dy - y) * i / 8])
+      await page.waitForTimeout(500)
       await send('touchEnd')
     } else {
       await page.mouse.move(x, y)
@@ -142,6 +143,8 @@ async function map(page, mobile) {
   assert.equal(await placed(), before + 1, 'a piece dragged from the deck lands on the map')
   const modes = page.locator('.ii-map-modes button')
   assert.equal(await modes.count(), 3)
+  // Holding a piece while dragging it is not a long press, so the next tap still counts.
+  assert.equal(await page.locator('.nv-hint').count(), 0)
   await press(mobile, modes.nth(1))
   assert.equal(await page.evaluate(() => window.nova.world.getState().autoExplore === 'manual'), false)
   await press(mobile, modes.nth(0))
@@ -166,7 +169,8 @@ async function stage(page, mobile, en) {
   await press(mobile, page.locator('.nv-plate'))
   const history = page.locator('.nv-history')
   assert.equal(await history.getAttribute('data-view'), 'stats')
-  await history.locator('.nv-history-body').getByText(en ? 'Attack' : 'Ataque').first().waitFor()
+  await history.locator('.nv-history-body').getByText('ATK', { exact: true }).waitFor()
+  assert.equal(await history.locator('.truncate').evaluateAll(all => all.filter(el => el.scrollWidth > el.clientWidth + 1).length), 0, 'every attribute name is readable')
   for (const [i, id] of [[0, 'battle'], [1, 'deaths']]) {
     await press(mobile, history.getByRole('group').locator('button').nth(i))
     assert.equal(await history.getAttribute('data-view'), id)

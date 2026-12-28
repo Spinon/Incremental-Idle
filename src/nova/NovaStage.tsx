@@ -34,6 +34,8 @@ const ROOMS: Record<string, [string, string]> = {
   redTowerBlocked: ['Masmorra selada', 'Dungeon sealed'],
 }
 
+const short = (value: number) => value < 1e5 ? value : value < 1e6 ? `${Math.floor(value / 1e3)}k` : `${(value / 1e6).toFixed(1)}M`
+
 type History = 'battle' | 'deaths' | 'stats'
 
 export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolean; roomOpen: boolean; onRoom(): void }) {
@@ -62,7 +64,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
     const el = stage.current!
     const measure = () => {
       const { clientWidth: w, clientHeight: h } = el
-      setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, 1.6), scenery: Math.max(1, Math.ceil(h / 128) / 2) })
+      setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, 1.6), scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
     }
     measure()
     if (el.clientWidth >= 560 && el.clientHeight >= 560) setHistory('battle')
@@ -145,7 +147,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
             {enemyModifierText && <small data-rarity={enemy.enraged ? 'enraged' : enemy.rarity}>{enemyModifierText}</small>}
             <span className="nv-bar" data-kind="health">
               <i style={{ width: `${Math.max(0, enemy.hp / Math.max(1, enemy.maxHp) * 100)}%` }} />
-              <span>{Math.max(0, Math.floor(enemy.hp))} / {Math.round(enemy.maxHp)}</span>
+              <span>{short(Math.max(0, Math.floor(enemy.hp)))} / {short(Math.round(enemy.maxHp))}</span>
             </span>
             <span className="nv-fury" title={`${en ? 'Fury' : 'Fúria'}: ${Math.floor(enemy.fury)}/${enemy.furyMax}`}><i style={{ width: `${fury}%` }} /></span>
           </button>
