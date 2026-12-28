@@ -23,16 +23,22 @@ nova e ele aprovar. Sem merge nem deploy.
 - A prova do Guardião é um `dialog` do tamanho do palco (`--stage-w` e `--stage-h`).
 - `useSheetDrag.ts` arrasta peças, consumíveis e baús. `equipItem` aceita o espaço do acessório.
 - `lastChest.ts` guarda o que o último baú deu e o que se perdeu, até a página fechar.
+- `NovaNotices.tsx` mostra um aviso por vez no palco, por 5 s, e espera o mouse, o dedo ou o teclado.
+- `NovaSettings.tsx` ocupa a mesa. Reset e volta ao login ficam em `src/lib/account.ts`, usados pelas duas interfaces.
+- `screens.css` veste os diálogos, o login, a recuperação e as telas de espera, que continuam os mesmos
+  componentes. `main.tsx` o carrega antes de mostrar qualquer coisa.
 - Segurar o dedo mostra o texto que aparece com o mouse em cima.
 
 ## Conferência
 
 `node tests/nova-browser.mjs` abre os seis objetos, arrasta uma peça com mouse e com
 o dedo, usa a barra de batalha, o histórico, os atalhos, as Configurações, os seis
-interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Diário (missões, lugar no mapa, conquistas, títulos e loja), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião em 1366x768, 1100x700, 390x844, 360x740 e 844x390.
+interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Diário (missões, lugar no mapa, conquistas, títulos e loja), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião, as Configurações e os avisos em 1366x768, 1100x700, 390x844, 360x740 e 844x390.
+
+`node tests/ux-dialogs.mjs` confere conta, offline e recuperação nas duas interfaces.
 
 ## Falta
 
-- Desenho próprio para as telas (o Grimório, o Equipamento, o Grupo, o Diário e os lugares já têm o deles, em `NovaGrimoire.tsx`, `NovaGear.tsx`, `NovaParty.tsx`, `NovaJournal.tsx` e `Room*.tsx`) que ainda usam o painel atual com as cores novas.
+- Desenho próprio para o painel do Herói, que ainda é o atual com as cores novas.
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
 - Decisões de Lucas: mini player, claro e escuro como dia e noite, teclas dos atalhos.
