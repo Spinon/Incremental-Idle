@@ -28,10 +28,13 @@ A mesma configuração deve produzir o mesmo personagem na arena, no retrato e n
 
 Aceitar saves antigos sem exigir novos dados visuais para carregá-los. Prever uma apresentação compatível quando faltar uma peça.
 
+**Animações do herói** · Definido por Lucas em 27/12/2026: parado, ataque e caminhar. O caminhar aparece quando ele vai até o próximo inimigo. Inimigos têm só parado e ataque; o super chefe também tem ultimate. O caminhar é só visual: não altera o tempo entre lutas, os sorteios nem o progresso offline.
+
 ## Critérios de aceite
 
 - [ ] Vincular pose e peças às versões ART aprovadas e registrar dimensões, encaixes, camadas e quadros de contato.
 - [ ] Verificar repouso e ataque com equipamentos válidos, inclusive mão secundária vazia. Conferir o apoio dos pés, as mãos e a sobreposição em cada quadro.
+- [ ] Verificar o caminhar até o próximo inimigo em cada velocidade, na pausa, ao pular e com movimento reduzido.
 - [ ] Abrir saves antigos em ambiente isolado e comparar nível, equipamentos e progresso antes e depois.
 - [ ] Verificar trocas de tela, escala e apresentação no celular sem alterar atributos, custos ou regras.
 

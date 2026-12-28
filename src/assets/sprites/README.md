@@ -6,6 +6,22 @@ O Guardião da Floresta e a flor de clique já têm arte. Origem: frente Editor 
 Salve um PNG aqui com o nome da tabela e ele substitui o placeholder. Não é
 preciso mudar código. Enquanto o arquivo não existe, o jogo mostra o provisório.
 
+## Animações de cada personagem
+
+Definido por Lucas em 27/12/2026:
+
+| Personagem | Animações |
+| --- | --- |
+| Herói (jogador) | Parado, ataque e caminhar |
+| Inimigos | Parado e ataque |
+| Super chefe, como o Guardião | Parado, ataque e ultimate (`-cast` prepara, `-strike` acerta) |
+
+Só o herói caminha, para ir até o próximo inimigo. O herói ainda não usa os
+arquivos desta pasta: a arte dele e o caminhar entram por
+[UI-ART-02](../../../docs/fila/UI-ART-02.md).
+
+## Arquivos
+
 **Formato:** uma linha horizontal de quadros quadrados, sem espaço entre eles e
 com fundo transparente. O jogo conta os quadros pela largura: 512 × 128 são
 4 quadros de 128 × 128. Uma imagem quadrada é uma arte parada.
