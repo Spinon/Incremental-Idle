@@ -43,9 +43,9 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | Aguarda Lucas |
 | I | **Histórico no palco**: Combate, Mortes, Inimigo | Abre com qualquer objeto na mesa | Aguarda Lucas |
 | J | **Cinto e uso automático**: XP e stamina com número, "+ouro" e "+XP" que sobem, custo, raridade, falta de mana, ajuste por atalho | Todos os limites de hoje podem ser escolhidos | Aguarda Lucas |
-| K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | A fazer |
-| L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | A fazer |
-| M | **Equipamento · Consumíveis e Baús** | Atribuir atalho, filtros, abrir por toque e arraste, cancelar | A fazer |
+| K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | Aguarda Lucas |
+| L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | Aguarda Lucas |
+| M | **Equipamento · Consumíveis e Baús** | Atribuir atalho, filtros, abrir por toque e arraste, cancelar | Aguarda Lucas |
 | N | **Grimório · Palavras**: 24 palavras, qualquer par, fragmentos | Prévia igual à do jogo para o mesmo par | Aguarda Lucas |
 | O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | Aguarda Lucas |
 | P | **Grupo**: arrastar, tocar, desfazer, reserva, ficha, resgatados, exploração, Pets e Amigos | Arrastar e tocar dão o mesmo resultado | A fazer |
@@ -75,7 +75,8 @@ Ordem de trabalho do desenho:
    "Raio" no lugar de "Relâmpago"; engrenagem do uso automático nas magias;
    balão próprio no lugar da dica do navegador, também no toque.
 2. **Grimório** (N e O, pronto): todas as magias liberadas, com busca e filtros.
-3. **Demais telas**, uma por vez: K, L, M, P, Q, R, S, T, U, V, X.
+3. **Equipamento** (K, L e M, pronto): mochila, armas e forja, consumíveis e baús.
+4. **Demais telas**, uma por vez: P, Q, R, S, T, U, V, X.
 
 - **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
   I, J, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
