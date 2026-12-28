@@ -80,11 +80,12 @@ Ordem de trabalho do desenho:
 5. **Diário** (Q, pronto): missões, conquistas, estatísticas, títulos e loja.
 6. **Lugares** (R e S, pronto): Casa, mercados, torres, masmorra e Prova do Guardião.
 7. **Avisos, configurações e diálogos** (T e U, pronto).
-8. **Demais telas**, uma por vez: V, X e versão em inglês.
+8. **Demais telas** (V, X e versão em inglês, pronto).
+9. **Conferência final com o inventário** (pronto): entraram Dourado, Predador com
+   resgate e ouro da auto-venda.
 
-- **Desenhado e testado no protótipo**: A a U e Y. Regras do jogo em
+- **Desenhado e testado no protótipo**: A a V, X e Y, em PT e EN. Regras do jogo em
   `regras.js`, sem alteração.
-- **Sem desenho**: versão em inglês.
 - **Provisório**: W, até a animação da ART-012.
 
 Medidas do palco, balão, temas por bioma e arquivos: `LEIA-ME.md` de
