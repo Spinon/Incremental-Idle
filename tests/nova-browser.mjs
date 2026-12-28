@@ -465,18 +465,11 @@ async function belt(page, mobile, en) {
 }
 
 async function corner(page, mobile, en) {
-  // The fight is always on the stage: a computer has no mini player, even if it was open before.
-  if (mobile) {
-    await press(mobile, page.locator('#mini-toggle'))
-    await page.locator('#mini-battle-player').waitFor()
-    await press(mobile, page.locator('#mini-toggle'))
-    await page.locator('#mini-battle-player').waitFor({ state: 'hidden' })
-  } else {
-    const show = open => page.evaluate(async open => (await import('/src/store/uiStore.ts')).useUIStore.getState().setShowMiniPlayer(open), open)
-    await show(true)
-    assert.equal(await page.locator('#mini-toggle, #ii-mini-dock, #mini-battle-player').count(), 0)
-    await show(false)
-  }
+  // The fight is always on the stage, so there is no mini player, even if it was open in the other interface.
+  const mini = open => page.evaluate(async open => (await import('/src/store/uiStore.ts')).useUIStore.getState().setShowMiniPlayer(open), open)
+  await mini(true)
+  assert.equal(await page.locator('#mini-toggle, #ii-mini-dock, #mini-battle-player').count(), 0)
+  await mini(false)
   const cog = page.locator('#nv-cog'), settings = sheet(page).locator('.ns')
   const say = (pt, english) => settings.getByRole('button', { name: en ? english : pt, exact: true })
   await press(mobile, object(page, 'spells'))

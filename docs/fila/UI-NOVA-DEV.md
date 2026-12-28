@@ -49,7 +49,9 @@ Conferido em 28/12/2026 contra `inventario-telas.md`: as ações e informações
 nova, por painel próprio ou pelo componente atual (mapa, uso automático, login e recuperação). A comparação
 foi feita no código e nos testes, não jogando cada caso.
 
+O mini player não existe na interface nova, por decisão de Lucas em 28/12/2026: a luta está sempre no palco.
+
 ## Falta
 
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
-- Decisões de Lucas: mini player no celular (no computador saiu, a pedido dele em 28/12/2026), tema "Do bioma", teclas dos atalhos.
+- Decisões de Lucas: tema "Do bioma", teclas dos atalhos.

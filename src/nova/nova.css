@@ -240,7 +240,7 @@
 .nv-figure > i { position: absolute; right: -9%; bottom: -8%; display: grid; place-items: center; width: 54%; height: 54%; background: var(--nv-ink); color: #fff0c8; clip-path: var(--nv-corners) }
 .nv-figure > i .nv-disc { width: 86%; height: 86% }
 .nv-figure > i .nv-form { --w: calc(var(--f) * .36) }
-:is(.ii-glyph, .mini-icon, .ii-auto-row) .nv-figure { --f: 1.2em; vertical-align: middle }
+:is(.ii-glyph, .ii-auto-row) .nv-figure { --f: 1.2em; vertical-align: middle }
 .nv-belt[data-placing=item] .ii-items button, .nv-belt[data-placing=spell] .ii-spells button, .nv-belt[data-placing='0'] .ii-spells button:nth-of-type(1),
 .nv-belt[data-placing='1'] .ii-spells button:nth-of-type(2), .nv-belt[data-placing='2'] .ii-spells button:nth-of-type(3),
 .nv-belt[data-placing='3'] .ii-spells button:nth-of-type(4), .nv-belt[data-placing='4'] .ii-spells button:nth-of-type(5),
@@ -294,12 +294,7 @@
 .nv-sheet .sb-scene { background: linear-gradient(#0b1610a8, #0b1610e0), var(--nv-front) 50% 80% / cover, var(--nv-far) }
 
 
-/* ---------- Mini player, notices ---------- */
-.nv .ii-mini-dock { display: none }
-.nv[data-mini=true] .ii-mini-dock { display: block; position: absolute; z-index: 20; left: 14px; bottom: 122px; width: 340px }
-.nv .ii-mini-dock .ii-mini-anchor { position: static; width: 100%; padding: 0 }
-.nv .ii-mini-dock .mini-history { display: none }
-.nv #mini-battle-player { max-height: 56dvh }
+/* ---------- Notices ---------- */
 .nv-notice {
   --r: var(--nv-sun); grid-area: stage; position: relative; z-index: 5; align-self: start; justify-self: start; margin: 104px 0 0 24px; width: 318px; max-width: calc(100% - 48px); overflow: hidden;
   display: grid; grid-template-columns: auto minmax(0, 1fr) 40px; gap: 0 12px; background: #1a0f0cf2; color: var(--nv-paper); clip-path: var(--nv-corners); box-shadow: inset 6px 0 0 var(--r); cursor: pointer; animation: nv-arrive .24s steps(4);
@@ -420,7 +415,6 @@
   .nv-notice footer { margin: 4px 0 5px 6px }
   .nv-notice footer button { height: 38px; padding: 0 4px 2px; font-size: 18px }
   .nv-notice [data-close] { height: 36px }
-  .nv[data-mini=true] .ii-mini-dock { left: 10px; right: 10px; width: auto; bottom: 90px }
 }
 /* Phone lying down */
 @media (max-height: 550px) and (min-aspect-ratio: 1/1) {

@@ -1,8 +1,6 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { PictureInPicture2, Settings } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
-import { useMediaQuery } from '../hooks/useMediaQuery'
-import MiniBattlePlayer from '../components/MiniBattlePlayer'
 import { useBattleStore } from '../store/battleStore'
 import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useHeroStore } from '../store/heroStore'
@@ -50,10 +48,6 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   const en = useSettingsStore(s => s.lang === 'en')
   const tab = useUIStore(s => s.activeTab)
   const setTab = useUIStore(s => s.setActiveTab)
-  // The fight never leaves the stage, so a computer has no mini player. Touch devices keep it for now.
-  const touch = !useMediaQuery('(hover: hover) and (pointer: fine)')
-  const mini = useUIStore(s => s.showMiniPlayer) && touch
-  const toggleMini = useUIStore(s => s.toggleMiniPlayer)
   const skin = useMapStore(s => s.cycle.cosmetics.skin)
   const scene = useMapStore(s => s.scene)
   const free = useHeroStore(s => s.freePoints)
@@ -115,16 +109,12 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     cog.current?.focus()
   }
   const cogLabel = en ? 'Settings' : 'Configurações'
-  const miniLabel = mini ? (en ? 'Close mini player' : 'Fechar mini player') : (en ? 'Open mini player' : 'Abrir mini player')
 
   return (
-    <div className="ii-shell nv" data-tab-active={settings ? 'settings' : showRoom ? 'battle' : tab} data-mini={mini} data-skin={skin ?? 'default'} style={style} {...hint.events}>
+    <div className="ii-shell nv" data-tab-active={settings ? 'settings' : showRoom ? 'battle' : tab} data-skin={skin ?? 'default'} style={style} {...hint.events}>
       {children}
       <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
       <div className="nv-corner">
-        {touch && <button type="button" id="mini-toggle" onClick={toggleMini} aria-pressed={mini} title={miniLabel} aria-label={miniLabel}>
-          <PictureInPicture2 size={19} />
-        </button>}
         <button ref={cog} type="button" id="nv-cog" aria-expanded={settings} title={cogLabel} aria-label={cogLabel} onClick={() => setSettings(!settings)} onKeyDown={leaveSettings}>
           <Settings size={22} />{alarm && <b title={en ? 'The account needs you' : 'A conta precisa de você'} />}
         </button>
@@ -167,7 +157,6 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
       <NovaBelt open={showRoom || settings ? null : tab} onPortrait={openHero} />
       {!showRoom && !trial && <NovaNotices en={en} onHero={openHero} />}
-      {touch && <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>}
       {hint.text && <div role="status" className="nv-hint">{hint.text}</div>}
     </div>
   )
