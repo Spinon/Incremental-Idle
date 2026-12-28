@@ -83,7 +83,7 @@ O palco já mostra tudo o que ele mostrava, em tamanho normal e em qualquer tela
 | Pontos do combo | Sobre quem ataca | ○ |
 | Dano, cura, crítico, MISS, bloqueio, ícone do efeito | Números que sobem de quem recebeu | ◐ sem MISS e bloqueio |
 | Alerta de vida baixa | Retrato e barra de vida | ○ |
-| Vitória ou derrota e barra até a próxima luta | Palavra curta no palco. A barra acompanha a caminhada até o próximo inimigo | ◐ só a caminhada |
+| Vitória ou derrota e barra até a próxima luta | Palavra curta no palco. A barra acompanha a caminhada do herói até o próximo inimigo | ◐ só a caminhada |
 
 ### Atalhos e uso automático
 

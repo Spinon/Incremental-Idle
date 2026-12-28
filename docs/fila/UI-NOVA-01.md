@@ -16,7 +16,7 @@ proposta ART-020 (repositório de arte, `previas/ART-020-v1-overhaul`).
   o zoom.
 - Atributos estavam escondidos. O objeto se chama Equipamento, com mochila,
   forja e o resto que já existe.
-- Quer uma animação de caminhar até o próximo inimigo e o fundo do Deserto.
+- Quer uma animação de caminhar até o próximo inimigo e o fundo do Deserto. Só o jogador caminha. Inimigos têm parado e ataque; o super boss também tem o ultimate.
 - Ordem: entender tudo, achar o melhor lugar, pôr na fila e seguir devagar, com
   protótipo cada vez mais com cara do jogo.
 
@@ -55,7 +55,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | A fazer |
 | U | **Configurações e diálogos**: tema, idioma, conta, entrada, offline, conflito, recuperação | Nenhuma regra de save muda | A fazer |
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
-| W | **Caminhada até o próximo inimigo** | Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
+| W | **Caminhada do jogador até o próximo inimigo** | Só o jogador caminha. Inimigos têm parado e ataque; o super boss também tem o ultimate. Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
 | X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
 | Y | **Navegação**: seis objetos no poste, números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | Protótipo |
 
