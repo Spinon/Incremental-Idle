@@ -38,7 +38,7 @@ try {
     await page.goto(origin + '/?ui=nova')
     await page.locator('.nv-stage').waitFor({ timeout: 45000 })
     await seed(page)
-    for (const check of [objects, map, stage, belt, corner, rooms, trial]) {
+    for (const check of [objects, map, stage, belt, grimoire, corner, rooms, trial]) {
       try { await check(page, mobile, lang === 'en') }
       catch (error) {
         await page.screenshot({ path: `.qa/nova/${width}-${check.name}.png` })
@@ -84,7 +84,7 @@ async function objects(page, mobile, en) {
   assert.deepEqual(await page.locator('.nv-post button > span').allTextContents(), en
     ? ['Hero', 'Map', 'Gear', 'Grimoire', 'Party', 'Journal']
     : ['Herói', 'Mapa', 'Equipamento', 'Grimório', 'Grupo', 'Diário'])
-  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.gear-pack', spells: '.sb-tabs', party: '.ii-party', quests: '.ii-journal' }
+  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.gear-pack', spells: '.ng-tabs', party: '.ii-party', quests: '.ii-journal' }
   for (const [id, selector] of Object.entries(content)) {
     await press(mobile, object(page, id))
     await sheet(page).locator(selector).first().waitFor()
@@ -100,11 +100,11 @@ async function objects(page, mobile, en) {
   await sheet(page).locator('.ac-panel').waitFor()
   // The grimoire lists every spell the player knows, with search and filters.
   await press(mobile, object(page, 'spells'))
-  await press(mobile, sheet(page).locator('.sb-tabs button').nth(1))
+  await press(mobile, sheet(page).locator('.ng-tabs button').nth(1))
   for (const name of ['Fulgur Sagitta', 'Vitae Manus', 'Ignis Sagitta']) await sheet(page).getByText(name, { exact: true }).waitFor()
-  assert.equal(await sheet(page).locator('.sb-filters select').count(), 2)
-  await sheet(page).locator('.sb-filters input').fill('vitae')
-  assert.equal(await sheet(page).getByText('Fulgur Sagitta', { exact: true }).count(), 0)
+  assert.equal(await sheet(page).locator('.ng-filters .ng-chips').count(), 2)
+  await sheet(page).locator('.ng-search input').fill('vitae')
+  await sheet(page).getByText('Fulgur Sagitta', { exact: true }).waitFor({ state: 'detached' })
 }
 
 async function map(page, mobile) {
@@ -189,6 +189,69 @@ async function stage(page, mobile, en) {
   assert(await page.locator('.nv-pace .nv-skip').isVisible())
   const pace = await box(page.locator('.nv-pace'))
   assert(pace.left >= view.left && pace.right <= view.right + 1, 'the battle bar fits the stage')
+}
+
+async function grimoire(page, mobile, en) {
+  const kept = await page.evaluate(async () => {
+    const { ALL_WORDS } = await import('/src/data/words.ts')
+    const { getAvailableSpells } = await import('/src/data/spells.ts')
+    const { spells } = window.nova, before = spells.getState()
+    const ids = ALL_WORDS.slice(0, 8).map(word => word.id)
+    spells.setState({ earnedWordIds: ids, craftedSpellIds: getAvailableSpells(ids).map(spell => spell.id).filter(id => id !== 'ignis_glacies'), wordSand: 1e5, cooldowns: {} })
+    return { earnedWordIds: before.earnedWordIds, craftedSpellIds: before.craftedSpellIds, spellSlots: before.spellSlots }
+  })
+  const slots = () => page.evaluate(() => window.nova.spells.getState().spellSlots)
+  const belt = page.locator('.nv-belt .ii-spells button'), table = sheet(page).locator('.ng')
+  const card = id => table.locator(`[data-spell=${id}]`)
+  // An empty slot asks for a spell from any other object.
+  await press(mobile, object(page, 'map'))
+  await press(mobile, belt.nth(4))
+  await press(mobile, card('ignis_sagitta').locator('.ng-button'))
+  assert.equal((await slots())[4], 'ignis_sagitta')
+  // Or the spell comes first and the belt takes it, even over another spell, without casting it.
+  await press(mobile, card('ignis_manus').locator('.ng-button'))
+  await press(mobile, belt.nth(4))
+  assert.equal((await slots())[4], 'ignis_manus')
+  assert.deepEqual(await page.evaluate(() => window.nova.spells.getState().cooldowns), {})
+  await press(mobile, card('ignis_manus').locator('.ng-button'))
+  await press(mobile, table.getByRole('button', { name: en ? 'Take off the belt' : 'Tirar do cinto' }))
+  assert.equal((await slots())[4], null)
+  // Leaving the grimoire gives the belt back to the fight.
+  await press(mobile, card('ignis_manus').locator('.ng-button'))
+  await press(mobile, object(page, 'map'))
+  assert.equal(await page.locator('.nv-belt').getAttribute('data-placing'), null)
+  await press(mobile, object(page, 'spells'))
+  // Search ignores accents; filters show how many spells they leave.
+  const cards = table.locator('.ng-spell'), all = await cards.count()
+  await table.locator('input').fill(en ? 'DAMAGE' : 'DANO MAGICO')
+  await page.waitForFunction(all => document.querySelectorAll('.ng-spell').length < all, all)
+  assert(await cards.count() > 0)
+  const toggle = table.locator('.ng-search .ng-button')
+  if (await toggle.isVisible()) await press(mobile, toggle)
+  const chip = table.locator('.ng-chips button:not([aria-pressed=true], [data-none=true])').first()
+  const count = Number(await chip.locator('small').textContent())
+  await press(mobile, chip)
+  assert.equal(await cards.count(), count)
+  await press(mobile, table.locator('.ng-count button'))
+  await page.waitForFunction(all => document.querySelectorAll('.ng-spell').length === all, all)
+  // Two words make a spell, and the list shows it.
+  await press(mobile, table.locator('[data-tab=words]'))
+  for (const name of ['Ignis', 'Glacies']) await press(mobile, table.locator('.ng-words button').filter({ hasText: name }).first())
+  await press(mobile, table.locator('.ng-close button'))
+  await press(mobile, table.locator('.ng-close button'))
+  await card('ignis_glacies').waitFor()
+  await press(mobile, table.locator('[data-tab=words]'))
+  const sand = await page.evaluate(() => window.nova.spells.getState().wordSand)
+  await press(mobile, table.locator('.ng-sandbar button'))
+  assert(await page.evaluate(() => window.nova.spells.getState().wordSand) < sand)
+  await press(mobile, table.locator('[data-tab=elements]'))
+  await press(mobile, table.locator('.ng-wheel [data-kind]').first())
+  assert.equal(await table.locator('.ng-table tbody tr').count(), 12)
+  assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0)
+  await press(mobile, table.locator('header .ng-button'))
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.evaluate(kept => window.nova.spells.setState(kept), kept)
 }
 
 async function belt(page, mobile, en) {

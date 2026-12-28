@@ -8,6 +8,7 @@ import { cn } from '../lib/utils'
 import type { Spell, Word } from '../types/spell'
 import type { ElementType } from '../types/element'
 import elementBadges from '../assets/elements_spritesheet.png'
+import { NOVA } from '../lib/nova'
 import './SpellGlyph.css'
 
 export const ELEMENT_TONE: Record<ElementType, { text: string; border: string; bg: string; line: string }> = {
@@ -69,6 +70,23 @@ const FORM_GLYPHS: Record<string, LucideIcon> = {
   reformare: CircleDashed, chaos: Shuffle, mutare: Sparkles,
 }
 
+// The order of nova/art/formas.png
+const PIXEL_FORMS = ['sagitta', 'manus', 'scutum', 'unda', 'aura', 'pluvia', 'vortex', 'arcanum', 'fortis', 'reformare', 'chaos', 'mutare']
+
+export function PixelWord({ id }: { id: string }) {
+  const form = PIXEL_FORMS.indexOf(id)
+  return form < 0
+    ? <span className="nv-disc" style={elementBadgeStyle(id as ElementType)} aria-hidden="true" />
+    : <span className="nv-form" style={{ '--i': form } as CSSProperties} aria-hidden="true" />
+}
+
+/** The element behind and the other word in the corner, so spells of one element differ. */
+function PixelSpell({ spell }: { spell: Spell }) {
+  const pair = [spell.word1Id, spell.word2Id]
+  if (PIXEL_FORMS.includes(pair[0]) && !PIXEL_FORMS.includes(pair[1])) pair.reverse()
+  return <span className="nv-figure" aria-hidden="true"><PixelWord id={pair[0]} /><i><PixelWord id={pair[1]} /></i></span>
+}
+
 export function WordGlyph({ word }: { word: Word }) {
   if (word.category === 'element') return <ElementBadge element={word.id as ElementType} size={26} />
   const Icon = FORM_GLYPHS[word.id] ?? Diamond
@@ -76,6 +94,7 @@ export function WordGlyph({ word }: { word: Word }) {
 }
 
 export function SpellGlyph({ spell }: { spell: Spell }) {
+  if (__UI_NOVA__ && NOVA) return <PixelSpell spell={spell} />
   const pair = [spell.word1Id, spell.word2Id]
   const elements = pair.filter(id => WORD_MAP.get(id)?.category === 'element') as ElementType[]
   const forms = pair.filter(id => WORD_MAP.get(id)?.category === 'form')

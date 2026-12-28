@@ -20,7 +20,7 @@ import './nova.css'
 
 const MapSection = lazy(() => import('../components/map/MapSection'))
 const InventoryPanel = lazy(() => import('../components/InventoryPanel'))
-const SpellbookPanel = lazy(() => import('../components/SpellbookPanel'))
+const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
 const QuestPanel = lazy(() => import('../components/QuestPanel'))
 const AchievementPanel = lazy(() => import('../components/AchievementPanel'))
 const PartyPanel = lazy(() => import('../components/PartyPanel'))
@@ -143,14 +143,14 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
             {tab === 'party' && <PartyPanel />}
             {tab === 'equips' && <InventoryPanel section="equips" />}
             {tab === 'consumables' && <InventoryPanel section="consumables" />}
-            {tab === 'spells' && <SpellbookPanel />}
+            {tab === 'spells' && <NovaGrimoire />}
             {tab === 'quests' && <QuestPanel />}
             {tab === 'achievements' && <AchievementPanel />}
           </TabBoundary>
         </div>}
       </main>
 
-      <NovaBelt onPortrait={() => { setTab('battle'); setRoomOpen(false) }} />
+      <NovaBelt grimoireOpen={tab === 'spells' && !showRoom} onPortrait={() => { setTab('battle'); setRoomOpen(false) }} />
       {!showRoom && <NotifToast />}
       <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>
       {hint.text && <div role="status" className="nv-hint">{hint.text}</div>}

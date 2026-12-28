@@ -8,6 +8,12 @@ const AutoSettings = lazy(() => import('./BattleAutoSettings'))
 
 export type ShortcutProps = Pick<ReturnType<typeof useBattleView>, 'items' | 'spells' | 'autoSlots'> & { isEn: boolean }
 
+interface Props extends ShortcutProps {
+  mana: number
+  /** Takes over a spell slot while a spell is being placed. */
+  onSpellSlot?: (slot: number) => { label: string; activate(): void } | null
+}
+
 function Cooldown({ turns, total }: { turns: number; total: number }) {
   return (
     <span className="ii-cooldown" aria-hidden>
@@ -21,7 +27,7 @@ function Cooldown({ turns, total }: { turns: number; total: number }) {
   )
 }
 
-export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn }: ShortcutProps & { mana: number }) {
+export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, onSpellSlot }: Props) {
   const [open, setOpen] = useState(false)
   const config = isEn ? 'Configure auto-cast' : 'Configurar auto-uso'
   const itemLabel = isEn ? 'Items' : 'Itens'
@@ -54,12 +60,13 @@ export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn }
           <span className="ii-group-label"><Sparkles size={16} />{spellLabel}</span>
           {spells.map(({ spell, cd, costs, canCast, isAuto, activate }, slot) => {
             const insufficient = !!costs && mana < costs.mana
-            const label = spell && costs
+            const place = onSpellSlot?.(slot)
+            const label = place ? place.label : spell && costs
               ? `[${slot + 5}] ${spell.name} - ${costs.mana} mana${cooldownLabel(costs.cooldown, cd)}`
                 + (insufficient ? (isEn ? ' · Not enough mana' : ' · Mana insuficiente') : '')
               : (isEn ? `Spell slot ${slot + 1} (empty)` : `Slot de magia ${slot + 1} (vazio)`)
             return (
-              <button key={slot} type="button" onClick={activate} disabled={!canCast}
+              <button key={slot} type="button" onClick={place ? place.activate : activate} disabled={!place && !canCast}
                 data-rarity={spell?.rarity} title={label} aria-label={label + (spell && isAuto ? ' · Auto' : '')}>
                 {spell && costs ? <>
                   <span className="ii-glyph"><SpellGlyph spell={spell} /></span>

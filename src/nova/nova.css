@@ -221,6 +221,21 @@
 .nv-belt .ii-slots .ii-auto-open { color: var(--nv-paper); font: 17px/1 var(--nv-pixel); text-transform: none }
 .nv-belt .ii-slots .ii-auto-open svg { color: var(--nv-sun) }
 
+/* Pictures of words and spells, also on the belt */
+.nv-form { --w: 24px; display: block; flex: none; width: var(--w); height: var(--w); background: currentColor; mask: url(art/formas.png) calc(var(--i) * -1 * var(--w)) 0 / calc(12 * var(--w)) var(--w); image-rendering: pixelated }
+.nv-disc { display: block; flex: none; width: 36px; height: 36px; border-radius: 50% }
+.nv-figure { --f: 52px; position: relative; display: inline-grid; place-items: center; flex: none; width: var(--f); height: var(--f) }
+.nv-figure > .nv-disc { width: 100%; height: 100% }
+.nv-figure > .nv-form { --w: calc(var(--f) * .7) }
+.nv-figure > i { position: absolute; right: -9%; bottom: -8%; display: grid; place-items: center; width: 54%; height: 54%; background: var(--nv-ink); color: #fff0c8; clip-path: var(--nv-corners) }
+.nv-figure > i .nv-disc { width: 86%; height: 86% }
+.nv-figure > i .nv-form { --w: calc(var(--f) * .36) }
+:is(.ii-glyph, .mini-icon, .ii-auto-row) .nv-figure { --f: 1.2em; vertical-align: middle }
+.nv-belt[data-placing=spell] .ii-spells button, .nv-belt[data-placing='0'] .ii-spells button:nth-of-type(1),
+.nv-belt[data-placing='1'] .ii-spells button:nth-of-type(2), .nv-belt[data-placing='2'] .ii-spells button:nth-of-type(3),
+.nv-belt[data-placing='3'] .ii-spells button:nth-of-type(4), .nv-belt[data-placing='4'] .ii-spells button:nth-of-type(5),
+.nv-belt[data-placing='5'] .ii-spells button:nth-of-type(6) { outline: 4px solid var(--nv-sun); outline-offset: -4px }
+
 /* ---------- Table ---------- */
 .nv-sheet {
   flex: 1; min-height: 0; overflow: hidden auto; padding: 16px 20px 24px 28px; container: party-view / size;
