@@ -10,6 +10,7 @@ import { useNotifStore } from '../store/notifStore'
 import { LOCAL_PLAY_KEY } from '../store/save'
 import { useSettingsStore } from '../store/settingsStore'
 import { cloudText } from './cloudText'
+import { useLight } from './light'
 import './grimoire.css'
 import './settings.css'
 
@@ -28,7 +29,8 @@ function Choice<T>({ name, value, options, onChange }: { name: string; value: T;
 
 /** Settings and account, on the table while the fight goes on. */
 export default function NovaSettings({ en }: { en: boolean }) {
-  const { theme, lang, setTheme, setLang } = useSettingsStore()
+  const { lang, setLang } = useSettingsStore()
+  const [light, setLight] = useLight()
   const notices = useNotifStore(s => s.enabled)
   const setNotices = useNotifStore(s => s.setEnabled)
   const configured = useCloudSaveStore(s => s.configured)
@@ -42,7 +44,7 @@ export default function NovaSettings({ en }: { en: boolean }) {
     <section className="ng ns">
       <header><h2>{en ? 'Settings' : 'Configurações'}</h2><small>v{__APP_VERSION__}</small></header>
       <div className="ns-options">
-        <Choice name={en ? 'Theme' : 'Tema'} value={theme} onChange={setTheme} options={[['light', en ? 'Light' : 'Claro'], ['dark', en ? 'Dark' : 'Escuro']]} />
+        <Choice name={en ? 'Theme' : 'Tema'} value={light} onChange={setLight} options={[['biome', en ? 'By biome' : 'Do bioma'], ['light', en ? 'Light' : 'Claro'], ['dark', en ? 'Dark' : 'Escuro']]} />
         <Choice name={en ? 'Language' : 'Idioma'} value={lang} onChange={setLang} options={[['pt', 'Português'], ['en', 'English']]} />
         <Choice name={en ? 'Notices' : 'Avisos'} value={notices} onChange={setNotices} options={[[true, en ? 'On' : 'Ativados'], [false, en ? 'Off' : 'Desativados']]} />
       </div>

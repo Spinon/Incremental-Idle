@@ -55,7 +55,6 @@ function MarkerIcon({ kind }: { kind: QuestMapMarker['kind'] }) {
 export default function MapViewport({
   grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
 }: Props) {
-  const tilePx    = Math.round(52 * zoom)
   const pins = questMarkers.filter(m => m.kind !== 'extermination_area')
   const objectives = new Set(pins.map(m => gridKey(m.x, m.y)))
   const allies = new Set(partyMarkers.map(m => gridKey(m.x, m.y)))
@@ -65,6 +64,8 @@ export default function MapViewport({
   // Viewport size — fluid: fills the available width, height clamped by ratio.
   const [vpW, setVpW] = useState(676)
   const [vpH, setVpH] = useState(468)
+  // The table of the new interface can be much wider, so its tiles grow with it.
+  const tilePx = Math.round((__UI_NOVA__ && NOVA && vpW > 560 ? (vpW > 900 ? 88 : 64) : 52) * zoom)
 
   // Camera is stored directly in grid units — no rounding, no player follow
   const camX = cameraPos.x

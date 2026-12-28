@@ -14,7 +14,11 @@ nova e ele aprovar. Sem merge nem deploy.
 
 - `src/nova/`: palco, poste, mesa e cinto. O conteúdo das telas são os componentes
   que já existem; só a casca e o estilo mudam. As regras do jogo não mudaram.
-- `src/nova/themes.css`: Floresta e Deserto. Tema escuro é a noite, claro é o dia.
+- `src/nova/themes.css`: Floresta e Deserto. Tema escuro é a noite, claro é o dia. "Do bioma" (`light.ts`)
+  é a opção inicial: Floresta de noite e Deserto de dia. Ela fica no aparelho; o save continua com
+  `light` ou `dark`. Falta Lucas avaliar.
+- Tamanhos: celular em pé e deitado, tablet em pé, janela até 1279 px, 1900 px e 2200 px ou mais, no fim de
+  `nova.css`. As casas do mapa crescem com a largura da mesa.
 - `src/components/battle/` e `src/hooks/useSpeedControls.ts`: partes da batalha usadas
   pelas duas interfaces.
 - Um interior ocupa a mesa. Qualquer pedido de aba (`tabRequests`) o fecha. Ele só abre
@@ -33,7 +37,7 @@ nova e ele aprovar. Sem merge nem deploy.
 
 `node tests/nova-browser.mjs` abre os seis objetos, arrasta uma peça com mouse e com
 o dedo, usa a barra de batalha, o histórico, os atalhos, as Configurações, os seis
-interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Diário (missões, lugar no mapa, conquistas, títulos e loja), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião, as Configurações e os avisos em 1366x768, 1100x700, 390x844, 360x740 e 844x390.
+interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Diário (missões, lugar no mapa, conquistas, títulos e loja), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião, as Configurações e os avisos em 1366x768, 1100x700, 390x844, 360x740, 844x390, 820x1180 e 2560x1440.
 
 `node tests/ux-dialogs.mjs` confere conta, offline e recuperação nas duas interfaces.
 
@@ -41,4 +45,4 @@ interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e 
 
 - Desenho próprio para o painel do Herói, que ainda é o atual com as cores novas.
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
-- Decisões de Lucas: mini player, claro e escuro como dia e noite, teclas dos atalhos.
+- Decisões de Lucas: mini player, tema "Do bioma", teclas dos atalhos.

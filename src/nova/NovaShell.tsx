@@ -11,6 +11,7 @@ import { usePartyStore } from '../store/partyStore'
 import { useQuestStore } from '../store/questStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore, type AppTab } from '../store/uiStore'
+import { useBiomeLight } from './light'
 import { mapLink } from './mapLink'
 import NovaBelt from './NovaBelt'
 import NovaNotices from './NovaNotices'
@@ -59,6 +60,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   const alarm = useCloudSaveStore(s => !!s.user && !!(s.error || s.pendingRemote))
   const table = useRef<HTMLDivElement>(null)
   const hint = usePressHint()
+  useBiomeLight(paused)
 
   // The fight is on the stage, so the table opens on the map.
   useLayoutEffect(() => {

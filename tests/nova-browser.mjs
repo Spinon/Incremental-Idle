@@ -18,7 +18,7 @@ try {
   await new Promise(resolve => server.httpServer.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   browser = await chromium.launch({ args: ['--disable-background-networking'] })
-  for (const [width, height, lang] of [[1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt']]) {
+  for (const [width, height, lang] of [[1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt'], [820, 1180, 'en'], [2560, 1440, 'pt']]) {
     const mobile = width < 1024
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
       serviceWorkers: 'block', reducedMotion: 'reduce' })
@@ -446,9 +446,25 @@ async function corner(page, mobile, en) {
   await settings.waitFor()
   assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, 'settings overflow the table')
   assert.equal(await page.locator('.nv-post [aria-current]').count(), 0)
-  // The theme changes everything, notices included.
+  // By biome, the first choice, is night in the Forest and day in the Desert.
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  const travel = biome => page.evaluate(async biome => {
+    const { useSettingsStore } = await import('/src/store/settingsStore.ts'), { useMapStore } = await import('/src/store/mapStore.ts')
+    useMapStore.setState({ biome })
+    await new Promise(requestAnimationFrame)
+    return useSettingsStore.getState().theme
+  }, biome)
+  assert.equal(await say('Do bioma', 'By biome').getAttribute('aria-pressed'), 'true')
+  assert.equal(await dark(), true)
+  assert.equal(await travel('desert'), 'light')
+  assert.equal(await dark(), false)
+  await press(mobile, say('Escuro', 'Dark'))
+  assert.equal(await travel('desert'), 'dark')
+  await press(mobile, say('Do bioma', 'By biome'))
+  await page.waitForFunction(() => !document.documentElement.classList.contains('dark'))
+  assert.equal(await travel('forest'), 'dark')
   await press(mobile, say('Claro', 'Light'))
-  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), false)
+  assert.equal(await dark(), false)
   await press(mobile, say('Escuro', 'Dark'))
   await press(mobile, say('Desativados', 'Off'))
   assert.equal(await page.evaluate(() => window.nova.notices.getState().enabled), false)

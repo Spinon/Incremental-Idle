@@ -514,6 +514,10 @@
 .nv-sheet .ii-map-modes button { padding: 0 12px; clip-path: none; box-shadow: none; background: none; color: var(--ii-text) }
 .nv-sheet .ii-map-risk { flex: 1 1 200px; padding: 0; background: none }
 .nv-sheet .ii-map-risk input { min-width: 70px }
+/* The ground of the desert, which the current interface still shows flat */
+.nova .ii-tile-terrain[data-biome=desert] { background-image: url(../assets/tiles/roads.png), var(--nv-ground); background-size: 1600% 400%, 400% 100% }
+.nova [data-biome=desert] > .ii-tile-prop { background-image: var(--nv-props); background-size: 400% 100% }
+.nova .ii-map-cell .ii-tile-terrain::after { background: var(--nv-fog) }
 /* The chosen place opens over the map, so the deck stays put. */
 .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { position: absolute; z-index: 6; left: 28px; right: 20px; bottom: 138px; border-radius: 0; border: 3px solid var(--ii-line); background: var(--ii-panel); max-height: calc(100% - 200px); overflow-y: auto }
 .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) :is([class*='text-['], .text-xs) { font-size: 15px }
@@ -617,3 +621,63 @@
   .nv-notice { margin: 6px 0 0 8px }
 }
 @media (max-width: 380px), (max-height: 550px) { .nv-belt .ii-glyph .nv-item { --t: 1 } }
+
+/* ---------- Tablet standing up: the order of the phone, with more air ---------- */
+@media (min-width: 680px) and (max-width: 959px) and (min-height: 900px), (min-width: 680px) and (min-height: 900px) and (max-aspect-ratio: 1/1) {
+  .nv { grid-template-rows: minmax(240px, 34%) auto minmax(0, 1fr) calc(84px + env(safe-area-inset-bottom)) }
+  .nv-place { left: 20px; top: 12px }
+  .nv-place h1 { font-size: 40px }
+  .nv-place p { font-size: 20px }
+  .nv-corner { margin: 12px 12px 0 0 }
+  .nv-corner > button { width: 44px; height: 44px }
+  .nv-notice { margin: 84px 0 0 20px }
+  .nv-history, .nv-history:not([data-view=battle]) { inset: 64px 12px auto auto; width: 330px; height: 200px; clip-path: var(--nv-corners); background: #1a0f0ce6 }
+  .nv-pace button { height: 48px }
+  .nv-belt { padding: 10px 20px 18px; gap: 8px 16px }
+  .nv-belt .ii-slots { gap: 14px }
+  .nv-belt :is(.ii-items, .ii-spells) { gap: 6px }
+  .nv-belt .ii-slots button, .nv-belt .ii-slots button[data-rarity], .nv-belt .ii-slots button:not([data-rarity]):disabled { height: 56px }
+  .nv-belt .ii-slots .ii-auto-open { flex: 0 0 48px; font-size: 18px }
+  .nv-belt .ii-glyph { font-size: 25px }
+  .nv-belt .ii-glyph .nv-item { --t: 1.6667 }
+  .nv-xp > span { right: 20px; font-size: 18px }
+  .nv-post button { font-size: 20px }
+  .nv-sheet { padding: 20px 32px 34px }
+  .nv-sheet .ii-map-explore { padding: 0 20px 24px; font-size: 20px }
+  .nv-sheet .ii-map-modes button, .nv-sheet .ii-map-modes button:not([aria-pressed=true]) { padding: 0 12px; font-size: 20px; gap: 6px }
+  .nv-sheet .ii-deck { padding: 10px 20px 8px }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 64px; height: 64px }
+}
+/* ---------- Very large screens ---------- */
+@media (min-width: 1900px) and (min-height: 900px) {
+  .nv { grid-template-rows: minmax(0, 1fr) 120px; grid-template-columns: minmax(0, 1fr) 104px minmax(400px, 43%) }
+  .nv-post::before { background-size: 124px }
+  .nv-post button { height: 96px; font-size: 20px }
+  .nv-belt { grid-template-columns: 124px minmax(300px, 420px) minmax(0, 1fr) auto; gap: 0 28px; padding-inline: 36px }
+  .nv-portrait { width: 124px; height: 124px }
+  .nv-portrait .nv-face { --d: 124px }
+  .nv-vitals .nv-bar { height: 26px; line-height: 26px; font-size: 22px }
+  .nv-belt .ii-slots { --size: 60px }
+  .nv-belt .ii-slots button, .nv-belt .ii-slots button[data-rarity], .nv-belt .ii-slots button:not([data-rarity]):disabled { height: 66px }
+  .nv-belt .ii-glyph .nv-item { --t: 2 }
+  .nv-xp > span { right: 36px }
+  .nv-sheet:not([data-sheet=map]) { padding: 28px 44px 34px 48px; zoom: 1.12 }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 76px; height: 76px }
+}
+/* A 1440p window or larger: the same screen, bigger. The map keeps its own scale, its tiles are measured in pixels. */
+@media (min-width: 2200px) and (min-height: 1100px) {
+  .nv { grid-template-rows: minmax(0, 1fr) 156px; grid-template-columns: minmax(0, 1fr) 136px minmax(400px, 43%) }
+  .nv-sheet:not([data-sheet=map]) { zoom: 1.45 }
+  .nv-post button, .nv-belt > *, :is(.nv-place, .nv-corner, .nv-history, .nv-history-open, .nv-pace, .nv-strip, .nv-notice, .nv-hint) { zoom: 1.3 }
+  .nv-xp > span { right: 28px }
+  .nv-post::before { background-size: 160px }
+  .nv-belt::before { background-size: 480px 160px }
+  .nv-belt { grid-template-columns: 162px minmax(400px, 560px) minmax(0, 1fr) auto }
+  .nv-plate { width: calc(150px * var(--unit)); font-size: 30px }
+  .nv-plate small { font-size: 24px }
+  .nv-plate .nv-bar { height: 32px; font-size: 27px; line-height: 32px }
+  .nv-sheet :is(.ii-map-heading, .ii-map-explore, .ii-deck > div:first-child, .ii-map-place, .ii-nearby) { zoom: 1.25 }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 96px; height: 96px }
+  .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { top: 86px; width: 350px }
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { bottom: 150px }
+}

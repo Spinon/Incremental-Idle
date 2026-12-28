@@ -50,6 +50,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
   const debuff = useSpellStore(s => s.activeDebuff)
   const followers = usePartyFollowers()
   const { enemyDisplayName, enemyModifierText, heroName } = battleNames(store, en)
+  const night = useSettingsStore(s => s.theme === 'dark')
   const inRoom = scene !== 'map'
   const { enemy, phase, winner } = store
   const over = phase === 'over'
@@ -64,7 +65,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
     const el = stage.current!
     const measure = () => {
       const { clientWidth: w, clientHeight: h } = el
-      setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, 1.6), scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
+      setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, w > 1100 ? 2.4 : 1.6), scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
       // The guardian trial is a dialog, outside the stage it has to cover.
       const root = document.documentElement.style
       root.setProperty('--stage-w', `${w}px`)
@@ -116,7 +117,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
       '--unit': size.unit, '--scenery': size.scenery, '--walked': `${walked * 170}px`, '--walk-ms': `${VICTORY_MS / speed}ms`,
     } as CSSProperties}>
       <div className="nv-scenery" data-walking={walking} />
-      {!inRoom && !dungeon && <NovaMotes biome={biome} moving={motion && store.speed > 0} />}
+      {!inRoom && !dungeon && <NovaMotes biome={biome} night={night} moving={motion && store.speed > 0} />}
       <RoomPicture />
 
       <header className="nv-place">
