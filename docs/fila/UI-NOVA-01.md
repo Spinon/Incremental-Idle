@@ -49,7 +49,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | N | **Grimório · Palavras**: 24 palavras, qualquer par, fragmentos | Prévia igual à do jogo para o mesmo par | Aguarda Lucas |
 | O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | Aguarda Lucas |
 | P | **Grupo**: arrastar, tocar, desfazer, reserva, ficha, resgatados, exploração, Pets e Amigos | Arrastar e tocar dão o mesmo resultado | Aguarda Lucas |
-| Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | A fazer |
+| Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | Aguarda Lucas |
 | R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | A fazer |
 | S | **Interiores**: torres, masmorra e Prova do Guardião | Percurso completo, com vitória e derrota | A fazer |
 | T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | A fazer |
@@ -77,11 +77,12 @@ Ordem de trabalho do desenho:
 2. **Grimório** (N e O, pronto): todas as magias liberadas, com busca e filtros.
 3. **Equipamento** (K, L e M, pronto): mochila, armas e forja, consumíveis e baús.
 4. **Grupo** (P, pronto): formação, reserva, resgatados, ficha e exploração.
-5. **Demais telas**, uma por vez: Q, R, S, T, U, V, X.
+5. **Diário** (Q, pronto): missões, conquistas, estatísticas, títulos e loja.
+6. **Demais telas**, uma por vez: R, S, T, U, V, X.
 
 - **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
   I, J, K, L, M, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
-- **Desenhado em parte, com dados de exemplo**: Q, mercado de R.
+- **Desenhado em parte, com dados de exemplo**: mercado de R.
 - **Sem desenho**: S, T, U, X; claro e escuro de V; a casa de R; em Y, a
   última aba lembrada e o aviso com Recarregar.
 - **Provisório**: W, até a animação da ART-012.
