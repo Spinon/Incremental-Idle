@@ -66,7 +66,7 @@ são os exemplos que Lucas deu.
 
 Lucas aprovou a integração direto no jogo, com a condição de trazer **tudo** o
 que o jogo já tem. A integração é da conversa do jogo; o desenho das telas que
-faltam segue no protótipo. O mini player continua até Lucas decidir.
+faltam segue no protótipo. Mini player: sai no computador (Lucas, 28/12); no celular segue em aberto.
 
 Ordem de trabalho do desenho:
 
