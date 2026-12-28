@@ -79,9 +79,9 @@ Ordem de trabalho do desenho:
 4. **Demais telas**, uma por vez: P, Q, R, S, T, U, V, X.
 
 - **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
-  I, J, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
-- **Desenhado em parte, com dados de exemplo**: K, M, P, Q, mercado de R.
-- **Sem desenho**: L, S, T, U, X; claro e escuro de V; a casa de R; em Y, a
+  I, J, K, L, M, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
+- **Desenhado em parte, com dados de exemplo**: P, Q, mercado de R.
+- **Sem desenho**: S, T, U, X; claro e escuro de V; a casa de R; em Y, a
   última aba lembrada e o aviso com Recarregar.
 - **Provisório**: W, até a animação da ART-012.
 
