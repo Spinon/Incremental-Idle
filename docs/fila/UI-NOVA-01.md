@@ -37,7 +37,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | Aguarda Lucas |
 | C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | Aguarda Lucas |
 | D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | Aguarda Lucas |
-| E | **Marcas do mapa**: neblina, missões, exploradores, masmorra, escolha de torre, normalizar | Cada marca de hoje aparece e tem legenda por toque | Aguarda Lucas, menos a masmorra (vai com S) |
+| E | **Marcas do mapa**: neblina, missões, exploradores, masmorra, escolha de torre, normalizar | Cada marca de hoje aparece e tem legenda por toque | Aguarda Lucas, com a masmorra (feita em S) |
 | F | **Herói**: objeto no poste, pontos à vista, atributos, recuperar, distribuição pronta, estatísticas, origem dos valores | Os 7 atributos cabem sem rolar a 1366 × 768 e 390 × 844 | Aguarda Lucas |
 | G | **Barra de batalha**: velocidades, setas, duração da stamina, recomendada, cargas do Pular | Mesmos bloqueios e números de hoje | Aguarda Lucas |
 | H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | Aguarda Lucas |
@@ -50,8 +50,8 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | Aguarda Lucas |
 | P | **Grupo**: arrastar, tocar, desfazer, reserva, ficha, resgatados, exploração, Pets e Amigos | Arrastar e tocar dão o mesmo resultado | Aguarda Lucas |
 | Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | Aguarda Lucas |
-| R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | A fazer |
-| S | **Interiores**: torres, masmorra e Prova do Guardião | Percurso completo, com vitória e derrota | A fazer |
+| R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | Aguarda Lucas |
+| S | **Interiores**: torres, masmorra e Prova do Guardião | Percurso completo, com vitória e derrota | Aguarda Lucas |
 | T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | A fazer |
 | U | **Configurações e diálogos**: tema, idioma, conta, entrada, offline, conflito, recuperação | Nenhuma regra de save muda | A fazer |
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
@@ -78,7 +78,8 @@ Ordem de trabalho do desenho:
 3. **Equipamento** (K, L e M, pronto): mochila, armas e forja, consumíveis e baús.
 4. **Grupo** (P, pronto): formação, reserva, resgatados, ficha e exploração.
 5. **Diário** (Q, pronto): missões, conquistas, estatísticas, títulos e loja.
-6. **Demais telas**, uma por vez: R, S, T, U, V, X.
+6. **Lugares** (R e S, pronto): Casa, mercados, torres, masmorra e Prova do Guardião.
+7. **Demais telas**, uma por vez: T, U, V, X.
 
 - **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
   I, J, K, L, M, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
