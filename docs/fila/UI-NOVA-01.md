@@ -36,12 +36,12 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas, e também acima do limite, que o Mercado de peças deixa passar | Aguarda Lucas |
 | B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | Aguarda Lucas |
 | C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | Aguarda Lucas |
-| D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | A fazer |
+| D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | Aguarda Lucas |
 | E | **Marcas do mapa**: neblina, missões, exploradores, masmorra, escolha de torre, normalizar | Cada marca de hoje aparece e tem legenda por toque | A fazer |
-| F | **Herói**: objeto no poste, pontos à vista, atributos, recuperar, distribuição pronta, estatísticas, origem dos valores | Os 7 atributos cabem sem rolar a 1366 × 768 e 390 × 844 | A fazer |
-| G | **Barra de batalha**: velocidades, setas, duração da stamina, recomendada, cargas do Pular | Mesmos bloqueios e números de hoje | A fazer |
-| H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | A fazer |
-| I | **Histórico no palco**: Combate, Mortes, Inimigo | Abre com qualquer objeto na mesa | A fazer |
+| F | **Herói**: objeto no poste, pontos à vista, atributos, recuperar, distribuição pronta, estatísticas, origem dos valores | Os 7 atributos cabem sem rolar a 1366 × 768 e 390 × 844 | Aguarda Lucas |
+| G | **Barra de batalha**: velocidades, setas, duração da stamina, recomendada, cargas do Pular | Mesmos bloqueios e números de hoje | Aguarda Lucas |
+| H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | Aguarda Lucas |
+| I | **Histórico no palco**: Combate, Mortes, Inimigo | Abre com qualquer objeto na mesa | Aguarda Lucas |
 | J | **Cinto e uso automático**: XP e stamina com número, "+ouro" e "+XP" que sobem, custo, raridade, falta de mana, ajuste por atalho | Todos os limites de hoje podem ser escolhidos | A fazer |
 | K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | A fazer |
 | L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | A fazer |
