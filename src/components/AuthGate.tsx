@@ -4,6 +4,8 @@ import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { LOCAL_PLAY_KEY } from '../store/save'
 import { CloudOff, Eye, EyeOff, Gamepad2, KeyRound, LockKeyhole, LogIn, Mail, RotateCcw, X } from 'lucide-react'
+import { NOVA } from '../lib/nova'
+import { cloudText } from '../nova/cloudText'
 import gateCrest from '../assets/gate-crest.svg'
 import '../game-shell.css'
 import './AuthGate.css'
@@ -224,7 +226,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     : isRecoveryVerify ? (isEn ? 'Confirm code' : 'Confirmar código')
     : isPasswordReset ? (isEn ? 'Update password' : 'Atualizar senha')
     : heading
-  const message = localError ?? cloudError ?? (cloudConfigured ? cloudMessage : null)
+  const message = localError ?? cloudError ?? (cloudConfigured ? __UI_NOVA__ && NOVA ? cloudText(cloudMessage, isEn) : cloudMessage : null)
 
   return (
     <EntryScene>

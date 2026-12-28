@@ -1,11 +1,10 @@
-import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { PictureInPicture2 } from 'lucide-react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { PictureInPicture2, Settings } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
 import HeroPanel from '../components/HeroPanel'
-import SettingsMenu from '../components/SettingsMenu'
-import NotifToast from '../components/NotifToast'
 import MiniBattlePlayer from '../components/MiniBattlePlayer'
-import { saveContext } from '../infrastructure/saveSession'
+import { useBattleStore } from '../store/battleStore'
+import { useCloudSaveStore } from '../store/cloudSaveStore'
 import { useHeroStore } from '../store/heroStore'
 import { useMapStore } from '../store/mapStore'
 import { usePartyStore } from '../store/partyStore'
@@ -14,6 +13,7 @@ import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore, type AppTab } from '../store/uiStore'
 import { mapLink } from './mapLink'
 import NovaBelt from './NovaBelt'
+import NovaNotices from './NovaNotices'
 import NovaRoom from './NovaRoom'
 import NovaStage from './NovaStage'
 import { usePressHint } from './usePressHint'
@@ -24,7 +24,7 @@ const NovaGear = lazy(() => import('./NovaGear'))
 const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
 const NovaJournal = lazy(() => import('./NovaJournal'))
 const NovaParty = lazy(() => import('./NovaParty'))
-const SandboxControls = lazy(() => import('../components/SandboxControls'))
+const NovaSettings = lazy(() => import('./NovaSettings'))
 
 /** The objects on the post. Each one opens the tabs the game already has. */
 const OBJECTS: { tabs: AppTab[]; pt: string; en: string; icon?: number }[] = [
@@ -55,6 +55,8 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   const free = useHeroStore(s => s.freePoints)
   const quests = useQuestStore(s => s.quests.filter(q => q.status === 'active').length)
   const rescued = usePartyStore(s => s.recruitOffers.length)
+  const trial = useBattleStore(s => !!s.trial)
+  const alarm = useCloudSaveStore(s => !!s.user && !!(s.error || s.pendingRemote))
   const table = useRef<HTMLDivElement>(null)
   const hint = usePressHint()
 
@@ -66,6 +68,9 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   // A room takes the table from the map, unless a tile is in hand, and from the room before it.
   // Any other object stays open; the stage leads into the room.
   const inRoom = scene !== 'map'
+  // The settings lie over whatever is on the table, and closing them uncovers it.
+  const [settings, setSettings] = useState(false)
+  const cog = useRef<HTMLButtonElement>(null)
   const [roomOpen, setRoomOpen] = useState(inRoom)
   const wasOpen = useRef(roomOpen)
   wasOpen.current = roomOpen
@@ -78,9 +83,10 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   // Links from notices and from inside the panels change the tab directly.
   useEffect(() => useUIStore.subscribe((now, before) => {
     if (now.tabRequests === before.tabRequests) return
+    setSettings(false)
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')
   }), [])
-  const showRoom = inRoom && roomOpen
+  const showRoom = inRoom && roomOpen && !settings
   // Gear and the journal are one sheet each, with their own tabs.
   const sheet = tab === 'consumables' ? 'equips' : tab === 'achievements' ? 'quests' : tab
 
@@ -89,7 +95,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   lastTab.current.set(current.pt, tab)
 
   function open(object: typeof OBJECTS[number]) {
-    if (object === current && !showRoom) {
+    if (object === current && !showRoom && !settings) {
       table.current?.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -97,23 +103,31 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     setRoomOpen(false)
   }
 
+  const openHero = () => { setTab('battle'); setRoomOpen(false) }
+  function leaveSettings(event: KeyboardEvent) {
+    if (!settings || event.key !== 'Escape' || (event.target as Element).closest('dialog')) return
+    setSettings(false)
+    cog.current?.focus()
+  }
+  const cogLabel = en ? 'Settings' : 'Configurações'
   const miniLabel = mini ? (en ? 'Close mini player' : 'Fechar mini player') : (en ? 'Open mini player' : 'Abrir mini player')
 
   return (
-    <div className="ii-shell nv" data-tab-active={showRoom ? 'battle' : tab} data-mini={mini} data-skin={skin ?? 'default'} style={style} {...hint.events}>
+    <div className="ii-shell nv" data-tab-active={settings ? 'settings' : showRoom ? 'battle' : tab} data-mini={mini} data-skin={skin ?? 'default'} style={style} {...hint.events}>
       {children}
-      <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setRoomOpen(true) }} />
+      <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
       <div className="nv-corner">
-        {saveContext.slot !== 'default' && <b>{saveContext.slot.toUpperCase()}</b>}
         <button type="button" id="mini-toggle" onClick={toggleMini} aria-pressed={mini} title={miniLabel} aria-label={miniLabel}>
           <PictureInPicture2 size={19} />
         </button>
-        <SettingsMenu><TabBoundary isEn={en}><SandboxControls /></TabBoundary></SettingsMenu>
+        <button ref={cog} type="button" id="nv-cog" aria-expanded={settings} title={cogLabel} aria-label={cogLabel} onClick={() => setSettings(!settings)} onKeyDown={leaveSettings}>
+          <Settings size={22} />{alarm && <b title={en ? 'The account needs you' : 'A conta precisa de você'} />}
+        </button>
       </div>
 
       <nav className="nv-post" aria-label={en ? 'Game' : 'Jogo'}>
         {OBJECTS.map(object => {
-          const on = object === current && !showRoom
+          const on = object === current && !showRoom && !settings
           const [key] = object.tabs
           return (
             <button key={key} type="button" data-tab={key} aria-current={on ? 'page' : undefined} onClick={() => open(object)}>
@@ -131,7 +145,10 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
       <main className="nv-table">
         {inRoom && <div className="nv-sheet" hidden={!showRoom}><NovaRoom interiorKey={interiorKey} /></div>}
-        {!showRoom && <div key={sheet} ref={table} className="nv-sheet" data-sheet={sheet}>
+        {settings && <div className="nv-sheet" data-sheet="settings" onKeyDown={leaveSettings}>
+          <TabBoundary isEn={en}><NovaSettings en={en} /></TabBoundary>
+        </div>}
+        {!showRoom && !settings && <div key={sheet} ref={table} className="nv-sheet" data-sheet={sheet}>
           <TabBoundary isEn={en}>
             {tab === 'battle' && <HeroPanel sheet />}
             {tab === 'map' && <MapSection />}
@@ -143,8 +160,8 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
         </div>}
       </main>
 
-      <NovaBelt open={showRoom ? null : tab} onPortrait={() => { setTab('battle'); setRoomOpen(false) }} />
-      {!showRoom && <NotifToast />}
+      <NovaBelt open={showRoom || settings ? null : tab} onPortrait={openHero} />
+      {!showRoom && !trial && <NovaNotices en={en} onHero={openHero} />}
       <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>
       {hint.text && <div role="status" className="nv-hint">{hint.text}</div>}
     </div>

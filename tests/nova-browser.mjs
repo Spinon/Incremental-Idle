@@ -439,18 +439,67 @@ async function corner(page, mobile, en) {
   await page.locator('#mini-battle-player').waitFor()
   await press(mobile, page.locator('#mini-toggle'))
   await page.locator('#mini-battle-player').waitFor({ state: 'hidden' })
-  const gear = page.locator('.nv-corner > div > button')
-  await press(mobile, gear)
-  const menu = page.locator('.nv-corner > div > div')
-  await menu.waitFor()
-  const area = await box(menu)
-  assert(area.left >= 0 && area.right <= innerWidth(page) && area.bottom <= page.viewportSize().height, 'settings fit the screen')
-  await menu.getByText(en ? /restart|reset/i : /resetar/i).first().waitFor()
-  await press(mobile, gear)
-  await page.evaluate(() => window.nova.notices.setState({ queue: [{ id: 'n1', title: 'Aviso', titleEn: 'Notice', body: 'Texto', bodyEn: 'Text',
-    actions: [{ kind: 'scroll', label: 'Ver', labelEn: 'See', payload: 'inventory-panel' }] }] }))
-  await press(mobile, page.locator('.ii-notice-actions button').first())
-  await sheet(page).locator('.ne').waitFor()
+  const cog = page.locator('#nv-cog'), settings = sheet(page).locator('.ns')
+  const say = (pt, english) => settings.getByRole('button', { name: en ? english : pt, exact: true })
+  await press(mobile, object(page, 'spells'))
+  await press(mobile, cog)
+  await settings.waitFor()
+  assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, 'settings overflow the table')
+  assert.equal(await page.locator('.nv-post [aria-current]').count(), 0)
+  // The theme changes everything, notices included.
+  await press(mobile, say('Claro', 'Light'))
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('dark')), false)
+  await press(mobile, say('Escuro', 'Dark'))
+  await press(mobile, say('Desativados', 'Off'))
+  assert.equal(await page.evaluate(() => window.nova.notices.getState().enabled), false)
+  await press(mobile, say('Ativados', 'On'))
+  // The reset asks for the exact word, and giving up returns to its button.
+  await press(mobile, say('Resetar progresso', 'Reset progress'))
+  const reset = page.getByRole('dialog'), erase = reset.locator('[data-danger]')
+  assert.equal(await erase.isDisabled(), true)
+  await reset.locator('input').fill('RESTAR')
+  assert.equal(await erase.isDisabled(), true)
+  await reset.locator('input').fill('RESTART')
+  assert.equal(await erase.isEnabled(), true)
+  await page.keyboard.press('Escape')
+  await reset.waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.activeElement.matches('.ns [data-danger]'))
+  // The cog and Escape uncover the object that was open.
+  await press(mobile, cog)
+  await sheet(page).locator('.ng-tabs').waitFor()
+  await press(mobile, cog)
+  await settings.waitFor()
+  await page.keyboard.press('Escape')
+  await sheet(page).locator('.ng-tabs').waitFor()
+
+  const tell = notices => page.evaluate(notices => window.nova.notices.setState({ queue: notices.map((n, i) => ({ id: 'n' + i + Math.random(), scrollTo: 'equips', ...n })) }), notices)
+  const card = page.locator('.nv-notice')
+  const go = payload => [{ kind: 'scroll', label: 'Ver', labelEn: 'See', payload }]
+  // Each notice opens the page it is about.
+  for (const [titleEn, title, place, extra] of [['Chest found!', 'Baú encontrado!', '[data-tab=chests][aria-pressed=true]', { body: 'Baú Lv.7 (rare)', bodyEn: 'Chest Lv.7 (rare)' }],
+    ['Forge material!', 'Material de forja!', '[data-tab=weapons][aria-pressed=true]'], ['Item found!', 'Item encontrado!', '[data-tab=bag][aria-pressed=true]', { body: 'Raro - Elmo * Upgrade!', bodyEn: 'Rare - Helm * Upgrade!' }]]) {
+    await tell([{ title, titleEn, body: '+3 AP', bodyEn: '+3 WS', actions: go('equips'), ...extra }, { title: 'x', titleEn: 'x', body: 'x', bodyEn: 'x', actions: [] }])
+    assert.equal(await card.locator('em').textContent(), '+1')
+    const [area, stage] = [await box(card), await box(page.locator('.nv-stage'))]
+    assert(area.left >= stage.left && area.right <= stage.right && area.bottom <= stage.bottom, 'the notice stays on the stage')
+    if (extra) assert.match(await card.locator('p').textContent(), en ? /Rare chest, lv. 7|Helm, rare. Better/ : /Baú raro, nv. 7|Elmo, raro. Melhor/)
+    await press(mobile, card.locator('footer [data-strong=true]'))
+    await sheet(page).locator('.ne ' + place).waitFor()
+  }
+  await tell([{ title: '🎉 Nível 9!', titleEn: '🎉 Level 9!', body: 'x', bodyEn: 'x', actions: go('battle') }])
+  await press(mobile, card.locator('footer [data-strong=true]'))
+  await sheet(page).locator('#hero-panel').waitFor()
+  // The time runs out by itself, and waits for the mouse.
+  await tell([{ title: 'x', titleEn: 'x', body: 'x', bodyEn: 'x', actions: [] }])
+  if (!mobile) {
+    await card.hover()
+    const width = () => card.locator(':scope > i').evaluate(el => el.style.width)
+    const before = await width()
+    await page.waitForTimeout(400)
+    assert.equal(await width(), before)
+    await page.mouse.move(5, page.viewportSize().height - 5)
+  }
+  await card.waitFor({ state: 'detached' })
 }
 
 async function party(page, mobile, en) {

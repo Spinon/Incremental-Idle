@@ -10,6 +10,7 @@ import { BIOME_INFO } from '../data/biomes'
 import { useBattleView } from '../hooks/useBattleView'
 import { useSpeedControls } from '../hooks/useSpeedControls'
 import { useT } from '../i18n/useT'
+import { saveContext } from '../infrastructure/saveSession'
 import { ATTACK_MS } from '../modules/fight/clock'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
@@ -122,6 +123,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
         <h1>{inRoom ? ROOMS[scene]?.[en ? 1 : 0] : BIOME_INFO[biome].arena[lang]}</h1>
         <p>{dungeon ? (en ? 'Dungeon' : 'Masmorra')
           : biome === 'forest' ? (en ? 'First floor' : 'Primeiro andar') : (en ? 'Second floor' : 'Segundo andar')}</p>
+        {saveContext.slot !== 'default' && <b>Sandbox {saveContext.slot.slice(-1)}</b>}
       </header>
 
       {!inRoom && <div className="nv-ground">

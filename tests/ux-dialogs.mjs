@@ -23,7 +23,8 @@ try {
   await server.listen()
   const url = server.resolvedUrls.local[0]
   browser = await chromium.launch()
-  for (const { mobile, lang, en, options } of matrix) {
+  // Both interfaces show these dialogs.
+  for (const [ui, { mobile, lang, en, options }] of ['', '?ui=nova'].flatMap(ui => matrix.map(entry => [ui, entry]))) {
     for (const scenario of [account, offline, recovery]) {
       const page = await browser.newPage(options)
       await page.context().routeWebSocket('**/*', () => {})
@@ -57,11 +58,11 @@ try {
           schemaVersion: 2, entries: { [key + 'hero']: entry({ level: 3 }) },
         })
       }, { lang, mode: scenario.name })
-      await page.goto(url)
+      await page.goto(url + ui)
       try {
         await scenario(page, en)
         assert.deepEqual(errors, [])
-        console.log('PASS', mobile ? 'mobile' : 'desktop', lang, scenario.name)
+        console.log('PASS', ui || 'current', mobile ? 'mobile' : 'desktop', lang, scenario.name)
       } catch (error) {
         console.error(scenario.name, lang, mobile, errors, (await page.locator('body').innerText()).slice(0, 250))
         throw error

@@ -53,11 +53,11 @@ export default function CloudSaveConflictModal() {
           <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
             <div className="rounded-md border border-slate-800 bg-slate-950/50 px-3 py-2">
               <p className="font-bold text-slate-400">{isEn ? 'This device' : 'Este dispositivo'}</p>
-              <p className="mt-1 text-lg font-black text-slate-100">Lv. {localLevel || '-'}</p>
+              <p className="mt-1 text-lg font-black text-slate-100">{isEn ? 'Lv.' : 'Nv.'} {localLevel || '-'}</p>
             </div>
             <div className="rounded-md border border-indigo-900/70 bg-indigo-950/35 px-3 py-2">
               <p className="font-bold text-indigo-300">{isEn ? 'Cloud' : 'Nuvem'}</p>
-              <p className="mt-1 text-lg font-black text-indigo-100">Lv. {remoteLevel || '-'}</p>
+              <p className="mt-1 text-lg font-black text-indigo-100">{isEn ? 'Lv.' : 'Nv.'} {remoteLevel || '-'}</p>
             </div>
           </div>
 

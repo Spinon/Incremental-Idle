@@ -1,3 +1,10 @@
+@font-face { font-family: 'Grenze Gotisch'; src: url(fonts/grenze-gotisch.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'Jersey 20'; src: url(fonts/jersey-20.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; src: url(fonts/alegreya-sans.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700 900; src: url(fonts/alegreya-sans-700.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+/* The pixel type at the sizes of the current panels, which were set for a wider face. */
+@font-face { font-family: 'Jersey 20 Panel'; src: url(fonts/jersey-20.woff2) format('woff2'); size-adjust: 128%; font-display: swap }
+
 /* What each biome defines. Positions, buttons and the colours of health, mana,
    stamina, XP, fury and rarity never change. Dark is the night of the biome, light its day. */
 :root.nova {
