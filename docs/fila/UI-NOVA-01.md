@@ -1,0 +1,82 @@
+# [DEV] UI-NOVA-01 | Interface nova, com palco e mesa
+
+Estado: Em andamento, na análise e nos protótipos. Integração no jogo aguarda
+autorização de Lucas, entrega por entrega.
+
+Prioridade sugerida: alta
+
+Depende de: [UI-BIOME-01](UI-BIOME-01.md) para o bioma na interface e da
+proposta ART-020 (repositório de arte, `previas/ART-020-v1-overhaul`).
+
+## Pedido de Lucas (27/12/2026)
+
+- Gostou do layout novo e da interface mudando com o bioma.
+- Não quer perda de informação nem de funcionalidade. Exemplos dele: clicar e
+  arrastar peças no mapa, espaço entre as peças do deck, controles do mapa como
+  o zoom.
+- Atributos estavam escondidos. O objeto se chama Equipamento, com mochila,
+  forja e o resto que já existe.
+- Quer uma animação de caminhar até o próximo inimigo e o fundo do Deserto.
+- Ordem: entender tudo, achar o melhor lugar, pôr na fila e seguir devagar, com
+  protótipo cada vez mais com cara do jogo.
+
+## Lugar de cada item
+
+[UI-NOVA-01-lugares.md](UI-NOVA-01-lugares.md) é a lista de conferência. Uma
+entrega só termina quando as linhas dela estiverem ● e testadas.
+
+## Fila
+
+Cada entrega segue o mesmo caminho: protótipo → Lucas avalia → integração
+autorizada → teste em PT e EN, computador e celular. As letras são a ordem.
+Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
+
+| Item | Entrega | Pronto quando | Estado |
+| --- | --- | --- | --- |
+| A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas | A fazer |
+| B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | A fazer |
+| C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | A fazer |
+| D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | A fazer |
+| E | **Marcas do mapa**: neblina, missões, exploradores, masmorra, escolha de torre, normalizar | Cada marca de hoje aparece e tem legenda por toque | A fazer |
+| F | **Herói**: objeto no poste, pontos à vista, atributos, recuperar, distribuição pronta, estatísticas, origem dos valores | Os 7 atributos cabem sem rolar a 1366 × 768 e 390 × 844 | A fazer |
+| G | **Barra de batalha**: velocidades, setas, duração da stamina, recomendada, cargas do Pular | Mesmos bloqueios e números de hoje | A fazer |
+| H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | A fazer |
+| I | **Histórico no palco**: Combate, Mortes, Inimigo | Abre com qualquer objeto na mesa | A fazer |
+| J | **Cinto e uso automático**: XP e stamina com número, custo, raridade, falta de mana, ajuste por atalho | Todos os limites de hoje podem ser escolhidos | A fazer |
+| K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | A fazer |
+| L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | A fazer |
+| M | **Equipamento · Consumíveis e Baús** | Atribuir atalho, filtros, abrir por toque e arraste, cancelar | A fazer |
+| N | **Grimório · Palavras**: 24 palavras, qualquer par, fragmentos | Prévia igual à do jogo para o mesmo par | A fazer |
+| O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | A fazer |
+| P | **Grupo**: arrastar, tocar, desfazer, reserva, ficha, resgatados, exploração, Pets e Amigos | Arrastar e tocar dão o mesmo resultado | A fazer |
+| Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | A fazer |
+| R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | A fazer |
+| S | **Interiores**: torres, masmorra e Prova do Guardião | Percurso completo, com vitória e derrota | A fazer |
+| T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | A fazer |
+| U | **Configurações e diálogos**: tema, idioma, conta, entrada, offline, conflito, recuperação | Nenhuma regra de save muda | A fazer |
+| V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
+| W | **Caminhada até o próximo inimigo** | Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
+| X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
+
+Primeiro protótipo da fase 2: A, B e C juntos, porque dividem a mesma tela e
+são os exemplos que Lucas deu.
+
+## Limites para a integração
+
+- O código da Batalha está em 899.771 de 900.000 bytes. O histórico, o ajuste
+  automático e os interiores devem carregar sob demanda. Tirar o mini player
+  abre espaço; medir antes e depois.
+- Saves, balanceamento e regras não mudam. A interface nova chama as mesmas
+  ações das stores.
+- Entrar por partes: a interface atual continua funcionando até a nova cobrir a
+  lista inteira. Definir na entrega A como as duas convivem na DEV.
+- Reaproveitar `usePartyDrag` ou um gesto comum para deck, grupo, baús e atalhos.
+
+## Pendências
+
+As quatro do fim da [lista de lugares](UI-NOVA-01-lugares.md#pendências):
+mini player, claro e escuro, celular deitado e teclado.
+
+## Evidência
+
+- Análise conferida no código em `4a04bd0`. Nenhum código do jogo foi alterado.
