@@ -19,7 +19,7 @@ import { usePressHint } from './usePressHint'
 import './nova.css'
 
 const MapSection = lazy(() => import('../components/map/MapSection'))
-const InventoryPanel = lazy(() => import('../components/InventoryPanel'))
+const NovaGear = lazy(() => import('./NovaGear'))
 const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
 const QuestPanel = lazy(() => import('../components/QuestPanel'))
 const AchievementPanel = lazy(() => import('../components/AchievementPanel'))
@@ -36,7 +36,6 @@ const OBJECTS: { tabs: AppTab[]; pt: string; en: string; icon?: number }[] = [
   { tabs: ['quests', 'achievements'], pt: 'Diário', en: 'Journal', icon: 4 },
 ]
 const TAB_NAMES: Partial<Record<AppTab, [string, string]>> = {
-  equips: ['Equipamentos', 'Equipment'], consumables: ['Consumíveis', 'Consumables'],
   quests: ['Missões', 'Quests'], achievements: ['Conquistas', 'Achievements'],
 }
 
@@ -81,6 +80,8 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')
   }), [])
   const showRoom = inRoom && roomOpen
+  // Gear is one sheet with its own tabs.
+  const sheet = tab === 'consumables' ? 'equips' : tab
 
   const current = OBJECTS.find(o => o.tabs.includes(tab))!
   const lastTab = useRef(new Map<string, AppTab>())
@@ -129,20 +130,19 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
       <main className="nv-table">
         {inRoom && <div className="nv-sheet" hidden={!showRoom}><NovaRoom interiorKey={interiorKey} /></div>}
-        {!showRoom && current.tabs.length > 1 && (
+        {!showRoom && current.tabs.every(id => TAB_NAMES[id]) && (
           <div className="nv-tabs" role="group" aria-label={en ? current.en : current.pt}>
             {current.tabs.map(id => (
               <button key={id} type="button" aria-pressed={id === tab} onClick={() => setTab(id)}>{TAB_NAMES[id]![en ? 1 : 0]}</button>
             ))}
           </div>
         )}
-        {!showRoom && <div key={tab} ref={table} className="nv-sheet" data-sheet={tab}>
+        {!showRoom && <div key={sheet} ref={table} className="nv-sheet" data-sheet={sheet}>
           <TabBoundary isEn={en}>
             {tab === 'battle' && <HeroPanel sheet />}
             {tab === 'map' && <MapSection />}
             {tab === 'party' && <PartyPanel />}
-            {tab === 'equips' && <InventoryPanel section="equips" />}
-            {tab === 'consumables' && <InventoryPanel section="consumables" />}
+            {sheet === 'equips' && <NovaGear />}
             {tab === 'spells' && <NovaGrimoire />}
             {tab === 'quests' && <QuestPanel />}
             {tab === 'achievements' && <AchievementPanel />}
@@ -150,7 +150,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
         </div>}
       </main>
 
-      <NovaBelt grimoireOpen={tab === 'spells' && !showRoom} onPortrait={() => { setTab('battle'); setRoomOpen(false) }} />
+      <NovaBelt open={showRoom ? null : tab} onPortrait={() => { setTab('battle'); setRoomOpen(false) }} />
       {!showRoom && <NotifToast />}
       <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>
       {hint.text && <div role="status" className="nv-hint">{hint.text}</div>}

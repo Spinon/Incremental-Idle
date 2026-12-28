@@ -20,12 +20,13 @@ import {
 import { ELEMENT_PRISM } from '../types/element'
 import type { ElementType } from '../types/element'
 import type { Spell, SpellEffectType, SpellRarity, Word } from '../types/spell'
+import Chips from './Chips'
+import { fold } from './fold'
 import { stopPlacing, usePlacing } from './placing'
 import { spellLines, turns } from './spellLines'
 import './grimoire.css'
 
 type Tab = 'words' | 'spells' | 'elements'
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 // Words and spells are feminine in Portuguese.
 const rarityName = (rarity: SpellRarity, en: boolean) => en ? RARITY_LABEL_EN[rarity] : RARITY_LABEL[rarity].replace(/o$/, 'a')
 
@@ -172,9 +173,9 @@ function Spells({ spells, target, en, onWords }: {
       </button>
     </div>
     <div className="ng-filters" data-open={open}>
-      <Chips<SpellEffectType> label={tx.filterEffect} all={en ? 'All' : 'Todos'} value={effect} onChange={setEffect} spells={found.filter(byRarity)}
+      <Chips<SpellEffectType, Spell> label={tx.filterEffect} all={en ? 'All' : 'Todos'} value={effect} onChange={setEffect} entries={found.filter(byRarity)}
         options={SPELL_EFFECT_TYPES.map(id => [id, tx.effect[id]])} read={spell => spell.effect.type} />
-      <Chips<SpellRarity> label={tx.filterRarity} all={en ? 'All' : 'Todas'} value={rarity} onChange={setRarity} spells={found.filter(byEffect)}
+      <Chips<SpellRarity, Spell> label={tx.filterRarity} all={en ? 'All' : 'Todas'} value={rarity} onChange={setRarity} entries={found.filter(byEffect)}
         options={SPELL_RARITIES.map(id => [id, rarityName(id, en)])} read={spell => spell.rarity} rarity />
     </div>
     <div className="ng-count">
@@ -218,26 +219,6 @@ function Spells({ spells, target, en, onWords }: {
       })}
     </div>
   </>
-}
-
-function Chips<T extends string>({ label, all, value, onChange, options, spells, read, rarity }: {
-  label: string; all: string; value: T | 'all'; onChange(value: T | 'all'): void
-  options: [T, string][]; spells: Spell[]; read(spell: Spell): string; rarity?: boolean
-}) {
-  return (
-    <div className="ng-chips" role="group" aria-label={label}>
-      <span>{label}</span>
-      {([['all', all], ...options] as [T | 'all', string][]).map(([id, name]) => {
-        const count = id === 'all' ? spells.length : spells.filter(spell => read(spell) === id).length
-        return (
-          <button key={id} type="button" aria-pressed={value === id} data-none={count === 0}
-            data-rarity={rarity && id !== 'all' ? id : undefined} onClick={() => onChange(id)}>
-            {name} <small>{count}</small>
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 function Words({ known, pair, setPair, en, onSpells }: {

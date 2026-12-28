@@ -4,9 +4,10 @@ import BattleShortcuts from '../components/BattleShortcuts'
 import { useBattleView } from '../hooks/useBattleView'
 import { useT } from '../i18n/useT'
 import { useHeroStore } from '../store/heroStore'
+import { useInventoryStore } from '../store/inventoryStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useSpellStore } from '../store/spellStore'
-import { useUIStore } from '../store/uiStore'
+import { useUIStore, type AppTab } from '../store/uiStore'
 import { SPELL_MAP } from '../data/spells'
 import { stopPlacing, usePlacing } from './placing'
 
@@ -33,7 +34,7 @@ function Bar({ kind, label, value, max, note }: {
 }
 
 /** Always in sight: portrait, health, mana, stamina, XP, shortcuts and gold. */
-export default function NovaBelt({ onPortrait, grimoireOpen }: { onPortrait(): void; grimoireOpen: boolean }) {
+export default function NovaBelt({ onPortrait, open }: { onPortrait(): void; open: AppTab | null }) {
   const { store, mana, derivedStats, items, spells, autoSlots } = useBattleView()
   const t = useT()
   const lang = useSettingsStore(s => s.lang)
@@ -52,8 +53,37 @@ export default function NovaBelt({ onPortrait, grimoireOpen }: { onPortrait(): v
   const heroLabel = en ? 'Character sheet' : 'Ficha do herói'
   const number = formats[lang].format
   const placing = usePlacing()
+  const inventory = useInventoryStore(s => s.consumables)
 
-  useEffect(() => { if (!grimoireOpen) stopPlacing() }, [grimoireOpen])
+  const item = placing.itemId && inventory.find(c => c.id === placing.itemId)
+
+  // Leaving the sheet gives the belt back to the fight.
+  useEffect(() => {
+    if (open !== 'spells') usePlacing.setState({ spellId: null, slot: null })
+    if (open !== 'consumables') usePlacing.setState({ itemId: null, itemSlot: null })
+  }, [open])
+
+  function itemSlot(slot: number) {
+    if (item) {
+      const name = en ? item.nameEn : item.name
+      return {
+        label: en ? `Put ${name} in shortcut ${slot + 1}` : `Colocar ${name} no atalho ${slot + 1}`,
+        activate() {
+          useInventoryStore.getState().assignQuickslot(slot, item.id)
+          stopPlacing()
+        },
+      }
+    }
+    if (items[slot].item) return null
+    return {
+      label: en ? `Shortcut ${slot + 1} (empty): choose a consumable` : `Atalho ${slot + 1} (vazio): escolher consumível`,
+      activate() {
+        const again = open === 'consumables' && placing.itemSlot === slot
+        if (open !== 'consumables') useUIStore.getState().setActiveTab('consumables')
+        usePlacing.setState({ itemId: null, itemSlot: again ? null : slot })
+      },
+    }
+  }
 
   function spellSlot(slot: number) {
     const spell = placing.spellId && SPELL_MAP.get(placing.spellId)
@@ -68,15 +98,15 @@ export default function NovaBelt({ onPortrait, grimoireOpen }: { onPortrait(): v
     return {
       label: en ? `Spell slot ${slot + 1} (empty): choose a spell` : `Espaço de magia ${slot + 1} (vazio): escolher magia`,
       activate() {
-        usePlacing.setState({ spellId: null, slot: grimoireOpen && placing.slot === slot ? null : slot })
-        if (!grimoireOpen) useUIStore.getState().setActiveTab('spells')
+        usePlacing.setState({ spellId: null, slot: open === 'spells' && placing.slot === slot ? null : slot })
+        if (open !== 'spells') useUIStore.getState().setActiveTab('spells')
       },
     }
   }
 
   return (
     <section className="nv-belt" aria-label={en ? 'Hero' : 'Herói'} data-danger={hp > 0 && hp <= maxHp * 0.25}
-      data-placing={placing.spellId ? 'spell' : placing.slot ?? undefined}>
+      data-placing={placing.spellId ? 'spell' : item ? 'item' : placing.slot ?? (placing.itemSlot === null ? undefined : `i${placing.itemSlot}`)}>
       <button type="button" className="nv-portrait" title={heroLabel} aria-label={heroLabel} onClick={onPortrait}>
         <i className="nv-face" aria-hidden="true" />
         <span>{en ? 'Level' : 'Nível'} {level}</span>
@@ -88,7 +118,8 @@ export default function NovaBelt({ onPortrait, grimoireOpen }: { onPortrait(): v
           note={`+${(derivedStats.manaRegen * store.speed).toLocaleString(en ? 'en' : 'pt-BR', { maximumFractionDigits: 1 })}/s`} />
         <Bar kind="stamina" label={t.stamina} value={stamina} max={derivedStats.maxStamina} />
       </div>
-      <BattleShortcuts items={items} spells={spells} autoSlots={autoSlots} mana={mana} isEn={en} onSpellSlot={spellSlot} />
+      <BattleShortcuts items={items} spells={spells} autoSlots={autoSlots} mana={mana} isEn={en}
+        onSpellSlot={spellSlot} onItemSlot={itemSlot} itemsFirst={open === 'consumables' || open === 'equips'} />
       <div className="nv-purse" title={`${number(gold)} ${en ? 'gold' : 'de ouro'}`}>
         <i className="nv-icon" style={{ '--i': 16 } as CSSProperties} aria-hidden="true" />
         <strong>{gold < 1e6 ? number(gold) : compact[lang].format(gold)}</strong>

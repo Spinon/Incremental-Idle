@@ -38,7 +38,7 @@ try {
     await page.goto(origin + '/?ui=nova')
     await page.locator('.nv-stage').waitFor({ timeout: 45000 })
     await seed(page)
-    for (const check of [objects, map, stage, belt, grimoire, corner, rooms, trial]) {
+    for (const check of [objects, map, stage, belt, grimoire, gear, corner, rooms, trial]) {
       try { await check(page, mobile, lang === 'en') }
       catch (error) {
         await page.screenshot({ path: `.qa/nova/${width}-${check.name}.png` })
@@ -84,7 +84,7 @@ async function objects(page, mobile, en) {
   assert.deepEqual(await page.locator('.nv-post button > span').allTextContents(), en
     ? ['Hero', 'Map', 'Gear', 'Grimoire', 'Party', 'Journal']
     : ['Herói', 'Mapa', 'Equipamento', 'Grimório', 'Grupo', 'Diário'])
-  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.gear-pack', spells: '.ng-tabs', party: '.ii-party', quests: '.ii-journal' }
+  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.ii-party', quests: '.ii-journal' }
   for (const [id, selector] of Object.entries(content)) {
     await press(mobile, object(page, id))
     await sheet(page).locator(selector).first().waitFor()
@@ -95,7 +95,7 @@ async function objects(page, mobile, en) {
   await press(mobile, page.locator('.nv-tabs button').nth(1))
   await sheet(page).locator('.ac-panel').waitFor()
   await press(mobile, object(page, 'equips'))
-  await press(mobile, page.locator('.nv-tabs button').nth(1))
+  assert.equal(await page.locator('.nv-tabs').count(), 0, 'gear has its own tabs')
   await press(mobile, object(page, 'quests'))
   await sheet(page).locator('.ac-panel').waitFor()
   // The grimoire lists every spell the player knows, with search and filters.
@@ -254,6 +254,164 @@ async function grimoire(page, mobile, en) {
   await page.evaluate(kept => window.nova.spells.setState(kept), kept)
 }
 
+async function drag(page, mobile, from, to) {
+  await from.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const a = await box(from), x = a.left + a.width / 2, y = a.top + a.height / 2
+  const touch = mobile && await page.context().newCDPSession(page)
+  const send = (type, px, py) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: px, y: py }] })
+  if (mobile) {
+    await send('touchStart', x, y)
+    await page.waitForTimeout(450)
+    await send('touchMove', x, y - 10)
+  } else {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y - 10)
+  }
+  await page.locator('.ne-ghost').waitFor({ state: 'attached' })
+  // Close to an edge the sheet scrolls until the target shows up.
+  const view = await box(sheet(page)), lift = mobile ? 40 : 0
+  const go = (px, py) => mobile ? send('touchMove', px, py + lift) : page.mouse.move(px, py)
+  for (let i = 0; i < 40; i++) {
+    const b = await box(to), cy = (b.top + b.bottom) / 2, inside = await to.evaluate(el => !!el.closest('.nv-belt'))
+    if (inside || (cy > view.top + 20 && cy < view.bottom - 20)) {
+      await go((b.left + b.right) / 2, cy)
+      if (await to.evaluate(el => el.hasAttribute('data-over'))) break
+    } else await go((view.left + view.right) / 2, cy < view.top + 20 ? view.top + 10 : view.bottom - 10)
+    await page.waitForTimeout(40)
+  }
+  assert(await to.evaluate(el => el.hasAttribute('data-over')), 'the target lights up')
+  if (mobile) await send('touchEnd')
+  else await page.mouse.up()
+  await page.locator('.ne-ghost').waitFor({ state: 'detached' })
+  await page.waitForTimeout(80)
+}
+
+async function gear(page, mobile, en) {
+  await page.evaluate(async () => {
+    const { bag, hero, world, spells } = window.nova
+    const { generateItem, generateConsumable } = await import('/src/formulas/items.ts')
+    const make = (slot, level, rarity) => { for (;;) { const item = generateItem(level); if (item.slot === slot && item.rarity === rarity) return item } }
+    const supply = effect => { for (;;) { const c = generateConsumable(9); if (c.effect === effect) return c } }
+    world.setState({ scene: 'map' })
+    hero.setState({ gold: 5000 })
+    spells.setState({ cooldowns: {} })
+    const { sword } = bag.getState().weaponProgress
+    bag.setState({
+      maxSlots: 12, equipment: { head: make('head', 5, 'common') },
+      inventory: [make('head', 9, 'rare'), make('acc', 9, 'uncommon'), make('chest', 9, 'common'), make('feet', 3, 'common')],
+      consumables: ['mana', 'shield', 'stamina'].map(supply), quickslots: [null, null, null, null],
+      weaponProgress: { ...bag.getState().weaponProgress, sword: { ...sword, level: sword.maxLevel } }, weaponMaterials: { 1: 50 },
+      equippedWeapons: { mainHand: 'sword', offHand: 'shield' },
+      chests: [{ id: 'c1', level: 5, rarity: 'rare', qty: 2 }], openingChest: null, autoOpenNextChest: false,
+    })
+  })
+  const read = key => page.evaluate(key => window.nova.bag.getState()[key], key)
+  const table = sheet(page).locator('.ne'), tab = id => press(mobile, table.locator(`.ng-tabs [data-tab=${id}]`))
+  const inBag = i => table.locator('.ne-bag button').nth(i), slot = key => table.locator(`.ne-body [data-slot=${key}]`)
+  const say = (pt, english) => table.getByRole('button', { name: en ? english : pt, exact: true })
+  await press(mobile, object(page, 'equips'))
+  assert.equal(await table.locator('.ne-body .ne-slot').count(), 11)
+
+  // Tap to compare with what is worn, then equip.
+  const [helmet, ring] = await read('inventory')
+  await press(mobile, inBag(0))
+  assert.equal(await table.locator('.ne-card').count(), 2)
+  await press(mobile, table.locator('.ne-actions [data-strong]'))
+  assert.equal((await read('equipment')).head.id, helmet.id)
+  // Drag to the body: an accessory stays in the slot it was dropped on. Then back to the bag.
+  await drag(page, mobile, inBag(0), slot('acc3'))
+  assert.equal((await read('equipment')).acc3?.id, ring.id)
+  assert.equal(await table.locator('.ne-detail').count(), 0, 'a drag is not a tap')
+  await drag(page, mobile, slot('acc3'), table.locator('.ne-bag'))
+  assert.equal((await read('equipment')).acc3, undefined)
+  // A full bag explains itself instead of losing the item.
+  await page.evaluate(() => window.nova.bag.setState(s => ({ maxSlots: s.inventory.length })))
+  await press(mobile, slot('head'))
+  assert(await table.locator('.ne-actions [data-strong]').isDisabled())
+  await press(mobile, table.locator('[data-buy]'))
+  assert.equal(await read('maxSlots'), (await read('inventory')).length + 6)
+  await press(mobile, say('Bônus', 'Bonuses'))
+  assert(await table.locator('.ne-bonuses dl > div').count() > 0)
+  await press(mobile, say('Bônus', 'Bonuses'))
+  await press(mobile, say('Otimizar', 'Optimize'))
+  assert.deepEqual(Object.keys(await read('equipment')).sort(), ['acc1', 'chest', 'feet', 'head'])
+  await say('Vender', 'Sell').dispatchEvent('click')
+  await table.getByRole('status').waitFor()
+  assert.equal(await read('sellMode'), false, 'selling needs the market')
+  await press(mobile, say('Auto-venda', 'Auto-sell'))
+  await press(mobile, table.getByRole('switch').first())
+  await press(mobile, table.locator('.ne-rules .ng-chips button').nth(1))
+  await table.locator('.ne-level input').fill('7')
+  assert.deepEqual(await read('autoSell'), { enabled: true, overflow: false, rarities: ['common', 'uncommon'], maxLevel: 7 })
+  await page.evaluate(() => window.nova.bag.getState().setAutoSell({ enabled: false }))
+
+  // The hands on the body open the weapons.
+  await press(mobile, table.locator('[data-hand=offHand]'))
+  await table.locator('[data-weapon=shield][aria-pressed=true]').waitFor()
+  await press(mobile, table.locator('[data-weapon=sword]'))
+  await press(mobile, table.locator('.ne-actions button').first())
+  await press(mobile, table.locator('.ne-forge [data-strong]'))
+  assert.equal((await read('weaponProgress')).sword.tier, 2)
+  await press(mobile, table.locator('[data-weapon=staff]'))
+  await press(mobile, table.locator('.ne-actions [data-strong]'))
+  assert.equal((await read('equippedWeapons')).mainHand, 'staff')
+
+  // An empty shortcut asks for an item; an item asks for a shortcut, tapped or dragged.
+  const belt = page.locator('.nv-belt .ii-items button'), supply = i => table.locator('.ne-supply').nth(i)
+  const [mana, shield] = await read('consumables')
+  await press(mobile, object(page, 'map'))
+  await press(mobile, belt.nth(2))
+  await press(mobile, supply(0).locator('.ng-button').last())
+  assert.equal((await read('quickslots'))[2], mana.id)
+  await press(mobile, supply(0).locator('.ng-button').last())
+  await press(mobile, belt.nth(0))
+  assert.deepEqual(await read('quickslots'), [mana.id, null, null, null])
+  assert.equal((await read('consumables')).length, 3, 'placing does not use the item')
+  await drag(page, mobile, supply(1).locator('[data-drag]'), belt.nth(3))
+  assert.equal((await read('quickslots'))[3], shield.id)
+  await page.evaluate(() => window.nova.battle.getState().reset())
+  assert(await supply(1).locator('.ng-button').first().isDisabled(), 'a shield needs a fight')
+  await press(mobile, supply(0).locator('.ng-button').first())
+  assert.equal((await read('consumables')).length, 2)
+  await press(mobile, table.locator('.ng-count button'))
+  await page.getByRole('dialog').locator('.ii-auto-modes button').first().waitFor()
+  assert.equal(await page.getByRole('dialog').locator('.ii-auto-modes button').first().getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('Escape')
+
+  // A chest opens by tap or drag, and tells what it gave and what was lost.
+  await tab('chests')
+  await drag(page, mobile, table.locator('.ne-chests button').first(), table.locator('.ne-opening'))
+  assert.equal((await read('openingChest')).rarity, 'rare')
+  await press(mobile, table.locator('.ne-opening button'))
+  assert.equal(await read('openingChest'), null)
+  await press(mobile, table.locator('.ne-chests button').first())
+  await page.evaluate(async () => {
+    const { bag } = window.nova
+    const { tickChestOpening } = await import('/src/lib/chestOpening.ts')
+    const { getHeroDerived } = await import('/src/lib/heroDerived.ts')
+    const { rollChestLoot } = await import('/src/formulas/chests.ts')
+    const { resumeRandom } = await import('/src/core/simulation.ts')
+    let seed = [1, 2, 3, 4]
+    while (!rollChestLoot(bag.getState().openingChest, resumeRandom(seed).random, 'x').items.length) seed = [seed[0] + 1, 2, 3, 4]
+    bag.setState(s => ({ chestRng: seed, maxSlots: s.inventory.length }))
+    tickChestOpening(1e9, getHeroDerived())
+  })
+  await table.locator('.ne-last [data-lost=true]').first().waitFor()
+  await press(mobile, table.getByRole('switch'))
+  assert.equal(await read('autoOpenNextChest'), true)
+  assert((await read('openingChest')) !== null)
+  for (const id of ['bag', 'weapons', 'supplies', 'chests']) {
+    await tab(id)
+    assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, id + ' overflows its table')
+  }
+  await page.evaluate(() => {
+    window.nova.bag.setState(s => ({ openingChest: null, autoOpenNextChest: false, maxSlots: s.inventory.length + 6 }))
+    window.nova.notices.setState({ queue: [] })
+    window.nova.fight()
+  })
+}
+
 async function belt(page, mobile, en) {
   const slots = page.locator('.nv-belt .ii-slots button')
   assert.equal(await slots.evaluateAll(all => all.filter(el => {
@@ -294,7 +452,7 @@ async function corner(page, mobile, en) {
   await page.evaluate(() => window.nova.notices.setState({ queue: [{ id: 'n1', title: 'Aviso', titleEn: 'Notice', body: 'Texto', bodyEn: 'Text',
     actions: [{ kind: 'scroll', label: 'Ver', labelEn: 'See', payload: 'inventory-panel' }] }] }))
   await press(mobile, page.locator('.ii-notice-actions button').first())
-  await sheet(page).locator('.ii-gear').waitFor()
+  await sheet(page).locator('.ne').waitFor()
 }
 
 async function rooms(page, mobile, en) {
@@ -319,9 +477,14 @@ async function rooms(page, mobile, en) {
     if (scene === 'market') {
       // Selling happens in the bag and leads back to the market.
       await press(mobile, sheet(page).getByRole('button', { name: en ? 'Sell items' : 'Vender itens' }))
-      await sheet(page).locator('.ii-gear').waitFor()
-      await page.evaluate(() => window.nova.ui.getState().setActiveTab('battle'))
+      await sheet(page).locator('.ne').waitFor()
+      assert.equal(await sheet(page).locator('.ne-body').count(), 0, 'the body leaves room for the sale')
+      const before = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
+      await press(mobile, sheet(page).locator('.ne-bag button').first())
+      await press(mobile, sheet(page).locator('.ne-sale [data-strong]'))
       await sheet(page).locator('.ii-interior').waitFor()
+      const after = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
+      assert(after[0] === before[0] - 1 && after[1] > before[1], 'the sale pays')
     }
     if (scene === 'tower') {
       // The map may be the object under the room; asking for it still uncovers it.

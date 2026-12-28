@@ -30,9 +30,10 @@
 .ng [data-rarity=uncommon] { --r: #57b862 }
 .ng [data-rarity=rare] { --r: #5c97ea }
 .ng [data-rarity=epic] { --r: #b66cec }
+.ng [data-rarity=set] { --r: #dcc93a }
 .ng [data-rarity=unique] { --r: #ec9b2c }
 .ng-kind { display: flex; align-items: center; gap: 6px; color: var(--ii-muted) }
-.ng-kind i { width: 12px; height: 12px; background: var(--r); box-shadow: 0 0 0 2px var(--nv-ink) }
+.ng-kind i { flex: none; width: 12px; height: 12px; background: var(--r); box-shadow: 0 0 0 2px var(--nv-ink) }
 .ng-price { display: block; font: 20px/1.2 var(--nv-pixel) }
 
 /* ---------- Spells ---------- */

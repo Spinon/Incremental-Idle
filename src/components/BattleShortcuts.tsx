@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Droplet, FlaskConical, Settings, Sparkles, X } from 'lucide-react'
+import { ItemGlyph } from './ItemGlyph'
 import { SpellGlyph } from './SpellGlyph'
 import type { useBattleView } from '../hooks/useBattleView'
 import DecisionDialog from './DecisionDialog'
@@ -8,10 +9,15 @@ const AutoSettings = lazy(() => import('./BattleAutoSettings'))
 
 export type ShortcutProps = Pick<ReturnType<typeof useBattleView>, 'items' | 'spells' | 'autoSlots'> & { isEn: boolean }
 
+type TakeOver = (slot: number) => { label: string; activate(): void } | null
+
 interface Props extends ShortcutProps {
   mana: number
-  /** Takes over a spell slot while a spell is being placed. */
-  onSpellSlot?: (slot: number) => { label: string; activate(): void } | null
+  /** Take over a slot while something is being placed. */
+  onSpellSlot?: TakeOver
+  onItemSlot?: TakeOver
+  /** Opens the automatic use on the items. */
+  itemsFirst?: boolean
 }
 
 function Cooldown({ turns, total }: { turns: number; total: number }) {
@@ -27,7 +33,7 @@ function Cooldown({ turns, total }: { turns: number; total: number }) {
   )
 }
 
-export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, onSpellSlot }: Props) {
+export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, onSpellSlot, onItemSlot, itemsFirst }: Props) {
   const [open, setOpen] = useState(false)
   const config = isEn ? 'Configure auto-cast' : 'Configurar auto-uso'
   const itemLabel = isEn ? 'Items' : 'Itens'
@@ -43,13 +49,14 @@ export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, 
         <div className="ii-items" role="group" aria-label={itemLabel}>
           <span className="ii-group-label"><FlaskConical size={16} />{itemLabel}</span>
           {items.map(({ item, itemCd, itemAuto, activate }, slot) => {
-            const label = item
+            const place = onItemSlot?.(slot)
+            const label = place ? place.label : item
               ? `[${slot + 1}] ${isEn ? item.nameEn : item.name}${item.cooldownTurns ? cooldownLabel(item.cooldownTurns, itemCd) : ''}`
               : (isEn ? `Quickslot ${slot + 1} (empty)` : `Atalho ${slot + 1} (vazio)`)
             return (
-              <button key={slot} type="button" onClick={activate} disabled={!item || itemCd > 0}
+              <button key={slot} type="button" onClick={place ? place.activate : activate} disabled={!place && (!item || itemCd > 0)}
                 data-rarity={item?.rarity} title={label} aria-label={label + (itemAuto ? ' · Auto' : '')}>
-                {item ? <span className="ii-glyph">{item.icon}</span> : <FlaskConical size={19} />}
+                {item ? <span className="ii-glyph"><ItemGlyph item={item} /></span> : <FlaskConical size={19} />}
                 {itemCd > 0 && <Cooldown turns={itemCd} total={item?.cooldownTurns ?? 1} />}
                 {itemAuto && <b>A</b>}
               </button>
@@ -94,7 +101,7 @@ export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, 
             <button type="button" title={close} aria-label={close} onClick={() => setOpen(false)}><X size={19} /></button>
           </div>
           <Suspense fallback={<p role="status">{isEn ? 'Loading...' : 'Carregando...'}</p>}>
-            <AutoSettings items={items} spells={spells} autoSlots={autoSlots} isEn={isEn} />
+            <AutoSettings items={items} spells={spells} autoSlots={autoSlots} isEn={isEn} itemsFirst={itemsFirst} />
           </Suspense>
         </DecisionDialog>
       )}
