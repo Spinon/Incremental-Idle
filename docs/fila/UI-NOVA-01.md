@@ -28,12 +28,12 @@ entrega só termina quando as linhas dela estiverem ● e testadas.
 ## Fila
 
 Cada entrega segue o mesmo caminho: protótipo → Lucas avalia → integração
-autorizada → teste em PT e EN, computador e celular. As letras são a ordem.
+autorizada → teste em PT e EN, computador e celular. As letras são a ordem, menos Y, que entra junto com a primeira.
 Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 
 | Item | Entrega | Pronto quando | Estado |
 | --- | --- | --- | --- |
-| A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas | A fazer |
+| A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas, e também acima do limite, que o Mercado de peças deixa passar | A fazer |
 | B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | A fazer |
 | C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | A fazer |
 | D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | A fazer |
@@ -42,7 +42,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | G | **Barra de batalha**: velocidades, setas, duração da stamina, recomendada, cargas do Pular | Mesmos bloqueios e números de hoje | A fazer |
 | H | **Leitura da luta**: estados, efeitos, raridade, combo, MISS, bloqueio, seguidores, vida baixa, resultado | Cada estado mostra nome e turnos por mouse e por toque | A fazer |
 | I | **Histórico no palco**: Combate, Mortes, Inimigo | Abre com qualquer objeto na mesa | A fazer |
-| J | **Cinto e uso automático**: XP e stamina com número, custo, raridade, falta de mana, ajuste por atalho | Todos os limites de hoje podem ser escolhidos | A fazer |
+| J | **Cinto e uso automático**: XP e stamina com número, "+ouro" e "+XP" que sobem, custo, raridade, falta de mana, ajuste por atalho | Todos os limites de hoje podem ser escolhidos | A fazer |
 | K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | A fazer |
 | L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | A fazer |
 | M | **Equipamento · Consumíveis e Baús** | Atribuir atalho, filtros, abrir por toque e arraste, cancelar | A fazer |
@@ -57,6 +57,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
 | W | **Caminhada até o próximo inimigo** | Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
 | X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
+| Y | **Navegação**: seis objetos no poste, números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | A fazer |
 
 Primeiro protótipo da fase 2: A, B e C juntos, porque dividem a mesma tela e
 são os exemplos que Lucas deu.

@@ -233,7 +233,7 @@ objeto e voltar por um botão no palco, como hoje pode trocar de aba.
 | Casa: voltar, nova jornada, o que se perde | Casa | Botões e explicação | ○ |
 | Casa após derrota: quem derrotou, raridade, nível, 12 registros, contagem, começar já | Casa | Resumo e registros | ○ |
 | Casa com mapa bloqueado | Casa | Motivo e contagem | ○ |
-| Mercado: consumíveis, equipamentos, areia, créditos; preço, desconto, quanto falta, comprado, bolsa cheia; ouro da venda automática; vender | Mercador | Ofertas por grupo, Vender itens, Voltar | ◐ |
+| Mercado: nível do mercado; consumíveis, equipamentos, areia, créditos; raridade, nível e efeito de cada oferta; preço, desconto, quanto falta, comprado, bolsa cheia; ouro da venda automática; vender | Mercador | Ofertas por grupo, Vender itens, Voltar | ◐ |
 | Mercado de peças: deck, forma, nível, saídas, direções, preço | Mercadora | Ofertas | ○ |
 | Torre Azul: torres ativas, nível, posição, rota, sair, escolher torre | Portal | Rota e botões. Escolher abre o Mapa | ○ |
 | Torre Vermelha: aura, entrar, voltar; masmorra selada | Portão | Texto e botões | ○ |
