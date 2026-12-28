@@ -21,8 +21,7 @@ import './nova.css'
 const MapSection = lazy(() => import('../components/map/MapSection'))
 const NovaGear = lazy(() => import('./NovaGear'))
 const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
-const QuestPanel = lazy(() => import('../components/QuestPanel'))
-const AchievementPanel = lazy(() => import('../components/AchievementPanel'))
+const NovaJournal = lazy(() => import('./NovaJournal'))
 const NovaParty = lazy(() => import('./NovaParty'))
 const SandboxControls = lazy(() => import('../components/SandboxControls'))
 
@@ -35,9 +34,6 @@ const OBJECTS: { tabs: AppTab[]; pt: string; en: string; icon?: number }[] = [
   { tabs: ['party'], pt: 'Grupo', en: 'Party', icon: 3 },
   { tabs: ['quests', 'achievements'], pt: 'Diário', en: 'Journal', icon: 4 },
 ]
-const TAB_NAMES: Partial<Record<AppTab, [string, string]>> = {
-  quests: ['Missões', 'Quests'], achievements: ['Conquistas', 'Achievements'],
-}
 
 interface Props {
   paused: boolean
@@ -80,8 +76,8 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')
   }), [])
   const showRoom = inRoom && roomOpen
-  // Gear is one sheet with its own tabs.
-  const sheet = tab === 'consumables' ? 'equips' : tab
+  // Gear and the journal are one sheet each, with their own tabs.
+  const sheet = tab === 'consumables' ? 'equips' : tab === 'achievements' ? 'quests' : tab
 
   const current = OBJECTS.find(o => o.tabs.includes(tab))!
   const lastTab = useRef(new Map<string, AppTab>())
@@ -130,13 +126,6 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
       <main className="nv-table">
         {inRoom && <div className="nv-sheet" hidden={!showRoom}><NovaRoom interiorKey={interiorKey} /></div>}
-        {!showRoom && current.tabs.every(id => TAB_NAMES[id]) && (
-          <div className="nv-tabs" role="group" aria-label={en ? current.en : current.pt}>
-            {current.tabs.map(id => (
-              <button key={id} type="button" aria-pressed={id === tab} onClick={() => setTab(id)}>{TAB_NAMES[id]![en ? 1 : 0]}</button>
-            ))}
-          </div>
-        )}
         {!showRoom && <div key={sheet} ref={table} className="nv-sheet" data-sheet={sheet}>
           <TabBoundary isEn={en}>
             {tab === 'battle' && <HeroPanel sheet />}
@@ -144,8 +133,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
             {tab === 'party' && <NovaParty />}
             {sheet === 'equips' && <NovaGear />}
             {tab === 'spells' && <NovaGrimoire />}
-            {tab === 'quests' && <QuestPanel />}
-            {tab === 'achievements' && <AchievementPanel />}
+            {sheet === 'quests' && <NovaJournal />}
           </TabBoundary>
         </div>}
       </main>

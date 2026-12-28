@@ -26,10 +26,10 @@ nova e ele aprovar. Sem merge nem deploy.
 
 `node tests/nova-browser.mjs` abre os seis objetos, arrasta uma peça com mouse e com
 o dedo, usa a barra de batalha, o histórico, os atalhos, as Configurações, os seis
-interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião em 1366x768, 1100x700, 390x844, 360x740 e 844x390.
+interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e baús), o Diário (missões, lugar no mapa, conquistas, títulos e loja), o Grupo (toque, arraste, desfazer, resgatados, ficha e exploração) e a prova do Guardião em 1366x768, 1100x700, 390x844, 360x740 e 844x390.
 
 ## Falta
 
-- Desenho próprio para as telas (o Grimório, o Equipamento e o Grupo já têm o deles, em `NovaGrimoire.tsx`, `NovaGear.tsx` e `NovaParty.tsx`) que ainda usam o painel atual com as cores novas.
+- Desenho próprio para as telas (o Grimório, o Equipamento, o Grupo e o Diário já têm o deles, em `NovaGrimoire.tsx`, `NovaGear.tsx`, `NovaParty.tsx` e `NovaJournal.tsx`) que ainda usam o painel atual com as cores novas.
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
 - Decisões de Lucas: mini player, claro e escuro como dia e noite, teclas dos atalhos.

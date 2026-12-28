@@ -20,6 +20,7 @@ import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import DragGhost from './DragGhost'
 import { NOVA } from '../../lib/nova'
+import { mapTarget } from '../../nova/mapTarget'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
@@ -56,9 +57,12 @@ export default function MapSection() {
   const [draggingId,  setDraggingId]  = useState<string | null>(null)
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
-  const [cameraPos,   setCameraPos]   = useState({ x: 0, y: 0 })
-  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(null)
-  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>('follow')
+  // The journal opens the map on the place of a quest.
+  const asked = __UI_NOVA__ && NOVA ? mapTarget.at : null
+  const [cameraPos,   setCameraPos]   = useState(asked ?? { x: 0, y: 0 })
+  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(asked)
+  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>(asked ? 'free' : 'follow')
+  useEffect(() => { if (__UI_NOVA__) mapTarget.at = null }, [])
   const [followInterrupted, setFollowInterrupted] = useState(false)
   const [followResumeStartedAt, setFollowResumeStartedAt] = useState<number | null>(null)
   const [followResumeProgress, setFollowResumeProgress] = useState(0)

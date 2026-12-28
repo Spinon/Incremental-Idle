@@ -38,7 +38,7 @@ try {
     await page.goto(origin + '/?ui=nova')
     await page.locator('.nv-stage').waitFor({ timeout: 45000 })
     await seed(page)
-    for (const check of [objects, map, stage, belt, grimoire, gear, party, corner, rooms, trial]) {
+    for (const check of [objects, map, stage, belt, grimoire, gear, party, journal, corner, rooms, trial]) {
       try { await check(page, mobile, lang === 'en') }
       catch (error) {
         await page.screenshot({ path: `.qa/nova/${width}-${check.name}.png` })
@@ -59,7 +59,7 @@ async function seed(page) {
     const battle = await use('battleStore', 'useBattleStore'), world = await use('mapStore', 'useMapStore')
     const hero = await use('heroStore', 'useHeroStore'), spells = await use('spellStore', 'useSpellStore')
     const party = await use('partyStore', 'usePartyStore'), bag = await use('inventoryStore', 'useInventoryStore')
-    const notices = await use('notifStore', 'useNotifStore')
+    const notices = await use('notifStore', 'useNotifStore'), quests = await use('questStore', 'useQuestStore')
     const { generateConsumable } = await import('/src/formulas/items.ts')
     const { SPELL_MAP } = await import('/src/data/spells.ts')
     const known = ['fulgur_sagitta', 'vitae_manus', 'ignis_sagitta']
@@ -76,7 +76,7 @@ async function seed(page) {
     }
     fight()
     const ui = await use('uiStore', 'useUIStore')
-    window.nova = { ui, battle, world, hero, spells, party, bag, notices, fight }
+    window.nova = { ui, battle, world, hero, spells, party, bag, notices, quests, fight }
   })
 }
 
@@ -84,7 +84,7 @@ async function objects(page, mobile, en) {
   assert.deepEqual(await page.locator('.nv-post button > span').allTextContents(), en
     ? ['Hero', 'Map', 'Gear', 'Grimoire', 'Party', 'Journal']
     : ['Herói', 'Mapa', 'Equipamento', 'Grimório', 'Grupo', 'Diário'])
-  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.np-slots', quests: '.ii-journal' }
+  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.np-slots', quests: '.nj .ng-tabs' }
   for (const [id, selector] of Object.entries(content)) {
     await press(mobile, object(page, id))
     await sheet(page).locator(selector).first().waitFor()
@@ -92,12 +92,10 @@ async function objects(page, mobile, en) {
     assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, id + ' overflows its table')
   }
   // The second tab of an object is still there when the player comes back to it.
-  await press(mobile, page.locator('.nv-tabs button').nth(1))
-  await sheet(page).locator('.ac-panel').waitFor()
+  await press(mobile, sheet(page).locator('[data-tab=list]'))
   await press(mobile, object(page, 'equips'))
-  assert.equal(await page.locator('.nv-tabs').count(), 0, 'gear has its own tabs')
   await press(mobile, object(page, 'quests'))
-  await sheet(page).locator('.ac-panel').waitFor()
+  assert.equal(await sheet(page).locator('.nj [aria-pressed=true]').first().getAttribute('data-tab'), 'list')
   // The grimoire lists every spell the player knows, with search and filters.
   await press(mobile, object(page, 'spells'))
   await press(mobile, sheet(page).locator('.ng-tabs button').nth(1))
@@ -536,6 +534,84 @@ async function party(page, mobile, en) {
   assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0)
 }
 
+async function journal(page, mobile, en) {
+  await page.evaluate(async () => {
+    const { world, quests } = window.nova
+    const { recordProgress } = await import('/src/modules/progression/cycle.ts')
+    world.setState({ scene: 'map', biome: 'forest', dungeonRun: null, playerPos: { x: 0, y: 0 } })
+    world.setState(s => {
+      const cycle = JSON.parse(JSON.stringify(s.cycle))
+      for (const scope of ['journey', 'existence', 'lifetime']) cycle[scope].victories = 49
+      recordProgress(cycle, 'victories', 1)
+      Object.assign(cycle.achievements, { points: 40 })
+      return { cycle }
+    })
+    const quest = (id, status, objective, biome = 'forest') => ({ id, type: objective.type, difficulty: 'hard', status, tileLevel: 6, biome,
+      title: id, titleEn: id, description: 'd', descriptionEn: 'd', objective,
+      rewards: { xp: 1000, gold: 50, wordSand: 4, wordBits: 1, items: [{}], consumables: [{}] } })
+    quests.setState({ quests: [
+      quest('near', 'active', { type: 'extermination', centerX: 2, centerY: 0, radius: 3, required: 4, killed: 1 }),
+      quest('far', 'active', { type: 'escort', targetX: 9, targetY: 9, reached: false }, 'desert'),
+      quest('bag', 'active', { type: 'collection', monsterType: null, required: 3, collected: 2 }),
+      quest('won', 'completed', { type: 'delivery', targetX: 1, targetY: 1, reached: true }),
+      quest('lost', 'failed', { type: 'delivery', targetX: 1, targetY: 1, reached: false }),
+    ] })
+  })
+  const table = sheet(page).locator('.nj'), tab = id => press(mobile, table.locator(`.ng-tabs [data-tab=${id}]`))
+  const cosmetics = () => page.evaluate(() => window.nova.world.getState().cycle.cosmetics)
+  const fits = async what => assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, what + ' overflow')
+  await press(mobile, object(page, 'quests'))
+  await tab('quests')
+  assert.equal(await object(page, 'quests').locator('[data-count]').textContent(), '3')
+  assert.equal(await table.locator('.nj-entry').count(), 5)
+  assert.equal(await table.locator('.nj-entry').first().locator('.nj-rewards > span').count(), 6, 'every kind of reward')
+  assert.equal(await table.locator('.nj-entry button').count(), 2, 'only a place can be shown')
+  await fits('quests')
+  // A quest on another floor says where it is; one on this floor opens the map there.
+  await press(mobile, table.locator('.nj-entry button').nth(1))
+  await table.locator('.nj-entry [role=status]').waitFor()
+  await press(mobile, table.locator('.nj-entry button').first())
+  await sheet(page).locator('.ii-map-place').getByText('(2, 0)').waitFor()
+  const tiles = await box(page.locator('.ii-map-viewport')), hero = await box(page.locator('.ii-map-viewport .ii-map-hero').first())
+  assert(hero.left < (tiles.left + tiles.right) / 2 - 60, 'the camera moved to the quest')
+
+  await press(mobile, object(page, 'quests'))
+  await tab('list')
+  await fits('achievements')
+  const all = await table.locator('.nj-entry').count()
+  await press(mobile, table.locator('.nj-options button').nth(1))
+  assert(await table.locator('.nj-entry').count() < all)
+  await press(mobile, table.locator('.nj-categories button').nth(6))
+  await table.locator('.ng-empty').waitFor()
+  await tab('stats')
+  assert.equal(await table.locator('dl > div').count(), 21)
+  await press(mobile, table.locator('.nj-options button').nth(2))
+  assert.equal(await table.locator('[data-stat=victories] dd').textContent(), '50')
+  await fits('statistics')
+
+  // The title in use leads from the hero to the titles.
+  await tab('titles')
+  await press(mobile, table.locator('.nj-title [data-strong=true]').first())
+  assert((await cosmetics()).title)
+  await press(mobile, object(page, 'battle'))
+  await press(mobile, sheet(page).locator('button.ih-title'))
+  assert.equal(await table.locator('.ng-tabs [aria-pressed=true]').getAttribute('data-tab'), 'titles')
+  await press(mobile, table.locator('.nj-title [aria-pressed=true]'))
+  assert.equal((await cosmetics()).title, null)
+
+  await tab('shop')
+  await fits('shop')
+  const buy = table.locator('.nj-shop [data-strong]:enabled').first()
+  await press(mobile, buy)
+  await page.keyboard.press('Escape')
+  await table.locator('.nj-buy').waitFor({ state: 'detached' })
+  await press(mobile, buy)
+  await press(mobile, table.locator('.nj-buy [data-strong]'))
+  assert.equal((await cosmetics()).ownedSkins.length, 1)
+  await press(mobile, table.locator('.nj-shop button:enabled:not([data-strong])').first())
+  assert.equal((await cosmetics()).skin, (await cosmetics()).ownedSkins[0])
+}
+
 async function rooms(page, mobile, en) {
   const enter = (scene, type) => page.evaluate(([scene, type]) => {
     const { world, battle } = window.nova, { playerPos: { x, y }, grid } = world.getState(), key = x + ',' + y
@@ -562,7 +638,7 @@ async function rooms(page, mobile, en) {
       assert.equal(await sheet(page).locator('.ne-body').count(), 0, 'the body leaves room for the sale')
       const before = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
       await press(mobile, sheet(page).locator('.ne-bag button').first())
-      await press(mobile, sheet(page).locator('.ne-sale [data-strong]'))
+      await press(mobile, sheet(page).locator('.ng-bar [data-strong]'))
       await sheet(page).locator('.ii-interior').waitFor()
       const after = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
       assert(after[0] === before[0] - 1 && after[1] > before[1], 'the sale pays')

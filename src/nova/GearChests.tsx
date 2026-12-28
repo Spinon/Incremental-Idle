@@ -69,7 +69,7 @@ function Opening({ chest, seconds, en }: { chest: TreasureChest; seconds: number
       <div>
         <b>{chestName(chest, en)}</b>
         <span>{en ? `${time(Math.max(0, Math.ceil(seconds - elapsed)))} left` : `Faltam ${time(Math.max(0, Math.ceil(seconds - elapsed)))}`}</span>
-        <i className="ne-meter"><i style={{ width: `${Math.min(100, 100 * elapsed / seconds)}%` }} /></i>
+        <i className="nv-meter"><i style={{ width: `${Math.min(100, 100 * elapsed / seconds)}%` }} /></i>
       </div>
       <button type="button" className="ng-button" onClick={cancel}>{en ? 'Cancel' : 'Cancelar'}</button>
     </div>

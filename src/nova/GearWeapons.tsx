@@ -101,7 +101,7 @@ export default function GearWeapons({ en, first }: { en: boolean; first?: Weapon
           }}>
             <Picture name={key} />
             <span><b>{name(key, en)}</b><small>T{weapon.tier}, {level(weapon.level, en)}/{weapon.maxLevel}</small></span>
-            <i className="ne-meter"><i style={{ width: `${100 * Math.min(1, share)}%` }} /></i>
+            <i className="nv-meter"><i style={{ width: `${100 * Math.min(1, share)}%` }} /></i>
             {place(key) && <em>{place(key)}</em>}
           </button>
         )

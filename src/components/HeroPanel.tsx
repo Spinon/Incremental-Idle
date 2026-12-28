@@ -7,6 +7,8 @@ import { useHeroStore } from '../store/heroStore'
 import { useMapStore } from '../store/mapStore'
 import { ACHIEVEMENTS } from '../data/achievements'
 import { useSettingsStore } from '../store/settingsStore'
+import { useUIStore } from '../store/uiStore'
+import { NOVA } from '../lib/nova'
 import type { Attributes } from '../types/hero'
 import HeroAttributes, { HeroPresets } from './HeroAttributes'
 import './HeroPanel.css'
@@ -50,12 +52,20 @@ export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
     return en ? `Refund ${label} for ${cost} gold` : `Recuperar ponto de ${label} por ${cost} de ouro`
   }
 
+  function openTitles() {
+    const ui = useUIStore.getState()
+    ui.setActiveTab('achievements')
+    ui.setAchievementView('titles')
+  }
+
   const identity = (
     <div className="ih-identity">
       <span className="ih-portrait" aria-hidden="true" />
       <div>
         <h2 title={name}>{name}</h2>
-        {title && <strong className="ih-title" title={title}>{title}</strong>}
+        {__UI_NOVA__ && NOVA
+          ? <button type="button" className="ih-title" onClick={openTitles}>{title ?? (en ? 'No title' : 'Sem título')}</button>
+          : title && <strong className="ih-title" title={title}>{title}</strong>}
         <span>{t.level} {level}</span>
         <span className="ih-gold"><Coins />{number(gold)}</span>
       </div>

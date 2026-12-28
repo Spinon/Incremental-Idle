@@ -227,7 +227,7 @@ function SaleBar({ en, bag, marked }: { en: boolean; bag: Item[]; marked: string
   const total = items.reduce((sum, item) => sum + sellPrice(item), 0)
   const back = () => useUIStore.getState().setActiveTab('battle')
   return (
-    <div className="ne-sale">
+    <div className="ng-bar">
       <p role="status">{!count ? (en ? 'Tap items to mark them.' : 'Toque nas peças para marcar.')
         : en ? `${count} ${count === 1 ? 'item' : 'items'} marked` : `${count} ${count === 1 ? 'peça marcada' : 'peças marcadas'}`}</p>
       <button type="button" className="ng-button" onClick={() => { useInventoryStore.getState().setSellMode(false); back() }}>
