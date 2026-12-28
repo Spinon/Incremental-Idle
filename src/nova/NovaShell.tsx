@@ -12,6 +12,7 @@ import { usePartyStore } from '../store/partyStore'
 import { useQuestStore } from '../store/questStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useUIStore, type AppTab } from '../store/uiStore'
+import { mapLink } from './mapLink'
 import NovaBelt from './NovaBelt'
 import NovaRoom from './NovaRoom'
 import NovaStage from './NovaStage'
@@ -62,14 +63,18 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     if (useUIStore.getState().activeTab === 'battle') setTab('map')
   }, [setTab])
 
-  // A room takes the table from the hero sheet, as it took the battle tab, and going home
-  // from the map opens the house. Any other object stays open; the stage leads back.
+  // A room takes the table from the map, unless a tile is in hand, and from the room before it.
+  // Any other object stays open; the stage leads into the room.
   const inRoom = scene !== 'map'
   const [roomOpen, setRoomOpen] = useState(inRoom)
-  useEffect(() => {
+  const wasOpen = useRef(roomOpen)
+  wasOpen.current = roomOpen
+  useLayoutEffect(() => {
     const open = useUIStore.getState().activeTab
-    setRoomOpen(inRoom && (open === 'battle' || (scene === 'home' && open === 'map')))
-  }, [inRoom, scene, interiorKey])
+    setRoomOpen(was => inRoom && (was || (open === 'map' && !mapLink.holding)))
+    // The room was opened through the battle tab, so the way out is the map.
+    if (!inRoom && wasOpen.current && open === 'battle') setTab('map')
+  }, [inRoom, scene, interiorKey, setTab])
   // Links from notices and from inside the panels change the tab directly.
   useEffect(() => useUIStore.subscribe((now, before) => {
     if (now.tabRequests === before.tabRequests) return

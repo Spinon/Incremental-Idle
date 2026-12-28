@@ -7,7 +7,7 @@ import { useUIStore } from '../store/uiStore'
 import type { Quest, QuestObjective, QuestRewards } from '../types/quest'
 import { level, number } from './gearText'
 import { Meter, Note } from './JournalParts'
-import { mapTarget } from './mapTarget'
+import { mapLink } from './mapLink'
 import { pictureStyle } from './pictures'
 
 const placeOf = (goal: QuestObjective) => goal.type === 'collection' ? null
@@ -55,7 +55,7 @@ function QuestEntry({ quest, en }: { quest: Quest; en: boolean }) {
 
   function showOnMap() {
     if (away || inDungeon) return setRefused(true)
-    mapTarget.at = at
+    mapLink.at = at
     useUIStore.getState().setActiveTab('map')
   }
 

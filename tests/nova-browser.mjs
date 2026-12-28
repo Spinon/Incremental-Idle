@@ -619,41 +619,96 @@ async function rooms(page, mobile, en) {
     world.setState({ scene: 'map' })
     world.setState({ scene, grid: { ...grid, [key]: { ...grid[key], explored: true, content: { type } } } })
   }, [scene, type])
+  const tab = id => page.evaluate(id => window.nova.ui.getState().setActiveTab(id), id)
+  const wealth = () => page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
+  const back = page.locator('.nv-strip [data-back]')
+  await page.evaluate(() => window.nova.hero.setState({ gold: 1e6 }))
   for (const [scene, type, pt, name] of [['market', 'market', 'Mercado', 'Market'], ['tileMarket', 'tileMarket', 'Mercado de peças', 'Tile market'],
     ['tower', 'blueTower', 'Torre Azul', 'Blue Tower'], ['redTower', 'redTower', 'Torre Vermelha', 'Red Tower'],
     ['whiteTower', 'whiteTower', 'Torre Branca', 'White Tower'], ['home', 'empty', 'Casa', 'Home']]) {
     await press(mobile, object(page, 'party'))
     await enter(scene, type)
     assert.equal(await page.locator('.nv-place h1').textContent(), en ? name : pt)
-    await page.locator('#nv-room .ii-view img').waitFor()
+    assert(await page.locator('.nv-room img').evaluate(async img => { await img.decode(); return img.naturalWidth > 0 }), scene + ' has its picture')
     // The open object stays; the stage leads into the room.
     await sheet(page).locator('.np-slots').waitFor()
-    await press(mobile, page.locator('.nv-place button'))
-    await sheet(page).locator('.ii-interior button').first().waitFor()
+    await press(mobile, back)
+    await sheet(page).locator('.nr-actions button').first().waitFor()
+    assert.equal(await back.count(), 0, 'the way in goes away')
     assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, scene + ' overflows its table')
+    const [strip, stage] = [await box(page.locator('.nv-strip')), await box(page.locator('.nv-stage'))]
+    assert(strip.left >= stage.left && strip.right <= stage.right, 'the way out fits the stage')
+    // The way out is always in sight.
+    const [actions, table] = [await box(sheet(page).locator('.nr-actions button').last()), await box(sheet(page))]
+    assert(actions.bottom <= table.bottom + 1 && actions.top >= table.top, scene + ' hides its actions')
+
     if (scene === 'market') {
+      const offers = sheet(page).locator('.nr-offer')
+      assert(await offers.count() >= 4, 'supplies, gear and arcane resources')
+      const [, gold] = await wealth()
+      await press(mobile, offers.first().locator('button'))
+      await offers.first().getByRole('button', { name: en ? 'Bought' : 'Comprado' }).waitFor()
+      assert((await wealth())[1] < gold, 'the purchase is paid')
       // Selling happens in the bag and leads back to the market.
       await press(mobile, sheet(page).getByRole('button', { name: en ? 'Sell items' : 'Vender itens' }))
       await sheet(page).locator('.ne').waitFor()
       assert.equal(await sheet(page).locator('.ne-body').count(), 0, 'the body leaves room for the sale')
-      const before = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
+      const before = await wealth()
       await press(mobile, sheet(page).locator('.ne-bag button').first())
       await press(mobile, sheet(page).locator('.ng-bar [data-strong]'))
-      await sheet(page).locator('.ii-interior').waitFor()
-      const after = await page.evaluate(() => [window.nova.bag.getState().inventory.length, window.nova.hero.getState().gold])
+      await sheet(page).locator('.nr').waitFor()
+      const after = await wealth()
       assert(after[0] === before[0] - 1 && after[1] > before[1], 'the sale pays')
+    }
+    if (scene === 'tileMarket') {
+      const deck = () => page.evaluate(() => window.nova.world.getState().deck.length)
+      const before = await deck()
+      await press(mobile, sheet(page).locator('.nr-offer button').first())
+      await page.waitForFunction(count => window.nova.world.getState().deck.length === count, before + 1)
+      assert(await sheet(page).locator('.nr-deck').textContent().then(text => text.includes(`${before + 1}/`)), 'the deck counts the tile')
     }
     if (scene === 'tower') {
       // The map may be the object under the room; asking for it still uncovers it.
-      await page.evaluate(() => window.nova.ui.getState().setActiveTab('map'))
-      await press(mobile, page.locator('.nv-place button'))
-      await sheet(page).locator('.ii-interior').waitFor()
-      await page.evaluate(() => window.nova.ui.getState().setActiveTab('map'))
+      await tab('map')
+      await press(mobile, back)
+      await sheet(page).locator('.nr').waitFor()
+      await tab('map')
       await sheet(page).locator('.ii-map-viewport').waitFor()
+      // With another tower, the map chooses it, and giving up leads back to the tower.
+      await page.evaluate(() => {
+        const { world } = window.nova, { playerPos: { x, y }, grid } = world.getState()
+        world.setState({ grid: { ...grid, [`${x + 6},${y}`]: { ...grid[`${x},${y}`], id: 'far-tower', x: x + 6 } } })
+      })
+      await press(mobile, back)
+      await press(mobile, sheet(page).getByRole('button', { name: en ? 'Choose tower' : 'Escolher torre' }))
+      await sheet(page).locator('.ii-map-viewport').waitFor()
+      await press(mobile, sheet(page).getByRole('button', { name: en ? 'Cancel' : 'Cancelar' }).first())
+      await sheet(page).locator('.nr').waitFor()
     }
   }
-  await press(mobile, sheet(page).getByRole('button', { name: en ? /map/i : /mapa/i }).first())
+  await press(mobile, sheet(page).getByRole('button', { name: en ? 'Return to map' : 'Voltar ao mapa' }))
   assert.equal(await page.evaluate(() => window.nova.world.getState().scene), 'map')
+
+  // From the map a room takes the table, and leaving uncovers the map again.
+  await press(mobile, object(page, 'map'))
+  await enter('redTowerVictory', 'redTower')
+  await sheet(page).locator('.nr[data-scene=redTowerVictory] .nr-actions button').click()
+  await sheet(page).locator('.ii-map-viewport').waitFor()
+
+  // A lost journey tells who won and how, and starts the next one.
+  await page.evaluate(() => {
+    const { battle, world, hero } = window.nova
+    battle.getState().startBattle({ level: 60, monsterType: 'wolf', monsterRarity: 'rare' })
+    battle.setState({ log: [{ attacker: hero.getState().name, defender: 'Lobo', dmg: 12, isCrit: true }] })
+    battle.getState().captureDefeat(1, 4)
+    world.getState().handleDefeat()
+  })
+  await sheet(page).getByRole('heading', { name: en ? 'Defeated' : 'Derrota' }).waitFor()
+  assert.match(await sheet(page).locator('.nr-lead').textContent(), en ? /Wolf.*level 60/ : /Lobo.*nível 60/)
+  assert.equal(await sheet(page).locator('.nr-box li').count(), 1)
+  await sheet(page).locator('.nr-actions button').click()
+  await page.waitForFunction(() => { const s = window.nova.world.getState(); return s.scene === 'map' && !s.defeatPending })
+  await sheet(page).locator('.ii-map-viewport').waitFor()
 }
 
 async function trial(page, mobile, en) {
@@ -665,6 +720,12 @@ async function trial(page, mobile, en) {
   })
   await press(mobile, page.getByTestId('guardian-trial').getByRole('button', { name: en ? 'Defend' : 'Defender' }))
   await page.locator('.gt-target').first().waitFor()
+  const [dialog, stage] = [await box(page.getByTestId('guardian-trial')), await box(page.locator('.nv-stage'))]
+  for (const side of ['left', 'right', 'top', 'bottom']) assert(Math.abs(dialog[side] - stage[side]) <= 1, 'the trial covers the stage')
+  for (const target of await page.locator('.gt-target').all()) {
+    const { left, right, top, bottom, width } = await box(target)
+    assert(width >= 80 && left >= stage.left && right <= stage.right && top >= stage.top && bottom <= stage.bottom, 'the target is in reach')
+  }
 }
 
 function innerWidth(page) { return page.viewportSize().width }

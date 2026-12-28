@@ -20,7 +20,8 @@ import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import DragGhost from './DragGhost'
 import { NOVA } from '../../lib/nova'
-import { mapTarget } from '../../nova/mapTarget'
+import FarPlace from '../../nova/FarPlace'
+import { mapLink } from '../../nova/mapLink'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
@@ -58,11 +59,11 @@ export default function MapSection() {
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
   // The journal opens the map on the place of a quest.
-  const asked = __UI_NOVA__ && NOVA ? mapTarget.at : null
+  const asked = __UI_NOVA__ && NOVA ? mapLink.at : null
   const [cameraPos,   setCameraPos]   = useState(asked ?? { x: 0, y: 0 })
   const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(asked)
   const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>(asked ? 'free' : 'follow')
-  useEffect(() => { if (__UI_NOVA__) mapTarget.at = null }, [])
+  useEffect(() => { if (__UI_NOVA__) mapLink.at = null }, [])
   const [followInterrupted, setFollowInterrupted] = useState(false)
   const [followResumeStartedAt, setFollowResumeStartedAt] = useState<number | null>(null)
   const [followResumeProgress, setFollowResumeProgress] = useState(0)
@@ -175,6 +176,12 @@ export default function MapSection() {
     setFollowResumeStartedAt(null)
     setFollowResumeProgress(0)
   }
+
+  useEffect(() => {
+    if (!__UI_NOVA__) return
+    mapLink.holding = !!(draggingId || selectedDeckId || pendingNormalizeId)
+    return () => { mapLink.holding = false }
+  }, [draggingId, selectedDeckId, pendingNormalizeId])
 
   function handleCameraModeToggle() {
     if (isFollowActive) switchToFreeCamera()
@@ -346,6 +353,8 @@ export default function MapSection() {
     useMapStore.getState().holdBlueTower()
     setTeleportSelecting(false)
     setTeleportOrigin(null)
+    // The choice started in the tower, so giving up leads back there.
+    if (__UI_NOVA__ && NOVA) useUIStore.getState().setActiveTab('battle')
     const origin = teleportOrigin ?? { x: playerPos.x, y: playerPos.y }
     setSelectedPos(origin)
     setCameraPos(origin)
@@ -835,6 +844,13 @@ function ActiveTileInfoPanel({
     : isUnexplored
       ? (isEn ? 'This tower connects to the others, but this one is still dormant.' : 'Esta torre se conecta com as outras, esta ainda está adormecida.')
       : (isEn ? 'This tower connects to the others. Its windows glow.' : 'Esta torre se conecta com as outras, Suas janelas brilham.')
+
+  if (__UI_NOVA__ && NOVA && isBlocked) {
+    const note = isBlueTower ? blueTowerDescription
+      : content?.type === 'redTower' ? (isEn ? 'A red tower in the distance.' : 'Uma torre vermelha à distância.')
+      : content?.type === 'whiteTower' ? (isEn ? 'A white tower. It leads to another land.' : 'Uma torre branca. Ela leva a outra terra.') : ''
+    return <FarPlace pos={pos} name={content ? contentLabel : null} note={note} en={isEn} />
+  }
 
   return (
     <div>

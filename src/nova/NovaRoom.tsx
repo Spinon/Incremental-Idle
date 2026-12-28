@@ -1,31 +1,26 @@
-import { lazy } from 'react'
-import TabBoundary from '../components/TabBoundary'
-import HouseInterior from '../components/HouseInterior'
-import MarketInterior from '../components/MarketInterior'
-import TowerInterior from '../components/TowerInterior'
-import RedTowerInterior from '../components/RedTowerInterior'
-import RedTowerBlockedTransition from '../components/RedTowerBlockedTransition'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
+import { useUIStore } from '../store/uiStore'
+import RoomHome from './RoomHome'
+import { RoomMarket, RoomTileMarket } from './RoomMarkets'
+import { RoomBlueTower, RoomRedTower, RoomSealed, RoomVictory, RoomWhiteTower } from './RoomTowers'
+import './grimoire.css'
+import './rooms.css'
 
-const WhiteTowerInterior = lazy(() => import('../components/WhiteTowerInterior'))
-const TileMarketInterior = lazy(() => import('../components/TileMarketInterior'))
-const RedTowerVictory = lazy(() => import('../components/RedTowerVictory'))
+const ROOMS = {
+  home: RoomHome, market: RoomMarket, tileMarket: RoomTileMarket, tower: RoomBlueTower, whiteTower: RoomWhiteTower,
+  redTower: RoomRedTower, redTowerVictory: RoomVictory, redTowerBlocked: RoomSealed,
+}
 
-/** The choices of the current room. Its picture goes to the stage. */
+/** The choices of the current room. Its picture is on the stage, and touching the sheet holds the way out. */
 export default function NovaRoom({ interiorKey }: { interiorKey: string | null }) {
   const scene = useMapStore(s => s.scene)
   const en = useSettingsStore(s => s.lang === 'en')
+  if (scene === 'map') return null
+  const Room = ROOMS[scene], hold = useUIStore.getState().pauseSceneAuto
   return (
-    <TabBoundary isEn={en}>
-      {scene === 'home' && <HouseInterior />}
-      {scene === 'market' && <MarketInterior key={interiorKey} />}
-      {scene === 'tileMarket' && <TileMarketInterior key={interiorKey} />}
-      {scene === 'tower' && <TowerInterior key={interiorKey} />}
-      {scene === 'whiteTower' && <WhiteTowerInterior key={interiorKey} />}
-      {scene === 'redTower' && <RedTowerInterior key={interiorKey} />}
-      {scene === 'redTowerVictory' && <RedTowerVictory />}
-      {scene === 'redTowerBlocked' && <RedTowerBlockedTransition />}
-    </TabBoundary>
+    <section className="ng nr" data-scene={scene} onPointerDown={hold} onFocus={hold} onWheel={hold}>
+      <Room key={interiorKey} en={en} />
+    </section>
   )
 }

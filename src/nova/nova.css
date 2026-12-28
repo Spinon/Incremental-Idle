@@ -58,18 +58,17 @@
 }
 .nv-scenery[data-walking=true] { transition: background-position var(--walk-ms) linear }
 .nv-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated }
-.nv-stage[data-room=true] .nv-scenery { filter: brightness(.35) }
-#nv-room .ii-view { position: absolute; inset: 0 }
-#nv-room .ii-view img { width: 100%; height: 100%; position: absolute; object-fit: cover; object-position: center 45% }
-#nv-room .ii-view::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0c0806b0, transparent 34%, transparent 80%, #0c080680) }
-#nv-room .ii-view h2 { display: none }
+[data-ui-biome] .nv-stage[data-dungeon=true] .nv-scenery { --size: calc(256px * var(--scenery)) calc(256px * var(--scenery)); background: url(./art/masmorra.png) calc(50% - var(--walked)) 100% / var(--size) repeat-x }
+.nv-room { position: absolute; inset: 0 }
+.nv-room img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45% }
+.nv-room:is([data-scene=market], [data-scene=tileMarket]) img { object-position: 50% 100% }
+.nv-room[data-scene=home] img { object-position: 50% 62% }
+.nv-room::after { content: ''; position: absolute; inset: 0 0 auto; height: 130px; background: linear-gradient(#0c0806b0, transparent) }
 
 /* ---------- Place, gear and history ---------- */
 .nv-place { position: absolute; z-index: 3; left: 24px; top: 12px; display: grid; justify-items: start; gap: 2px; pointer-events: none }
 .nv-place h1 { font: 400 48px/.95 var(--ii-heading) }
 .nv-place p { font: 20px/1.2 var(--nv-pixel) }
-.nv-place button { pointer-events: auto; margin-top: 8px; text-shadow: none }
-.nv-clock { display: flex; align-items: center; gap: 6px; color: var(--nv-sun) }
 .nv-button {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px 8px;
   font: 20px/1 var(--nv-pixel); color: var(--nv-button-text); background: var(--nv-button);
@@ -165,6 +164,12 @@
 .nv-pace [data-best=true]::before { content: ''; position: absolute; top: 3px; left: calc(50% - 9px); width: 18px; height: 4px; background: var(--nv-sun) }
 .nv-pace .nv-skip { display: flex; align-items: center; gap: 6px; padding: 0 14px }
 .nv-pace .nv-skip b { font-weight: 400; color: var(--nv-sun) }
+/* In a room, the way out takes the place of the speeds. */
+.nv-strip { position: absolute; z-index: 4; left: 50%; bottom: 18px; translate: -50% 0; display: flex; align-items: center; max-width: calc(100% - 16px); height: 52px; white-space: nowrap; background: #1a0f0cd9; clip-path: var(--nv-corners); font: 21px/1 var(--nv-pixel); font-variant-numeric: tabular-nums }
+.nv-strip > span { min-width: 212px; padding: 0 16px 3px; text-align: center }
+.nv-strip button { height: 100%; min-width: 50px; display: grid; place-content: center; box-shadow: inset -2px 0 0 #fff6dc33 }
+.nv-strip button[data-back] { padding: 0 16px 3px; color: var(--nv-ink); background: var(--nv-sun); box-shadow: none }
+.nv-strip i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--nv-sun); pointer-events: none }
 .nv-pace .nv-skip i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--nv-sun) }
 
 /* ---------- Post ---------- */
@@ -270,16 +275,14 @@
 .nv-hint { position: absolute; z-index: 60; left: 50%; bottom: 200px; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; background: var(--nv-ink); color: var(--nv-paper); font-size: 17px; white-space: pre-line; clip-path: var(--nv-corners); pointer-events: none }
 
 /* Current panels, in the material of the biome */
-.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-interior, .ih-sheet) { font-size: 15px }
-.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-interior) { border-radius: 0; border: 0; box-shadow: none; background: transparent }
+.nv-sheet :is(.ii-gear, .ii-spellbook, .ih-sheet) { font-size: 15px }
+.nv-sheet :is(.ii-gear, .ii-spellbook) { border-radius: 0; border: 0; box-shadow: none; background: transparent }
 .nv-sheet .ii-gear .gear-nav { border-radius: 0 }
-.nv-sheet .ii-interior .ii-room { display: block; min-height: 0 }
-.nv-sheet .ii-interior .ii-room-content { padding: 0; gap: 12px }
 .nv-sheet .sb-bar { top: -16px }
 .nv-sheet h2, .nv-sheet h3 { font-weight: 400 !important; font-variant: normal !important }
 
-.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-interior, #hero-panel) { --inset: color-mix(in srgb, var(--ii-panel), var(--ii-bg)); --sb-base: transparent }
-.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-interior, #hero-panel) :is(button, select, input, article, section, header, .sb-word, .sb-scene, .gear-detail, .gear-scene) { border-radius: 0 }
+.nv-sheet :is(.ii-gear, .ii-spellbook, #hero-panel) { --inset: color-mix(in srgb, var(--ii-panel), var(--ii-bg)); --sb-base: transparent }
+.nv-sheet :is(.ii-gear, .ii-spellbook, #hero-panel) :is(button, select, input, article, section, header, .sb-word, .sb-scene, .gear-detail, .gear-scene) { border-radius: 0 }
 .nv-sheet :is(button, select) { font-family: 'Jersey 20 Panel', var(--nv-pixel) !important; font-weight: 400 !important }
 .nv-sheet button :is(b, strong, span) { font-weight: 400 }
 .nv-sheet .ii-gear .gear-primary:not(:disabled) { color: var(--nv-on-gold); background: var(--ii-gold); border-color: var(--ii-gold); box-shadow: inset 0 -4px 0 #0003 }
@@ -317,8 +320,28 @@
 .nv .ii-mini-dock .mini-history { display: none }
 .nv #mini-battle-player { max-height: 56dvh }
 .nv .ii-notifications { position: absolute; grid-area: stage; z-index: 25; left: 20px; right: auto; top: 96px; bottom: auto; flex-direction: column; max-height: none }
-.nv-stage[data-room=true] ~ .ii-notifications { top: 184px }
 .nv .ii-notifications > div > div { border-radius: 0 }
+
+/* ---------- Guardian trial: the stage belongs to the guardian ---------- */
+.nv:has(.gt-dialog) .nv-stage > :not(.nv-scenery, .nv-motes), .nv:has(.gt-dialog) .ii-notifications { visibility: hidden }
+.nv dialog.gt-dialog { position: fixed; inset: 0 auto auto 0; width: var(--stage-w); height: var(--stage-h); max-width: none; max-height: none; margin: 0; padding: 18px 20px; border: 0; border-radius: 0; overflow: hidden; color: #fff6dc; background: radial-gradient(circle at 50% 70%, #0b121a66, #070a12e6 75%); text-shadow: 2px 0 #1a0f0c, -2px 0 #1a0f0c, 0 2px #1a0f0c, 0 -2px #1a0f0c }
+.nv dialog.gt-dialog::backdrop { background: linear-gradient(#0000, #0000) 0 0 / var(--stage-w) var(--stage-h) no-repeat, #0a0605a6 }
+.nv .gt-dialog :is(h2, p) { position: relative; z-index: 1 }
+.nv .gt-dialog h2 { font: 400 46px/.95 var(--ii-heading); color: #ffe08a }
+.nv .gt-dialog p { max-width: 34em; margin: 10px auto 0; font: 20px/1.3 var(--nv-text) }
+.nv .gt-dialog p:has(+ .gt-stage > :is(.gt-target, .gt-guardian:last-child)) { display: none }
+.nv .gt-stage { position: absolute; inset: 0; height: auto; border-radius: 0; background: none }
+.nv .gt-guardian { bottom: 44px; width: min(512px, 62%, calc(var(--stage-h) * .72)); image-rendering: pixelated }
+.nv .gt-target { width: 96px }
+.nv .gt-start { bottom: 46px; min-width: 200px; min-height: 56px; padding: 0 24px 4px; font: 400 28px/1 var(--nv-pixel); color: var(--nv-ink); background: var(--nv-sun); border: 0; border-radius: 0; box-shadow: inset 0 -5px 0 #0003; clip-path: var(--nv-corners); text-shadow: none }
+.nv .gt-time { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 16px; height: 14px; margin: 0; padding: 3px; background: var(--nv-ink); border-radius: 0 }
+.nv .gt-time div { background: var(--nv-sun) }
+
+/* ---------- A place with no tile yet ---------- */
+.nv-far { display: grid; gap: 3px }
+.nv-far b { font: 400 22px/1.1 var(--nv-pixel); color: var(--ii-gold) }
+.nv-far span { font: 18px/1.2 var(--nv-pixel) }
+.nv-far p { font-size: 16px; line-height: 1.3; color: var(--ii-muted) }
 
 /* ---------- Phone: stage, belt, table and post in a column ---------- */
 @media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
@@ -340,6 +363,17 @@
   .nv-pace button.nv-pace-history { display: grid; min-width: 46px; box-shadow: inset 2px 0 0 #fff6dc33 }
   .nv-history, .nv-history:not([data-view=battle]) { inset: 0; z-index: 7; width: auto; max-width: none; height: auto; max-height: none; clip-path: none; background: #1a0f0cf5 }
   .nv-pace { bottom: 10px }
+  .nv dialog.gt-dialog { padding: 10px 12px }
+  .nv .gt-dialog h2 { font-size: 27px }
+  .nv .gt-dialog p { margin-top: 4px; font-size: 16px; line-height: 1.2 }
+  .nv .gt-target { width: 80px }
+  .nv .gt-start { bottom: 30px; min-height: 48px; font-size: 24px }
+  .nv .gt-time { left: 12px; right: 12px; bottom: 10px; height: 12px }
+  .nv .gt-guardian { bottom: 24px }
+  .nv-strip { bottom: 10px; height: 46px; font-size: 18px }
+  .nv-strip > span { min-width: 178px; padding-inline: 10px }
+  .nv-strip button[data-back] { padding-inline: 11px }
+  .nv-stage[data-room=true] .nv-history-open { display: block; top: 52px; right: 6px; min-height: 40px; font-size: 18px }
   .nv-pace button { height: 40px; min-width: 30px }
   .nv-pace .nv-speed { min-width: 46px }
   .nv-pace .nv-skip { padding: 0 9px }
@@ -374,7 +408,7 @@
   .nv-sheet #hero-panel .ih-banner { padding-bottom: 4px; gap: 8px }
   .nv-sheet #hero-panel .ih-banner .ih-summary { width: 56% }
   .nv-sheet #hero-panel .ih-summary strong { font-size: 20px }
-  .nv .ii-notifications, .nv-stage[data-room=true] ~ .ii-notifications { left: 6px; right: 100px; top: 6px }
+  .nv .ii-notifications { left: 6px; right: 100px; top: 6px }
   .nv .ii-notifications .w-72 { width: 100% }
   .nv .ii-notifications .ii-notice-content { padding: 9px 10px 8px }
   .nv .ii-notifications .ii-notice-actions { margin-top: 5px }
@@ -393,6 +427,17 @@
   .nv-history-open { top: 52px; right: 6px; min-height: 36px }
   .nv-history, .nv-history:not([data-view=battle]) { inset: 0; z-index: 7; width: auto; max-width: none; height: auto; max-height: none }
   .nv-pace { bottom: 10px }
+  .nv dialog.gt-dialog { padding: 10px 12px }
+  .nv .gt-dialog h2 { font-size: 27px }
+  .nv .gt-dialog p { margin-top: 4px; font-size: 16px; line-height: 1.2 }
+  .nv .gt-target { width: 80px }
+  .nv .gt-start { bottom: 30px; min-height: 48px; font-size: 24px }
+  .nv .gt-time { left: 12px; right: 12px; bottom: 10px; height: 12px }
+  .nv .gt-guardian { bottom: 24px }
+  .nv-strip { bottom: 10px; height: 46px; font-size: 18px }
+  .nv-strip > span { min-width: 178px; padding-inline: 10px }
+  .nv-strip button[data-back] { padding-inline: 11px }
+  .nv-stage[data-room=true] .nv-history-open { display: block; top: 52px; right: 6px; min-height: 40px; font-size: 18px }
   .nv-pace button { height: 40px; min-width: 26px }
   .nv-pace .nv-speed { min-width: 40px }
   .nv-plate { font-size: 18px; width: 110px }
@@ -544,7 +589,7 @@
   .nv-sheet #hero-panel .ih-body[data-stats=true] .ih-allocation, .nv-sheet #hero-panel .ih-body[data-stats=false] .ih-stats { display: none }
   .nv-sheet #hero-panel .ih-presets { grid-template-columns: 1fr 1fr }
   .nv-belt .ii-slots .ii-auto-open { flex-direction: column; font-size: 14px }
-  .nv .ii-notifications, .nv-stage[data-room=true] ~ .ii-notifications { left: 8px; top: 6px }
+  .nv .ii-notifications { left: 8px; top: 6px }
   .nv .ii-notifications .ii-notice-content { padding: 9px 10px 8px }
 }
 @media (max-width: 380px), (max-height: 550px) { .nv-belt .ii-glyph .nv-item { --t: 1 } }

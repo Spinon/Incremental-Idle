@@ -1,5 +1,5 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Clock, DoorOpen, Pause, Play, ScrollText, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, ScrollText, X } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
 import UnitSprite from '../components/UnitSprite'
 import { EnemyEffects, HeroEffects } from '../components/battle/BattleEffects'
@@ -14,9 +14,9 @@ import { ATTACK_MS } from '../modules/fight/clock'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useSpellStore } from '../store/spellStore'
-import { useUIStore } from '../store/uiStore'
 import NovaMotes from './NovaMotes'
 import Person from './Person'
+import { RoomPicture, RoomStrip } from './RoomStage'
 
 const DeathLogPanel = lazy(() => import('../components/DeathLogPanel'))
 const EnemyStatsPanel = lazy(() => import('../components/EnemyStatsPanel'))
@@ -64,6 +64,10 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
     const measure = () => {
       const { clientWidth: w, clientHeight: h } = el
       setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, 1.6), scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
+      // The guardian trial is a dialog, outside the stage it has to cover.
+      const root = document.documentElement.style
+      root.setProperty('--stage-w', `${w}px`)
+      root.setProperty('--stage-h', `${h}px`)
     }
     measure()
     if (el.clientWidth >= 560 && el.clientHeight >= 560) setHistory('battle')
@@ -107,21 +111,17 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
   )
 
   return (
-    <section ref={stage} id="battle-panel" className="nv-stage" data-room={inRoom} aria-label={en ? 'Battle' : 'Batalha'} style={{
+    <section ref={stage} id="battle-panel" className="nv-stage" data-room={inRoom} data-dungeon={dungeon} aria-label={en ? 'Battle' : 'Batalha'} style={{
       '--unit': size.unit, '--scenery': size.scenery, '--walked': `${walked * 170}px`, '--walk-ms': `${VICTORY_MS / speed}ms`,
     } as CSSProperties}>
       <div className="nv-scenery" data-walking={walking} />
-      {!inRoom && <NovaMotes biome={biome} moving={motion && store.speed > 0} />}
-      <div id="nv-room" />
+      {!inRoom && !dungeon && <NovaMotes biome={biome} moving={motion && store.speed > 0} />}
+      <RoomPicture />
 
       <header className="nv-place">
         <h1>{inRoom ? ROOMS[scene]?.[en ? 1 : 0] : BIOME_INFO[biome].arena[lang]}</h1>
-        <p>{inRoom ? BIOME_INFO[biome].arena[lang] : dungeon ? (en ? 'Dungeon' : 'Masmorra')
+        <p>{dungeon ? (en ? 'Dungeon' : 'Masmorra')
           : biome === 'forest' ? (en ? 'First floor' : 'Primeiro andar') : (en ? 'Second floor' : 'Segundo andar')}</p>
-        {inRoom && <RoomClock en={en} />}
-        {inRoom && !roomOpen && (
-          <button type="button" className="nv-button" onClick={onRoom}><DoorOpen size={18} />{en ? 'See options' : 'Ver opções'}</button>
-        )}
       </header>
 
       {!inRoom && <div className="nv-ground">
@@ -188,19 +188,9 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
         </section>
       ) : historyButton('nv-history-open', en ? 'History' : 'Histórico')}
 
-      <Pace paused={paused} en={en}>{historyButton('nv-pace-history', <ScrollText size={20} />)}</Pace>
+      {inRoom ? <RoomStrip en={en} open={roomOpen} onRoom={onRoom} />
+        : <Pace paused={paused} en={en}>{historyButton('nv-pace-history', <ScrollText size={20} />)}</Pace>}
     </section>
-  )
-}
-
-function RoomClock({ en }: { en: boolean }) {
-  const { active, paused, elapsedMs, durationMs } = useUIStore(s => s.sceneAuto)
-  if (!active) return null
-  return (
-    <p className="nv-clock">
-      {paused ? <Pause size={16} /> : <Clock size={16} />}
-      {paused ? (en ? 'Countdown paused' : 'Contagem pausada') : `${Math.ceil(Math.max(0, durationMs - elapsedMs) / 1000)} s`}
-    </p>
   )
 }
 

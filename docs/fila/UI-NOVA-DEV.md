@@ -17,8 +17,11 @@ nova e ele aprovar. Sem merge nem deploy.
 - `src/nova/themes.css`: Floresta e Deserto. Tema escuro é a noite, claro é o dia.
 - `src/components/battle/` e `src/hooks/useSpeedControls.ts`: partes da batalha usadas
   pelas duas interfaces.
-- Um interior ocupa a mesa. Qualquer pedido de aba (`tabRequests`) o fecha.
-- `useGearDrag.ts` arrasta peças, consumíveis e baús. `equipItem` aceita o espaço do acessório.
+- Um interior ocupa a mesa. Qualquer pedido de aba (`tabRequests`) o fecha. Ele só abre
+  sozinho por cima do mapa, e nunca com uma peça na mão (`mapLink.ts`).
+- `RoomStage.tsx` desenha o lugar no palco e a contagem de saída; `Room*.tsx`, as escolhas na mesa.
+- A prova do Guardião é um `dialog` do tamanho do palco (`--stage-w` e `--stage-h`).
+- `useSheetDrag.ts` arrasta peças, consumíveis e baús. `equipItem` aceita o espaço do acessório.
 - `lastChest.ts` guarda o que o último baú deu e o que se perdeu, até a página fechar.
 - Segurar o dedo mostra o texto que aparece com o mouse em cima.
 
@@ -30,6 +33,6 @@ interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e 
 
 ## Falta
 
-- Desenho próprio para as telas (o Grimório, o Equipamento, o Grupo e o Diário já têm o deles, em `NovaGrimoire.tsx`, `NovaGear.tsx`, `NovaParty.tsx` e `NovaJournal.tsx`) que ainda usam o painel atual com as cores novas.
+- Desenho próprio para as telas (o Grimório, o Equipamento, o Grupo, o Diário e os lugares já têm o deles, em `NovaGrimoire.tsx`, `NovaGear.tsx`, `NovaParty.tsx`, `NovaJournal.tsx` e `Room*.tsx`) que ainda usam o painel atual com as cores novas.
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
 - Decisões de Lucas: mini player, claro e escuro como dia e noite, teclas dos atalhos.
