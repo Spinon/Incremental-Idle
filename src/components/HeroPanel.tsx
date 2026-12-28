@@ -15,7 +15,7 @@ const HeroStats = lazy(() => import('./HeroStats'))
 
 type Attribute = keyof Attributes
 
-export default function HeroPanel() {
+export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [showStats, setShowStats] = useState(false)
@@ -82,6 +82,32 @@ export default function HeroPanel() {
     {credits > 0 && (en ? 'Free · ' : 'Grátis · ')}{price}
   </strong></div>
 
+  const profile = <>
+    <div className="ih-banner">
+      {identity}
+      {summary}
+      {!sheet && <button type="button" aria-label={en ? 'Close' : 'Fechar'} onClick={() => dialog.current?.close()}><X /></button>}
+    </div>
+    <div className="ih-switch" role="group" aria-label={sheetLabel}>
+      <button type="button" aria-pressed={!showStats} onClick={() => setShowStats(false)}>{t.attributes}</button>
+      <button type="button" aria-pressed={showStats} onClick={() => setShowStats(true)}>{en ? 'Stats' : 'Estatísticas'}</button>
+    </div>
+    {(open || sheet) && (
+      <div className="ih-body" data-stats={showStats}>
+        <section className="ih-allocation">
+          <div className="ih-head"><h3>{t.attributes}</h3><strong role="status">{points}</strong></div>
+          {refundCost}
+          <div className="ih-rows"><HeroAttributes {...allocation} recovery={{ canPay, title: refundTitle }} /></div>
+          <HeroPresets free={free} />
+        </section>
+        <Suspense fallback={<span role="status">{en ? 'Loading…' : 'Carregando…'}</span>}>
+          <HeroStats stats={stats} sources={sources} en={en} level={level} attributes={attributes} number={number} />
+        </Suspense>
+      </div>
+    )}
+  </>
+  if (sheet) return <div id="hero-panel" className="ih-sheet" tabIndex={-1}>{profile}</div>
+
   return (
     <div id="hero-panel" tabIndex={-1}>
       <div className="ih-compact">
@@ -99,28 +125,7 @@ export default function HeroPanel() {
       </div>
 
       <dialog id="ii-hero-sheet" ref={dialog} aria-label={sheetLabel} onClose={() => setOpen(false)}>
-        <div className="ih-banner">
-          {identity}
-          {summary}
-          <button type="button" aria-label={en ? 'Close' : 'Fechar'} onClick={() => dialog.current?.close()}><X /></button>
-        </div>
-        <div className="ih-switch" role="group" aria-label={sheetLabel}>
-          <button type="button" aria-pressed={!showStats} onClick={() => setShowStats(false)}>{t.attributes}</button>
-          <button type="button" aria-pressed={showStats} onClick={() => setShowStats(true)}>{en ? 'Stats' : 'Estatísticas'}</button>
-        </div>
-        {open && (
-          <div className="ih-body" data-stats={showStats}>
-            <section className="ih-allocation">
-              <div className="ih-head"><h3>{t.attributes}</h3><strong role="status">{points}</strong></div>
-              {refundCost}
-              <div className="ih-rows"><HeroAttributes {...allocation} recovery={{ canPay, title: refundTitle }} /></div>
-              <HeroPresets free={free} />
-            </section>
-            <Suspense fallback={<span role="status">{en ? 'Loading…' : 'Carregando…'}</span>}>
-              <HeroStats stats={stats} sources={sources} en={en} level={level} attributes={attributes} number={number} />
-            </Suspense>
-          </div>
-        )}
+        {profile}
       </dialog>
     </div>
   )

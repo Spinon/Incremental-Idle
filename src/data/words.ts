@@ -8,7 +8,7 @@ export const ALL_WORDS: Word[] = [
   { id: 'ignis',   nameEn: 'Ignis',   namePt: 'Fogo',      rarity: 'common',   category: 'element', description: 'O elemento primordial da destruição' },
   { id: 'glacies', nameEn: 'Glacies', namePt: 'Gelo',      rarity: 'common',   category: 'element', description: 'O frio que paralisa e retarda' },
   { id: 'vitae',   nameEn: 'Vitae',   namePt: 'Vida',      rarity: 'common',   category: 'element', description: 'A essência que restaura e sustenta' },
-  { id: 'fulgur',  nameEn: 'Fulgur',  namePt: 'Relâmpago', rarity: 'common',   category: 'element', description: 'Energia que rasga o ar e acelera' },
+  { id: 'fulgur',  nameEn: 'Fulgur',  namePt: 'Raio', rarity: 'common',   category: 'element', description: 'Energia que rasga o ar e acelera' },
   // ── Common forms ─────────────────────────────────────────────────────────
   { id: 'sagitta', nameEn: 'Sagitta', namePt: 'Flecha',    rarity: 'common',   category: 'form',    description: 'Projétil certeiro e veloz' },
   { id: 'manus',   nameEn: 'Manus',   namePt: 'Mão',       rarity: 'common',   category: 'form',    description: 'Toque direto com o poder concentrado' },

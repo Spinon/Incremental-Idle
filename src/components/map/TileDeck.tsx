@@ -45,7 +45,7 @@ export default function TileDeck({
       </div>
 
       {/* Tile cards */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="ii-deck-pieces flex gap-2 flex-wrap">
         {deck.map(tile => (
           <TileCard
             key={tile.id}
@@ -61,7 +61,7 @@ export default function TileDeck({
         {Array.from({ length: maxDeck - deck.length }).map((_, i) => (
           <div
             key={`empty_${i}`}
-            className="w-[52px] h-[52px] rounded border border-[#9d8056]"
+            className="ii-deck-gap w-[52px] h-[52px] rounded border border-[#9d8056]"
           />
         ))}
       </div>
@@ -79,7 +79,11 @@ function TileCard({
 }: { dungeon: boolean; tile: MapTile; selected?: boolean; onDragStart(id: string): void; onDragEnd(): void; onSelect?(id: string): void }) {
   return (
     <div
-      onPointerDown={() => onDragStart(tile.id)}
+      onPointerDown={e => {
+        // A finger captures the piece it touches; let go, so the drop reaches the map.
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+        onDragStart(tile.id)
+      }}
       onPointerUp={onDragEnd}
       onPointerCancel={onDragEnd}
       onClick={() => onSelect?.(tile.id)}
@@ -87,7 +91,6 @@ function TileCard({
         'ii-deck-piece relative w-[52px] h-[52px] cursor-pointer active:cursor-grabbing select-none hover:brightness-110',
         selected && 'ring-2 ring-sky-400 ring-offset-1 ring-offset-slate-900',
       )}
-      style={{ touchAction: 'none' }}
       title={`Tile Nível ${tile.level} — ${
         tile.content.type === 'treasure' ? 'Tesouro' :
         tile.content.type === 'monster'  ? `Monstro L${tile.content.monsterLevel}` :

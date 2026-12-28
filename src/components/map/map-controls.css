@@ -92,3 +92,5 @@
     --map-ceiling: clamp(108px, 100dvh - var(--ii-header-height) - var(--ii-nav-height) - var(--ii-mini-height, 0px) - 172px, 468px);
   }
 }
+.ii-deck-piece { touch-action: none }
+.ii-deck-ghost { position: fixed; z-index: 70; pointer-events: none; opacity: .85; filter: drop-shadow(0 6px 0 #0006) }

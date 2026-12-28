@@ -11,8 +11,8 @@ import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 import { saveContext } from '../infrastructure/saveSession'
 
-// Local preview only. The production build drops both the branch and the chunk.
-const DevBiomes = import.meta.env.DEV ? lazy(() => import('./DevBiomes')) : null
+// Local preview only, or a test build that asks for it. The production build drops both the branch and the chunk.
+const DevBiomes = import.meta.env.DEV || import.meta.env.VITE_DEV_BIOMES ? lazy(() => import('./DevBiomes')) : null
 
 export default function SettingsMenu({ authOnly = false, children }: { authOnly?: boolean; children?: ReactNode }) {
   const [open, setOpen]           = useState(false)

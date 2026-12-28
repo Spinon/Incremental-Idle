@@ -1,0 +1,140 @@
+/* What each biome defines. Positions, buttons and the colours of health, mana,
+   stamina, XP, fury and rarity never change. Dark is the night of the biome, light its day. */
+:root.nova {
+  --nv-ink: #1a0f0c;
+  --nv-paper: #fff6dc;
+  --nv-sun: #ffd05a;
+  --nv-corners: polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  --nv-far: linear-gradient(#0c2528,#1f4a45 45%,#7fa06a 72%,#3a5a3c);
+  --nv-front: url(art/floresta.png);
+  --nv-post: url(art/floresta-poste.png);
+  --nv-beam: url(art/floresta-viga.png);
+  --nv-floor: none;
+  --nv-ground-line: 35;
+  --nv-button: #76492a;
+  --nv-button-light: #a56f42;
+  --nv-button-shade: #3c2415;
+  --nv-button-text: #fff3d6;
+
+  --ii-heading: 'Grenze Gotisch', Georgia, serif;
+  --nv-pixel: 'Jersey 20', monospace;
+  --nv-text: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --color-indigo-400: var(--nv-button-light);
+  --color-indigo-500: var(--nv-button-light);
+  --color-indigo-600: var(--nv-button);
+}
+
+/* Forest by day */
+:root.nova {
+  --ii-bg: #dfe5c0;
+  --ii-panel: #eef0d4;
+  --ii-surface: #d3dcb0;
+  --ii-line: #93a877;
+  --ii-text: #1d2c1a;
+  --ii-muted: #46583c;
+  --ii-gold: #2f6121;
+  --ii-mint: #17624a;
+  --nv-on-gold: #f7fbe2;
+  --color-white: #f9fae9;
+  --color-slate-50: #f3f4de;
+  --color-slate-100: #e6ead0;
+  --color-slate-200: #d0d9b2;
+  --color-slate-300: #aebd8e;
+  --color-slate-400: #6e8060;
+  --color-slate-500: #55684a;
+  --color-slate-600: #435539;
+  --color-slate-700: #33432b;
+  --color-slate-800: #243220;
+  --color-slate-900: #1a2617;
+  --color-slate-950: #10190e;
+}
+/* Forest by night, the look approved in the prototype */
+:root.nova.dark {
+  --nv-floor: url(art/floresta-chao.png);
+  --ii-bg: #14231b;
+  --ii-panel: #12211a;
+  --ii-surface: #1d3325;
+  --ii-line: #31503a;
+  --ii-text: #f1ead0;
+  --ii-muted: #b3c2a0;
+  --ii-gold: #d9e36a;
+  --ii-mint: #8fdc9a;
+  --nv-on-gold: #1b2410;
+  --color-white: #fffbea;
+  --color-slate-50: #fbf6e2;
+  --color-slate-100: #f1ead0;
+  --color-slate-200: #dfdcbd;
+  --color-slate-300: #c9d0ac;
+  --color-slate-400: #a9b896;
+  --color-slate-500: #8ea184;
+  --color-slate-600: #7d9175;
+  --color-slate-700: #31503a;
+  --color-slate-800: #1b3224;
+  --color-slate-900: #12211a;
+  --color-slate-950: #0b1610;
+}
+/* Desert by day, the look approved in the prototype */
+:root.nova[data-ui-biome=desert] {
+  --nv-far: #1f6f86;
+  --nv-front: url(art/deserto-frente.png);
+  --nv-middle: url(art/deserto-meio.png);
+  --nv-back: url(art/deserto-longe.png);
+  --nv-heaven: url(art/deserto-ceu.png);
+  --nv-post: url(art/deserto-poste.png);
+  --nv-beam: url(art/deserto-viga.png);
+  --nv-floor: url(art/deserto-chao.png);
+  --nv-button: #a4532e;
+  --nv-button-light: #d08a55;
+  --nv-button-shade: #5f2a17;
+  --ii-bg: #ecd29a;
+  --ii-panel: #f2dba9;
+  --ii-surface: #e2c284;
+  --ii-line: #c49a5a;
+  --ii-text: #3b1f14;
+  --ii-muted: #69422a;
+  --ii-gold: #0a5d68;
+  --ii-mint: #1c6038;
+  --nv-on-gold: #fff6da;
+  --color-white: #faeccb;
+  --color-slate-50: #f8e9c4;
+  --color-slate-100: #f0d9a6;
+  --color-slate-200: #e0bf80;
+  --color-slate-300: #c49a5a;
+  --color-slate-400: #85592f;
+  --color-slate-500: #75492a;
+  --color-slate-600: #623c24;
+  --color-slate-700: #4f2e1c;
+  --color-slate-800: #3b1f14;
+  --color-slate-900: #2c160d;
+  --color-slate-950: #1c0d07;
+}
+/* Desert by night */
+:root.nova.dark[data-ui-biome=desert] {
+  --nv-far: #1a1836;
+  --nv-front: url(art/deserto-frente-noite.png);
+  --nv-middle: url(art/deserto-meio-noite.png);
+  --nv-back: url(art/deserto-longe-noite.png);
+  --nv-heaven: url(art/deserto-ceu-noite.png);
+  --nv-floor: none;
+  --ii-bg: #261b35;
+  --ii-panel: #1e152b;
+  --ii-surface: #34274a;
+  --ii-line: #54406b;
+  --ii-text: #f6e6c8;
+  --ii-muted: #ccb7c4;
+  --ii-gold: #ffc878;
+  --ii-mint: #7fd6c8;
+  --nv-on-gold: #2c1a08;
+  --color-white: #fffaea;
+  --color-slate-50: #fbf0dc;
+  --color-slate-100: #f6e6c8;
+  --color-slate-200: #e2cfc2;
+  --color-slate-300: #ccb7c4;
+  --color-slate-400: #b39db8;
+  --color-slate-500: #a08aa9;
+  --color-slate-600: #8d7799;
+  --color-slate-700: #54406b;
+  --color-slate-800: #34274a;
+  --color-slate-900: #1e152b;
+  --color-slate-950: #150e20;
+}

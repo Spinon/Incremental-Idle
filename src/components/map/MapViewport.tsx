@@ -297,7 +297,7 @@ export default function MapViewport({
     <div
       ref={containerRef}
       className={cn(
-        'relative rounded-xl border border-slate-200 dark:border-slate-800 select-none',
+        'ii-map-viewport relative rounded-xl border border-slate-200 dark:border-slate-800 select-none',
         draggingId === null ? 'cursor-grab active:cursor-grabbing' : '',
       )}
       style={{ width: '100%', aspectRatio: '100 / 62', minHeight: 'var(--map-floor, 300px)', maxHeight: 'var(--map-ceiling, 468px)', overflow: 'hidden', touchAction: 'none' }}
@@ -315,10 +315,10 @@ export default function MapViewport({
         className="absolute inset-0 rounded-xl"
         style={{
           backgroundImage:
-            'linear-gradient(#1b303e 1px,transparent 1px),linear-gradient(90deg,#1b303e 1px,transparent 1px)',
+            'linear-gradient(var(--map-grid, #1b303e) 1px,transparent 1px),linear-gradient(90deg,var(--map-grid, #1b303e) 1px,transparent 1px)',
           backgroundSize: `${tilePx}px ${tilePx}px`,
           backgroundPosition: `${bgX}px ${bgY}px`,
-          backgroundColor: '#0e1e2b',
+          backgroundColor: 'var(--map-void, #0e1e2b)',
         }}
       />
 

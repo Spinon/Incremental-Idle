@@ -18,6 +18,8 @@ import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
 import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
+import DragGhost from './DragGhost'
+import { NOVA } from '../../lib/nova'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
@@ -50,6 +52,7 @@ function levelColor(tileLv: number, heroLv: number): string {
 }
 
 export default function MapSection() {
+  const mapRef = useRef<HTMLDivElement>(null)
   const [draggingId,  setDraggingId]  = useState<string | null>(null)
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
@@ -372,7 +375,7 @@ export default function MapSection() {
   }
 
   return (
-    <div className="ii-map" data-selecting={teleportSelecting}>
+    <div ref={mapRef} className="ii-map" data-selecting={teleportSelecting}>
       <div className="ii-map-tools ii-map-heading">
         <h2><MapIcon size={19} />{t.map}</h2>
         <span title={en ? 'Tiles placed' : 'Peças colocadas'}><Layers size={16} />{tilesPlaced}</span>
@@ -390,10 +393,15 @@ export default function MapSection() {
         </div>
       </div>
       <div className="ii-map-tools ii-map-explore">
-        <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
+        {NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
+          {(['manual', 'move', 'full'] as const).map(id => {
+            const { icon: Icon, label } = modes[id]
+            return <button key={id} type="button" aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
+          })}
+        </div> : <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
           title={`${en ? 'Switch to' : 'Mudar para'} ${modes[mode.next].label}`}>
           <mode.icon size={16} />{mode.label}
-        </button>
+        </button>}
         {autoExplore !== 'manual' && (
           <label className="ii-map-risk" data-risk={autoGap !== 0}>
             {en ? 'Tile limit' : 'Limite da peça'}
@@ -506,6 +514,8 @@ export default function MapSection() {
             </div>
           )}
 
+          {draggingId && <DragGhost tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
+            onEdge={(dx, dy) => setCameraPos(at => ({ x: at.x + dx / (52 * zoom), y: at.y + dy / (52 * zoom) }))} />}
           <TileDeck
             dungeon={inDungeon}
             deck={deck}
@@ -578,7 +588,8 @@ interface NearbyPanelProps {
 function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selectedPos, onSelect }: NearbyPanelProps) {
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
-  const [collapsed, setCollapsed] = useState(false)
+  // Beside the new stage the list opens over the map.
+  const [collapsed, setCollapsed] = useState(NOVA)
 
   const entries = useMemo<NearbyEntry[]>(() => {
     const result: NearbyEntry[] = []
