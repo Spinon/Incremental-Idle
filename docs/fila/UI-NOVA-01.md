@@ -33,9 +33,9 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 
 | Item | Entrega | Pronto quando | Estado |
 | --- | --- | --- | --- |
-| A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas, e também acima do limite, que o Mercado de peças deixa passar | A fazer |
-| B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | A fazer |
-| C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | A fazer |
+| A | **Deck**: arrastar com mouse e dedo, tocar, espaço entre peças, contagem, limite, tempo, conteúdo, vagas vazias | Uma peça entra no mapa pelos dois jeitos; soltar em casa inválida devolve; 16 peças continuam legíveis e separadas, e também acima do limite, que o Mercado de peças deixa passar | Aguarda Lucas |
+| B | **Controles do mapa**: casa, seguir ou livre, zoom por botão, roda e pinça, peças colocadas | Todos os gestos de hoje funcionam; a câmera volta a seguir em 5 s | Aguarda Lucas |
+| C | **Exploração automática**: três modos e limite de nível | Os modos e o limite dão o mesmo resultado de hoje | Aguarda Lucas |
 | D | **Peça escolhida e inimigos próximos**: ficha completa, Ir, tocar de novo, lista | Nenhum dado da ficha ou da lista atual falta | A fazer |
 | E | **Marcas do mapa**: neblina, missões, exploradores, masmorra, escolha de torre, normalizar | Cada marca de hoje aparece e tem legenda por toque | A fazer |
 | F | **Herói**: objeto no poste, pontos à vista, atributos, recuperar, distribuição pronta, estatísticas, origem dos valores | Os 7 atributos cabem sem rolar a 1366 × 768 e 390 × 844 | A fazer |
@@ -57,7 +57,7 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
 | W | **Caminhada até o próximo inimigo** | Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
 | X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
-| Y | **Navegação**: seis objetos no poste, números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | A fazer |
+| Y | **Navegação**: seis objetos no poste, números de missões e de resgatados, última aba lembrada, aviso com Recarregar | Tocar no objeto aberto volta ao topo; uma aba que falha não para a luta | Protótipo |
 
 Primeiro protótipo da fase 2: A, B e C juntos, porque dividem a mesma tela e
 são os exemplos que Lucas deu.
