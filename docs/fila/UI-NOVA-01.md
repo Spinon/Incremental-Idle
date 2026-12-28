@@ -52,8 +52,8 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | Aguarda Lucas |
 | R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | Aguarda Lucas |
 | S | **Interiores**: torres, masmorra e Prova do Guardião | Percurso completo, com vitória e derrota | Aguarda Lucas |
-| T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | A fazer |
-| U | **Configurações e diálogos**: tema, idioma, conta, entrada, offline, conflito, recuperação | Nenhuma regra de save muda | A fazer |
+| T | **Avisos**: tipos, fila, tempo, ações | Equipar e ir para a tela pelo aviso | Aguarda Lucas |
+| U | **Configurações e diálogos**: tema, idioma, conta, entrada, offline, conflito, recuperação | Nenhuma regra de save muda | Aguarda Lucas |
 | V | **Temas**: Floresta e Deserto, claro e escuro, com o cenário novo do Deserto | Contraste conferido nos quatro casos | A fazer |
 | W | **Caminhada do jogador até o próximo inimigo** | Só o jogador caminha. Inimigos têm parado e ataque; o super boss também tem o ultimate. Depende da animação da ART; sem ela, o herói desliza com o cenário. Não atrasa a luta | A fazer |
 | X | **Telas**: celular deitado, tablet, tela grande, movimento reduzido, teclado | Fluxos de [UX-01](UX-01.md) repetidos | A fazer |
@@ -79,13 +79,12 @@ Ordem de trabalho do desenho:
 4. **Grupo** (P, pronto): formação, reserva, resgatados, ficha e exploração.
 5. **Diário** (Q, pronto): missões, conquistas, estatísticas, títulos e loja.
 6. **Lugares** (R e S, pronto): Casa, mercados, torres, masmorra e Prova do Guardião.
-7. **Demais telas**, uma por vez: T, U, V, X.
+7. **Avisos, configurações e diálogos** (T e U, pronto).
+8. **Demais telas**, uma por vez: V, X e versão em inglês.
 
-- **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
-  I, J, K, L, M, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
-- **Desenhado em parte, com dados de exemplo**: mercado de R.
-- **Sem desenho**: S, T, U, X; claro e escuro de V; a casa de R; em Y, a
-  última aba lembrada e o aviso com Recarregar.
+- **Desenhado e testado no protótipo**: A a U e Y. Regras do jogo em
+  `regras.js`, sem alteração.
+- **Sem desenho**: X; claro e escuro de V; versão em inglês.
 - **Provisório**: W, até a animação da ART-012.
 
 Medidas do palco, balão, temas por bioma e arquivos: `LEIA-ME.md` de
