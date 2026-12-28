@@ -3,7 +3,7 @@ import { Settings } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
 import { availableSources } from '../modules/legacyImport/source'
-import LegacyImport from './LegacyImport'
+import TabBoundary from './TabBoundary'
 import { useSettingsStore } from '../store/settingsStore'
 import { useNotifStore } from '../store/notifStore'
 import { LOCAL_PLAY_KEY, resetLocalGameStorage } from '../store/save'
@@ -11,6 +11,7 @@ import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 import { saveContext } from '../infrastructure/saveSession'
 
+const LegacyImport = lazy(() => import('./LegacyImport'))
 // Local preview only, or a test build that asks for it. The production build drops both the branch and the chunk.
 const DevBiomes = import.meta.env.DEV || import.meta.env.VITE_DEV_BIOMES ? lazy(() => import('./DevBiomes')) : null
 
@@ -282,7 +283,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                   </div>
 
                   {cloudUser && cloudUser.id === saveContext.userId && saveContext.slot === 'default' && (
-                    <LegacyImport
+                    <TabBoundary isEn={lang === 'en'}><LegacyImport
                       lang={lang}
                       account={cloudUser.email || cloudUser.id}
                       {...availableSources()}
@@ -290,7 +291,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                       onPreview={previewImport}
                       onCancel={cancelImport}
                       onConfirm={confirmImport}
-                    />
+                    /></TabBoundary>
                   )}
 
                   {passwordOpen && (
