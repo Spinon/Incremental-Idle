@@ -169,3 +169,5 @@
   .ng-table button { gap: 4px; font-size: 17px }
 }
 @media (max-height: 550px) { .ng .ng-mix { bottom: 0 } }
+/* The five columns of names have no room for the pictures here; the wheel above shows them. */
+@container party-view (max-width: 380px) { .ng-table .nv-disc { display: none } }
