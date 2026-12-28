@@ -276,14 +276,14 @@
 .nv-hint { position: absolute; z-index: 60; left: 50%; bottom: 200px; translate: -50% 0; width: max-content; max-width: calc(100% - 24px); padding: 10px 16px; background: var(--nv-ink); color: var(--nv-paper); font-size: 17px; white-space: pre-line; clip-path: var(--nv-corners); pointer-events: none }
 
 /* Current panels, in the material of the biome */
-.nv-sheet :is(.ii-gear, .ii-spellbook, .ih-sheet) { font-size: 15px }
+.nv-sheet :is(.ii-gear, .ii-spellbook) { font-size: 15px }
 .nv-sheet :is(.ii-gear, .ii-spellbook) { border-radius: 0; border: 0; box-shadow: none; background: transparent }
 .nv-sheet .ii-gear .gear-nav { border-radius: 0 }
 .nv-sheet .sb-bar { top: -16px }
 .nv-sheet h2, .nv-sheet h3 { font-weight: 400 !important; font-variant: normal !important }
 
-.nv-sheet :is(.ii-gear, .ii-spellbook, #hero-panel) { --inset: color-mix(in srgb, var(--ii-panel), var(--ii-bg)); --sb-base: transparent }
-.nv-sheet :is(.ii-gear, .ii-spellbook, #hero-panel) :is(button, select, input, article, section, header, .sb-word, .sb-scene, .gear-detail, .gear-scene) { border-radius: 0 }
+.nv-sheet :is(.ii-gear, .ii-spellbook) { --inset: color-mix(in srgb, var(--ii-panel), var(--ii-bg)); --sb-base: transparent }
+.nv-sheet :is(.ii-gear, .ii-spellbook) :is(button, select, input, article, section, header, .sb-word, .sb-scene, .gear-detail, .gear-scene) { border-radius: 0 }
 .nv-sheet :is(button, select) { font-family: 'Jersey 20 Panel', var(--nv-pixel) !important; font-weight: 400 !important }
 .nv-sheet button :is(b, strong, span) { font-weight: 400 }
 .nv-sheet .ii-gear .gear-primary:not(:disabled) { color: var(--nv-on-gold); background: var(--ii-gold); border-color: var(--ii-gold); box-shadow: inset 0 -4px 0 #0003 }
@@ -293,26 +293,6 @@
 .nv-sheet :is(.gear-nav, .sb-tabs) button:is([aria-pressed=true], [data-active=true]) { color: var(--ii-text); background: none; box-shadow: 0 4px 0 var(--ii-gold) }
 .nv-sheet .sb-scene { background: linear-gradient(#0b1610a8, #0b1610e0), var(--nv-front) 50% 80% / cover, var(--nv-far) }
 
-.nv-sheet #hero-panel { container-type: inline-size }
-.nv-sheet #hero-panel .ih-banner { background: none; border: 0; padding: 0 0 10px; color: var(--ii-text); text-shadow: none; gap: 16px }
-.nv-sheet #hero-panel .ih-banner::before, .nv-sheet #hero-panel .ih-banner::after { display: none }
-.nv-sheet #hero-panel h2 { font: 400 38px/1 var(--ii-heading); margin-bottom: 4px }
-.nv-sheet #hero-panel h3 { font-size: 24px }
-.nv-sheet #hero-panel .ih-title { width: fit-content; min-height: 36px; padding: 0; border: 0; text-align: left; background: none; color: var(--ii-gold) }
-.nv-sheet #hero-panel .ih-portrait { display: none }
-.nv-sheet #hero-panel .ih-banner .ih-summary { display: grid; width: 46%; gap: 0 }
-.nv-sheet #hero-panel .ih-banner .ih-summary :is(strong, span, svg) { color: inherit }
-.nv-sheet #hero-panel .ih-summary strong { font: 24px/1 var(--nv-pixel) }
-.nv-sheet #hero-panel .ih-switch { display: flex; border-bottom: 4px solid var(--ii-line); margin-bottom: 10px }
-.nv-sheet #hero-panel .ih-switch button { flex: none; padding: 0 14px; font: 22px/1 var(--nv-pixel); min-height: 44px }
-.nv-sheet #hero-panel .ih-switch [aria-pressed=true] { background: none; color: var(--ii-text); box-shadow: 0 4px 0 var(--ii-gold) }
-.nv-sheet #hero-panel .ih-body { display: block; overflow: visible }
-.nv-sheet #hero-panel .ih-body[data-stats=true] .ih-allocation, .nv-sheet #hero-panel .ih-body[data-stats=false] .ih-stats { display: none }
-.nv-sheet #hero-panel :is(.ih-allocation, .ih-stats) { padding: 0; border: 0; background: none }
-.nv-sheet #hero-panel .ih-attr button { width: 44px; min-height: 40px }
-.nv-sheet #hero-panel .ih-attr strong { font: 24px/1 var(--nv-pixel); min-width: 34px }
-.nv-sheet #hero-panel .ih-attr small { font-size: 14px }
-.nv-sheet #hero-panel button { border-radius: 0 }
 
 /* ---------- Mini player, notices ---------- */
 .nv .ii-mini-dock { display: none }
@@ -429,10 +409,6 @@
   .nv-xp > span { right: 10px; bottom: auto; top: 56px; font-size: 15px }
   .nv-xp em { right: 10px; bottom: auto; top: 40px; transform: none }
   .nv-sheet { padding: 10px 12px 26px }
-  .nv-sheet #hero-panel h2 { font-size: 28px }
-  .nv-sheet #hero-panel .ih-banner { padding-bottom: 4px; gap: 8px }
-  .nv-sheet #hero-panel .ih-banner .ih-summary { width: 56% }
-  .nv-sheet #hero-panel .ih-summary strong { font-size: 20px }
   .nv-notice { margin: 8px 0 0 8px; width: calc(100% - 112px); max-width: 318px; grid-template-columns: auto minmax(0, 1fr) 36px; gap: 0 8px }
   .nv-notice-figure { width: 30px; margin-left: 12px; padding-top: 6px }
   .nv-notice-figure > * { --t: 1.25 }
@@ -615,15 +591,6 @@
   .nv-sheet .ii-map-risk { flex: 1 1 0; min-width: 0; font-size: 0; gap: 0; flex-wrap: nowrap }
   .nv-sheet .ii-map-risk input { min-width: 40px }
   .nv-sheet .ii-map-risk span { flex: none; min-width: 0; margin-left: 6px; font-size: 16px }
-  .nv-sheet #hero-panel .ih-banner { padding: 0 0 4px }
-  .nv-sheet #hero-panel .ih-banner h2 { max-width: none; font-size: 26px }
-  .nv-sheet #hero-panel .ih-banner .ih-identity > div { display: block }
-  .nv-sheet #hero-panel .ih-banner .ih-summary { width: 54% }
-  .nv-sheet #hero-panel .ih-summary strong { font-size: 19px }
-  .nv-sheet #hero-panel .ih-switch { position: static; width: auto; background: none }
-  .nv-sheet #hero-panel :is(.ih-allocation, .ih-stats) { display: block }
-  .nv-sheet #hero-panel .ih-body[data-stats=true] .ih-allocation, .nv-sheet #hero-panel .ih-body[data-stats=false] .ih-stats { display: none }
-  .nv-sheet #hero-panel .ih-presets { grid-template-columns: 1fr 1fr }
   .nv-belt .ii-slots .ii-auto-open { flex-direction: column; font-size: 14px }
   .nv-notice { margin: 6px 0 0 8px }
 }

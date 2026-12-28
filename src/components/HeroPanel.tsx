@@ -7,8 +7,6 @@ import { useHeroStore } from '../store/heroStore'
 import { useMapStore } from '../store/mapStore'
 import { ACHIEVEMENTS } from '../data/achievements'
 import { useSettingsStore } from '../store/settingsStore'
-import { useUIStore } from '../store/uiStore'
-import { NOVA } from '../lib/nova'
 import type { Attributes } from '../types/hero'
 import HeroAttributes, { HeroPresets } from './HeroAttributes'
 import './HeroPanel.css'
@@ -17,7 +15,7 @@ const HeroStats = lazy(() => import('./HeroStats'))
 
 type Attribute = keyof Attributes
 
-export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
+export default function HeroPanel() {
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [showStats, setShowStats] = useState(false)
@@ -52,20 +50,12 @@ export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
     return en ? `Refund ${label} for ${cost} gold` : `Recuperar ponto de ${label} por ${cost} de ouro`
   }
 
-  function openTitles() {
-    const ui = useUIStore.getState()
-    ui.setActiveTab('achievements')
-    ui.setAchievementView('titles')
-  }
-
   const identity = (
     <div className="ih-identity">
       <span className="ih-portrait" aria-hidden="true" />
       <div>
         <h2 title={name}>{name}</h2>
-        {__UI_NOVA__ && NOVA
-          ? <button type="button" className="ih-title" onClick={openTitles}>{title ?? (en ? 'No title' : 'Sem título')}</button>
-          : title && <strong className="ih-title" title={title}>{title}</strong>}
+        {title && <strong className="ih-title" title={title}>{title}</strong>}
         <span>{t.level} {level}</span>
         <span className="ih-gold"><Coins />{number(gold)}</span>
       </div>
@@ -92,32 +82,6 @@ export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
     {credits > 0 && (en ? 'Free · ' : 'Grátis · ')}{price}
   </strong></div>
 
-  const profile = <>
-    <div className="ih-banner">
-      {identity}
-      {summary}
-      {!sheet && <button type="button" aria-label={en ? 'Close' : 'Fechar'} onClick={() => dialog.current?.close()}><X /></button>}
-    </div>
-    <div className="ih-switch" role="group" aria-label={sheetLabel}>
-      <button type="button" aria-pressed={!showStats} onClick={() => setShowStats(false)}>{t.attributes}</button>
-      <button type="button" aria-pressed={showStats} onClick={() => setShowStats(true)}>{en ? 'Stats' : 'Estatísticas'}</button>
-    </div>
-    {(open || sheet) && (
-      <div className="ih-body" data-stats={showStats}>
-        <section className="ih-allocation">
-          <div className="ih-head"><h3>{t.attributes}</h3><strong role="status">{points}</strong></div>
-          {refundCost}
-          <div className="ih-rows"><HeroAttributes {...allocation} recovery={{ canPay, title: refundTitle }} /></div>
-          <HeroPresets free={free} />
-        </section>
-        <Suspense fallback={<span role="status">{en ? 'Loading…' : 'Carregando…'}</span>}>
-          <HeroStats stats={stats} sources={sources} en={en} level={level} attributes={attributes} number={number} />
-        </Suspense>
-      </div>
-    )}
-  </>
-  if (sheet) return <div id="hero-panel" className="ih-sheet" tabIndex={-1}>{profile}</div>
-
   return (
     <div id="hero-panel" tabIndex={-1}>
       <div className="ih-compact">
@@ -135,7 +99,28 @@ export default function HeroPanel({ sheet = false }: { sheet?: boolean }) {
       </div>
 
       <dialog id="ii-hero-sheet" ref={dialog} aria-label={sheetLabel} onClose={() => setOpen(false)}>
-        {profile}
+        <div className="ih-banner">
+          {identity}
+          {summary}
+          <button type="button" aria-label={en ? 'Close' : 'Fechar'} onClick={() => dialog.current?.close()}><X /></button>
+        </div>
+        <div className="ih-switch" role="group" aria-label={sheetLabel}>
+          <button type="button" aria-pressed={!showStats} onClick={() => setShowStats(false)}>{t.attributes}</button>
+          <button type="button" aria-pressed={showStats} onClick={() => setShowStats(true)}>{en ? 'Stats' : 'Estatísticas'}</button>
+        </div>
+        {open && (
+          <div className="ih-body" data-stats={showStats}>
+            <section className="ih-allocation">
+              <div className="ih-head"><h3>{t.attributes}</h3><strong role="status">{points}</strong></div>
+              {refundCost}
+              <div className="ih-rows"><HeroAttributes {...allocation} recovery={{ canPay, title: refundTitle }} /></div>
+              <HeroPresets free={free} />
+            </section>
+            <Suspense fallback={<span role="status">{en ? 'Loading…' : 'Carregando…'}</span>}>
+              <HeroStats stats={stats} sources={sources} en={en} level={level} attributes={attributes} number={number} />
+            </Suspense>
+          </div>
+        )}
       </dialog>
     </div>
   )

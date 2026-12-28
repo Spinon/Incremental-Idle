@@ -84,7 +84,7 @@ async function objects(page, mobile, en) {
   assert.deepEqual(await page.locator('.nv-post button > span').allTextContents(), en
     ? ['Hero', 'Map', 'Gear', 'Grimoire', 'Party', 'Journal']
     : ['Herói', 'Mapa', 'Equipamento', 'Grimório', 'Grupo', 'Diário'])
-  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.np-slots', quests: '.nj .ng-tabs' }
+  const content = { battle: '.nh-attributes', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.np-slots', quests: '.nj .ng-tabs' }
   for (const [id, selector] of Object.entries(content)) {
     await press(mobile, object(page, id))
     await sheet(page).locator(selector).first().waitFor()
@@ -428,10 +428,39 @@ async function belt(page, mobile, en) {
   await page.keyboard.press('Escape')
   await auto.waitFor({ state: 'hidden' })
   await press(mobile, page.locator('.nv-portrait'))
-  await sheet(page).locator('.ih-allocation').waitFor()
-  const free = await page.evaluate(() => window.nova.hero.getState().freePoints)
-  await press(mobile, sheet(page).getByRole('button', { name: en ? /Strength/ : /Força/ }).last())
-  assert.equal(await page.evaluate(() => window.nova.hero.getState().freePoints), free - 1)
+  // The hero: points, refunds, sources by tap and the numbers in groups.
+  const hero = sheet(page).locator('.nh'), read = () => page.evaluate(() => window.nova.hero.getState())
+  await hero.waitFor()
+  const before = await read(), row = hero.locator('[data-attribute=forca]')
+  await press(mobile, row.locator('.ng-button').last())
+  let now = await read()
+  assert.deepEqual([now.freePoints, now.attributes.forca], [before.freePoints - 1, before.attributes.forca + 1])
+  await press(mobile, row.locator('.ng-button').first())
+  now = await read()
+  assert.deepEqual([now.freePoints, now.attributes.forca, now.gold < before.gold], [before.freePoints, before.attributes.forca, true])
+  await press(mobile, row.locator('.nh-what'))
+  assert.equal(await hero.locator('.nh-sources span').count(), 4)
+  await press(mobile, hero.locator('.nh-main button').first())
+  assert.equal(await hero.locator('.nh-sources span').count(), 5)
+  const { width, height } = page.viewportSize()
+  if (width >= 1366 || (width >= 390 && height >= 844)) {
+    await press(mobile, hero.locator('.nh-main button').first())
+    const [rows, table] = [await box(hero.locator('.nh-attributes')), await box(sheet(page))]
+    assert(rows.bottom <= table.bottom, 'the seven attributes fit without scrolling')
+  }
+  await press(mobile, hero.locator('.ng-tabs button').nth(1))
+  let numbers = 0
+  for (const button of await hero.locator('.nh-groups button').all()) {
+    await press(mobile, button)
+    numbers += await hero.locator('.nh-table tbody tr').count()
+  }
+  assert.equal(numbers, 28)
+  await press(mobile, hero.locator('.nh-table tbody button').first())
+  assert.equal(await hero.locator('.nh-sources span').count(), 5)
+  assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, 'the hero overflows the table')
+  await press(mobile, hero.locator('.ng-tabs button').first())
+  await press(mobile, hero.locator('.nh-guide button').last())
+  assert.equal((await read()).freePoints, 0)
 }
 
 async function corner(page, mobile, en) {
@@ -504,7 +533,7 @@ async function corner(page, mobile, en) {
   }
   await tell([{ title: '🎉 Nível 9!', titleEn: '🎉 Level 9!', body: 'x', bodyEn: 'x', actions: go('battle') }])
   await press(mobile, card.locator('footer [data-strong=true]'))
-  await sheet(page).locator('#hero-panel').waitFor()
+  await sheet(page).locator('.nh').waitFor()
   // The time runs out by itself, and waits for the mouse.
   await tell([{ title: 'x', titleEn: 'x', body: 'x', bodyEn: 'x', actions: [] }])
   if (!mobile) {
@@ -659,7 +688,7 @@ async function journal(page, mobile, en) {
   await press(mobile, table.locator('.nj-title [data-strong=true]').first())
   assert((await cosmetics()).title)
   await press(mobile, object(page, 'battle'))
-  await press(mobile, sheet(page).locator('button.ih-title'))
+  await press(mobile, sheet(page).locator('button.nh-title'))
   assert.equal(await table.locator('.ng-tabs [aria-pressed=true]').getAttribute('data-tab'), 'titles')
   await press(mobile, table.locator('.nj-title [aria-pressed=true]'))
   assert.equal((await cosmetics()).title, null)

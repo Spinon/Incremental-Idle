@@ -29,6 +29,8 @@ nova e ele aprovar. Sem merge nem deploy.
 - `lastChest.ts` guarda o que o último baú deu e o que se perdeu, até a página fechar.
 - `NovaNotices.tsx` mostra um aviso por vez no palco, por 5 s, e espera o mouse, o dedo ou o teclado.
 - `NovaSettings.tsx` ocupa a mesa. Reset e volta ao login ficam em `src/lib/account.ts`, usados pelas duas interfaces.
+- `NovaHero.tsx` é o painel do Herói: atributos, estatísticas por grupo e a origem de cada número por toque.
+  As listas ficam em `heroStatList.ts` e `heroAttributeList.ts`, usadas pelas duas interfaces.
 - `screens.css` veste os diálogos, o login, a recuperação e as telas de espera, que continuam os mesmos
   componentes. `main.tsx` o carrega antes de mostrar qualquer coisa.
 - Segurar o dedo mostra o texto que aparece com o mouse em cima.
@@ -44,11 +46,10 @@ interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e 
 ## Inventário
 
 Conferido em 28/12/2026 contra `inventario-telas.md`: as ações e informações das telas atuais têm lugar na
-nova, por painel próprio ou pelo componente atual (mapa, herói, uso automático, login e recuperação). A comparação
+nova, por painel próprio ou pelo componente atual (mapa, uso automático, login e recuperação). A comparação
 foi feita no código e nos testes, não jogando cada caso.
 
 ## Falta
 
-- Desenho próprio para o painel do Herói, que ainda é o atual com as cores novas.
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
 - Decisões de Lucas: mini player, tema "Do bioma", teclas dos atalhos.

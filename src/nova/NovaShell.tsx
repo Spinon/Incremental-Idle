@@ -1,7 +1,6 @@
 import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { PictureInPicture2, Settings } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
-import HeroPanel from '../components/HeroPanel'
 import MiniBattlePlayer from '../components/MiniBattlePlayer'
 import { useBattleStore } from '../store/battleStore'
 import { useCloudSaveStore } from '../store/cloudSaveStore'
@@ -23,6 +22,7 @@ import './nova.css'
 const MapSection = lazy(() => import('../components/map/MapSection'))
 const NovaGear = lazy(() => import('./NovaGear'))
 const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
+const NovaHero = lazy(() => import('./NovaHero'))
 const NovaJournal = lazy(() => import('./NovaJournal'))
 const NovaParty = lazy(() => import('./NovaParty'))
 const NovaSettings = lazy(() => import('./NovaSettings'))
@@ -152,7 +152,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
         </div>}
         {!showRoom && !settings && <div key={sheet} ref={table} className="nv-sheet" data-sheet={sheet}>
           <TabBoundary isEn={en}>
-            {tab === 'battle' && <HeroPanel sheet />}
+            {tab === 'battle' && <NovaHero en={en} />}
             {tab === 'map' && <MapSection />}
             {tab === 'party' && <NovaParty />}
             {sheet === 'equips' && <NovaGear />}

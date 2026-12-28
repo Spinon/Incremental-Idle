@@ -1,19 +1,10 @@
-import { BookOpen, ChartNoAxesColumn, Crosshair, Leaf, Map, Minus, Plus, ShieldPlus, Sparkles, Star, Swords } from 'lucide-react'
+import { ChartNoAxesColumn, Map, Minus, Plus, Sparkles, Swords } from 'lucide-react'
 import { useT } from '../i18n/useT'
 import type { useHeroStats } from '../lib/heroDerived'
 import { ATTRIBUTE_KEYS } from '../modules/hero/attributes'
 import { useHeroStore } from '../store/heroStore'
 import type { Attributes } from '../types/hero'
-
-const details = {
-  forca: [Swords, 'Ataque, crítico e stamina', 'Attack, crit and stamina'],
-  agilidade: [Leaf, 'Velocidade e esquiva', 'Speed and dodge'],
-  destreza: [Crosshair, 'Precisão e chance crítica', 'Accuracy and crit chance'],
-  vitalidade: [ShieldPlus, 'Defesa, vida e stamina', 'Defense, HP and stamina'],
-  inteligencia: [Sparkles, 'Poder e defesa mágica', 'Magic power and defense'],
-  sabedoria: [BookOpen, 'Mana, cura e visão', 'Mana, healing and vision'],
-  carisma: [Star, 'Ouro, itens e experiência', 'Gold, drops and XP'],
-} as const
+import { ATTRIBUTE_HINTS } from './heroAttributeList'
 
 type Props = {
   stats: ReturnType<typeof useHeroStats>
@@ -34,7 +25,7 @@ export default function HeroAttributes({ stats, attributes, free, en, sources, r
   return (
     <>
       {ATTRIBUTE_KEYS.map(key => {
-        const [Icon, ptHint, enHint] = details[key]
+        const [Icon, ptHint, enHint] = ATTRIBUTE_HINTS[key]
         const label = t.attrNames[key]
         const value = attributes[key]
         const refundTitle = recovery?.title(key)

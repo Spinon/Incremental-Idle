@@ -1,0 +1,72 @@
+/* The hero on the table: seven attributes without scrolling, and where each number comes from. */
+.nh { gap: 10px }
+.nv-sheet .nh-title { min-height: 44px; padding: 0 4px; font-size: 20px; line-height: 1; text-align: right; color: var(--ii-gold) }
+.nh-main { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.nh-main button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 46px; padding: 6px 14px 8px; font-size: 20px; background: var(--ii-surface); box-shadow: inset 0 4px 0 #0002; clip-path: var(--nv-corners) }
+.nh-main b { font-size: 29px; line-height: 1 }
+.nh button[aria-expanded=true] { color: var(--ii-gold) }
+.nh :is(button, table button):focus-visible { outline: 3px solid var(--ii-gold); outline-offset: -3px }
+.nh-sources { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 2px 0 6px; font: 19px/1.3 var(--nv-pixel); color: var(--ii-muted) }
+.nh-sources b { color: var(--ii-text) }
+.nh-sources em { flex: 1 1 100% }
+.nh-points { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font: 20px/1.2 var(--nv-pixel); color: var(--ii-muted) }
+.nh-points b { color: var(--ii-text) }
+.nh-attribute { display: grid; grid-template-columns: minmax(0, 1fr) 44px 78px 44px; gap: 8px; align-items: center; min-height: 48px; border-bottom: 3px solid var(--ii-line) }
+.nh-attribute > strong { font: 400 28px/1 var(--nv-pixel); text-align: center; white-space: nowrap }
+.nh-attribute i { margin-left: 3px; font: 18px/1 var(--nv-pixel); color: var(--ii-gold) }
+.nv-sheet .nh-attribute .ng-button { width: 44px; min-height: 40px; padding: 0 0 5px; font-size: 26px }
+.nh-attributes .nh-sources { border-bottom: 3px solid var(--ii-line) }
+.nh-what { display: grid; grid-template-columns: 18px auto minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 44px; text-align: left }
+.nh-what b { font-size: 22px; line-height: 1.1 }
+.nh-what small { font: 16px/1.2 var(--nv-text) !important; color: var(--ii-muted) }
+.nh-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 20px/1 var(--nv-pixel) }
+.nh-guide .ng-button { flex: 1 1 auto; padding-inline: 10px; font-size: 19px }
+.nh-groups { display: flex; flex-wrap: wrap; gap: 4px }
+.nh-groups button { flex: 1 1 auto; min-height: 44px; padding: 0 11px 2px; font-size: 20px; line-height: 1; background: var(--ii-surface); clip-path: var(--nv-corners) }
+.nh-groups button[aria-pressed=true] { color: var(--nv-on-gold); background: var(--ii-gold) }
+.nh-table { width: 100%; border-collapse: collapse; font: 21px/1.2 var(--nv-pixel) }
+.nh-table th { font-weight: 400; text-align: left }
+.nh-table thead th { padding-bottom: 4px; color: var(--ii-muted) }
+.nh-table :is(td, thead th + th) { padding-left: 14px; text-align: right }
+.nh-table tbody tr { border-top: 2px solid var(--ii-line) }
+.nh-table tbody button { width: 100%; min-height: 38px; font-size: inherit; text-align: left }
+.nh-table [data-changed=true] td:last-child { color: var(--ii-gold) }
+@container party-view (max-width: 480px) {
+  .nh { gap: 4px }
+  .nv-sheet .nh-title { min-height: 34px }
+  .nh .ng-tabs button { min-height: 40px }
+  .nh h2 { font-size: 30px }
+  .nh-main { gap: 5px }
+  .nh-main button { min-height: 40px; padding: 4px 8px 6px; gap: 4px; font-size: 17px }
+  .nh-main b { font-size: 22px }
+  .nh-points { font-size: 17px }
+  /* Two columns, so the seven stay in view; the part of the party and gear opens by a tap. */
+  .nh-attributes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px }
+  .nh-attributes .nh-sources { grid-column: 1 / -1 }
+  .nh-attribute { grid-template-columns: minmax(0, 1fr) 36px 28px 36px; gap: 2px; min-height: 40px; border-bottom-width: 2px }
+  .nv-sheet .nh-attribute .ng-button { width: 36px; min-height: 36px }
+  .nh-what { min-height: 38px }
+  .nh-attribute > strong { font-size: 22px }
+  .nh-attribute i, .nh-what svg { display: none }
+  .nh-what { grid-template-columns: minmax(0, 1fr) }
+  .nh-what b { font-size: 16px; letter-spacing: -.3px }
+  .nh-what small { display: none }
+  .nh-guide { gap: 5px }
+  .nh-guide > span { flex: 1 1 100%; font-size: 17px }
+  .nh-guide .ng-button { padding-inline: 4px; font-size: 17px }
+  .nh-groups button { padding: 0 9px 2px; font-size: 18px }
+}
+@container party-view (max-width: 360px) {
+  .nh-attributes { column-gap: 8px }
+  .nh-attribute { grid-template-columns: minmax(0, 1fr) 32px 24px 32px }
+  .nv-sheet .nh-attribute .ng-button { width: 32px }
+  .nh-attribute > strong { font-size: 20px }
+}
+/* An upright tablet has a wide, short table: two columns there too, with the descriptions. */
+@container party-view (min-width: 700px) {
+  .nh-attributes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px }
+  .nh-attributes .nh-sources { grid-column: 1 / -1 }
+  .nh-what { grid-template-columns: auto minmax(0, 1fr); row-gap: 0 }
+  .nh-what svg { grid-row: 1 / 3 }
+  .nh-what b, .nh-what small { grid-column: 2 }
+}
