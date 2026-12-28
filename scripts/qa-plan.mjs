@@ -12,6 +12,7 @@ export function qaPlan(args) {
     ['mini', 'tests/mini-dock-browser.mjs'],
     ['spells', 'tests/spellbook-browser.mjs'],
     ['formation', 'tests/party-formation-browser.mjs'],
+    ['nova', 'tests/nova-browser.mjs'],
     ['sandbox', 'tests/sandbox.mjs'],
   ]
   if (args.length) stages.push(

@@ -6,7 +6,7 @@ test('QA runs the browser against a fresh Pages build and adds isolated checks o
   const normal = qaPlan([])
   const full = qaPlan(['--full'])
   assert.deepEqual(normal.map(([id]) => id), [
-    'unit', 'types', 'pages', 'ui', 'dialogs', 'inventory', 'mini', 'spells', 'formation', 'sandbox',
+    'unit', 'types', 'pages', 'ui', 'dialogs', 'inventory', 'mini', 'spells', 'formation', 'nova', 'sandbox',
   ])
   assert.deepEqual(full.slice(0, normal.length), normal)
   assert.deepEqual(full.slice(normal.length).map(([id]) => id), ['pglite', 'dungeon-24h', 'auto-24h', 'balance'])

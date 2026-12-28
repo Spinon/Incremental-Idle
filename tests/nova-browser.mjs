@@ -18,7 +18,7 @@ try {
   await new Promise(resolve => server.httpServer.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   browser = await chromium.launch({ args: ['--disable-background-networking'] })
-  for (const [width, height, lang] of [[1366, 768, 'pt'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt']]) {
+  for (const [width, height, lang] of [[1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt']]) {
     const mobile = width < 1024
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
       serviceWorkers: 'block', reducedMotion: 'reduce' })
@@ -75,7 +75,8 @@ async function seed(page) {
       battle.setState(s => ({ enemy: { ...s.enemy, hp: 1e6, maxHp: 1e6 } }))
     }
     fight()
-    window.nova = { battle, world, hero, spells, party, bag, notices, fight }
+    const ui = await use('uiStore', 'useUIStore')
+    window.nova = { ui, battle, world, hero, spells, party, bag, notices, fight }
   })
 }
 
@@ -192,6 +193,10 @@ async function stage(page, mobile, en) {
 
 async function belt(page, mobile, en) {
   const slots = page.locator('.nv-belt .ii-slots button')
+  assert.equal(await slots.evaluateAll(all => all.filter(el => {
+    const box = el.getBoundingClientRect()
+    return box.bottom > innerHeight || box.right > innerWidth
+  }).length), 0, 'every shortcut is on the screen')
   assert.equal(await slots.count(), 11)
   const boxes = await slots.evaluateAll(all => all.map(el => [el.scrollWidth - el.clientWidth, el.getBoundingClientRect().height, el.getBoundingClientRect().right]))
   assert(boxes.every(([over, height, right]) => over <= 1 && height >= 40 && right <= innerWidth(page)), 'every shortcut fits its slot')
@@ -248,6 +253,21 @@ async function rooms(page, mobile, en) {
     await press(mobile, page.locator('.nv-place button'))
     await sheet(page).locator('.ii-interior button').first().waitFor()
     assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, scene + ' overflows its table')
+    if (scene === 'market') {
+      // Selling happens in the bag and leads back to the market.
+      await press(mobile, sheet(page).getByRole('button', { name: en ? 'Sell items' : 'Vender itens' }))
+      await sheet(page).locator('.ii-gear').waitFor()
+      await page.evaluate(() => window.nova.ui.getState().setActiveTab('battle'))
+      await sheet(page).locator('.ii-interior').waitFor()
+    }
+    if (scene === 'tower') {
+      // The map may be the object under the room; asking for it still uncovers it.
+      await page.evaluate(() => window.nova.ui.getState().setActiveTab('map'))
+      await press(mobile, page.locator('.nv-place button'))
+      await sheet(page).locator('.ii-interior').waitFor()
+      await page.evaluate(() => window.nova.ui.getState().setActiveTab('map'))
+      await sheet(page).locator('.ii-map-viewport').waitFor()
+    }
   }
   await press(mobile, sheet(page).getByRole('button', { name: en ? /map/i : /mapa/i }).first())
   assert.equal(await page.evaluate(() => window.nova.world.getState().scene), 'map')

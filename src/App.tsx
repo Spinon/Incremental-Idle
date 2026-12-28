@@ -41,6 +41,11 @@ import { NOVA } from './lib/nova'
 import type { OfflineSyncState } from './hooks/useGameLoop'
 
 const NovaShell = __UI_NOVA__ && NOVA ? lazy(() => import('./nova/NovaShell')) : null
+// The offline and cloud screens come up without the shell; they need its theme too.
+if (__UI_NOVA__ && NOVA) {
+  document.documentElement.classList.add('nova')
+  void import('./nova/NovaShell').catch(() => {})
+}
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))

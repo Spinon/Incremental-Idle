@@ -286,7 +286,7 @@
 .nv .ii-notifications > div > div { border-radius: 0 }
 
 /* ---------- Phone: stage, belt, table and post in a column ---------- */
-@media (max-width: 759px), (max-aspect-ratio: 1/1) {
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
   .nv { grid-template: minmax(200px, 31%) auto minmax(0, 1fr) calc(70px + env(safe-area-inset-bottom)) / minmax(0, 1fr); grid-template-areas: 'stage' 'belt' 'table' 'post' }
   .nv-post { flex-direction: row; padding-bottom: env(safe-area-inset-bottom) }
   .nv-post::before { inset: -12px 0 0; background: var(--nv-beam) 50% 0 / 384px 128px repeat-x }
@@ -375,6 +375,17 @@
   .nv-xp > span { right: 10px; bottom: 9px; font-size: 14px }
   .nv-sheet { padding: 8px 12px 14px 18px }
 }
+/* Narrower windows: the shortcuts share one row instead of wrapping below the edge. */
+@media (min-width: 960px) and (max-width: 1279px) and (min-height: 551px) and (min-aspect-ratio: 1/1) {
+  .nv-belt { grid-template-columns: 104px minmax(130px, 230px) minmax(0, 1fr) auto; gap: 0 10px; padding: 6px 12px 12px }
+  .nv-belt .ii-shortcuts { container-type: normal }
+  .nv-belt .ii-slots { display: flex; gap: 8px; padding: 0 }
+  .nv-belt .ii-items { flex: 4; display: flex; gap: 3px }
+  .nv-belt .ii-spells { flex: 6; display: flex; gap: 3px }
+  .nv-belt .ii-slots button, .nv-belt .ii-slots button[data-rarity], .nv-belt .ii-slots button:not([data-rarity]):disabled { flex: 1 1 0; min-width: 0; width: auto; height: 52px }
+  .nv-belt .ii-slots .ii-auto-open { flex: 0 0 36px; flex-direction: column; font-size: 15px }
+}
+
 @media (prefers-reduced-motion: reduce) { .nv-belt em { display: none } }
 
 /* ---------- Map ---------- */
@@ -424,7 +435,7 @@
 .nv-sheet .ii-nearby [class*='text-['] { font-size: 15px }
 .nv-sheet .ii-nearby-stats { font-size: 14px }
 .nv-sheet .ii-nearby button :is(.text-slate-800, .dark\:text-slate-200) { color: var(--nv-paper) }
-@media (max-width: 759px), (max-aspect-ratio: 1/1) {
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
   .nv-sheet .ii-map-explore { padding: 0 12px 18px; font-size: 17px; flex-wrap: nowrap; gap: 8px }
   .nv-sheet .ii-map-risk { flex: 1 1 0; font-size: 0; gap: 0; flex-wrap: nowrap }
   .nv-sheet .ii-map-risk input { min-width: 40px }
@@ -435,12 +446,12 @@
   .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 10px; right: 10px; bottom: 100px; max-height: calc(100% - 110px); padding: 0 }
   .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) > * { padding: 5px 8px; gap: 3px 8px }
 }
-@media (max-width: 759px), (max-aspect-ratio: 1/1), (max-height: 550px) {
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1), (max-height: 550px) {
   /* The place takes the room of the deck, so the map stays in view. */
   .nv-sheet .ii-map-layout > div:first-child > .ii-map-place { bottom: 0 !important; max-height: none !important; min-height: 108px }
 }
 /* Any phone: the controls lie on the map */
-@media (max-width: 759px), (max-aspect-ratio: 1/1), (max-height: 550px) {
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1), (max-height: 550px) {
   .nv-sheet .ii-map-heading { position: absolute; z-index: 5; inset: 0 0 auto; padding: 6px 10px; gap: 4px; pointer-events: none }
   .nv-sheet .ii-map-heading > * { pointer-events: auto }
   .nv-sheet .ii-map-heading :is(.ii-map-zoom, h2 + span) { background: #1a0f0ce6; color: var(--nv-paper); clip-path: var(--nv-corners) }

@@ -64,9 +64,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
   // The fight is on the stage, so the table opens on the map.
   useLayoutEffect(() => {
-    document.documentElement.classList.add('nova')
     if (useUIStore.getState().activeTab === 'battle') setTab('map')
-    return () => document.documentElement.classList.remove('nova')
   }, [setTab])
 
   // A room takes the table from the hero sheet, as it took the battle tab, and going home
