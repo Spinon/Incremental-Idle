@@ -46,8 +46,8 @@ Estados: A fazer, Protótipo, Aguarda Lucas, Aprovada, Integrada.
 | K | **Equipamento · Mochila**: 11 espaços, ficha do item, otimizar, vagas, descartar, auto-venda, venda em lote | Venda em lote só funciona no Mercado | A fazer |
 | L | **Equipamento · Armas e forja** | Trocar de mão, duas mãos, forjar e cancelar | A fazer |
 | M | **Equipamento · Consumíveis e Baús** | Atribuir atalho, filtros, abrir por toque e arraste, cancelar | A fazer |
-| N | **Grimório · Palavras**: 24 palavras, qualquer par, fragmentos | Prévia igual à do jogo para o mesmo par | A fazer |
-| O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | A fazer |
+| N | **Grimório · Palavras**: 24 palavras, qualquer par, fragmentos | Prévia igual à do jogo para o mesmo par | Aguarda Lucas |
+| O | **Grimório · Magias e Elementos** | Atribuir, remover, filtrar, prisma dos 12 elementos | Aguarda Lucas |
 | P | **Grupo**: arrastar, tocar, desfazer, reserva, ficha, resgatados, exploração, Pets e Amigos | Arrastar e tocar dão o mesmo resultado | A fazer |
 | Q | **Diário**: missões, conquistas, estatísticas, títulos, loja | Os 21 contadores e a compra com saldo | A fazer |
 | R | **Interiores**: casa e mercados | Contagem pausa e volta como hoje | A fazer |
@@ -74,13 +74,13 @@ Ordem de trabalho do desenho:
    pés de todos na linha do chão; Histórico na barra de batalha no celular;
    "Raio" no lugar de "Relâmpago"; engrenagem do uso automático nas magias;
    balão próprio no lugar da dica do navegador, também no toque.
-2. **Grimório** (N e O): todas as magias liberadas, com busca e filtros.
+2. **Grimório** (N e O, pronto): todas as magias liberadas, com busca e filtros.
 3. **Demais telas**, uma por vez: K, L, M, P, Q, R, S, T, U, V, X.
 
 - **Desenhado e testado no protótipo**: A, B, C, D, E (sem masmorra), F, G, H,
-  I, J e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
-- **Desenhado em parte, com dados de exemplo**: K, M, N, P, Q, mercado de R.
-- **Sem desenho**: L, O, S, T, U, X; claro e escuro de V; a casa de R; em Y, a
+  I, J, N, O e a troca de objetos de Y. Regras do jogo em `regras.js`, sem alteração.
+- **Desenhado em parte, com dados de exemplo**: K, M, P, Q, mercado de R.
+- **Sem desenho**: L, S, T, U, X; claro e escuro de V; a casa de R; em Y, a
   última aba lembrada e o aviso com Recarregar.
 - **Provisório**: W, até a animação da ART-012.
 
