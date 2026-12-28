@@ -18,6 +18,8 @@ interface UIStore {
   toggleMiniPlayer(): void
   setShowMiniPlayer(v: boolean): void
   activeTab: AppTab
+  /** Counts every request, also for the tab already open: a room may be covering it. */
+  tabRequests: number
   setActiveTab(tab: AppTab): void
   achievementView: 'list' | 'stats' | 'titles' | 'shop'
   setAchievementView(view: UIStore['achievementView']): void
@@ -42,8 +44,10 @@ export const useUIStore = create<UIStore>()((set) => ({
   toggleMiniPlayer:       () => set(s => ({ showMiniPlayer: !s.showMiniPlayer })),
   setShowMiniPlayer: (v) => set({ showMiniPlayer: v }),
   activeTab:   'battle',
+  tabRequests: 0,
   setActiveTab: (tab) => set(s => ({
     activeTab: tab,
+    tabRequests: s.tabRequests + 1,
     achievementView: tab === s.activeTab ? s.achievementView : 'list',
     inventoryPage: tab === s.activeTab ? s.inventoryPage : 'bag',
   })),

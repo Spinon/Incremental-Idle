@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints } from 'lucide-react'
+import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints, X } from 'lucide-react'
 import './map-controls.css'
 import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
 import { useHeroStats } from '../../lib/heroDerived'
@@ -482,7 +482,8 @@ export default function MapSection() {
               </button>
             </div>
           ) : selectedPos && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+            <div className="ii-map-place rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+              {NOVA && <button type="button" className="ii-map-place-close" aria-label={en ? 'Close' : 'Fechar'} onClick={() => setSelectedPos(null)}><X size={18} /></button>}
               <ActiveTileInfoPanel
                 pos={selectedPos}
                 tile={selectedTile}

@@ -26,6 +26,8 @@
 }
 .nv :where(input, textarea) { user-select: text }
 .nv-stage { grid-area: stage; position: relative; overflow: hidden; background: var(--nv-far); color: var(--nv-paper) }
+/* What lies on the table never covers the menus of the stage. */
+.nv-table { z-index: 0; isolation: isolate }
 .nv-table {
   grid-area: table; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
   background: var(--ii-bg) var(--nv-floor) 0 0 / 192px; image-rendering: pixelated;
@@ -399,7 +401,7 @@
 /* The chosen place opens over the map, so the deck stays put. */
 .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { position: absolute; z-index: 6; left: 28px; right: 20px; bottom: 138px; border-radius: 0; border: 3px solid var(--ii-line); background: var(--ii-panel); max-height: calc(100% - 200px); overflow-y: auto }
 .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) :is([class*='text-['], .text-xs) { font-size: 15px }
-.nv-sheet .ii-deck { flex: none; margin: 0; padding: 10px 20px 12px 28px; background: var(--ii-bg) var(--nv-floor) 0 0 / 192px }
+.nv-sheet .ii-deck { isolation: isolate; flex: none; margin: 0; padding: 10px 20px 12px 28px; background: var(--ii-bg) var(--nv-floor) 0 0 / 192px }
 .nv-sheet .ii-deck > div:first-child { font: 20px/1 var(--nv-pixel); color: var(--ii-text) }
 .nv-sheet .ii-deck > div:first-child > div { height: 8px; border-radius: 0; background: var(--ii-line) }
 .nv-sheet .ii-deck > div:first-child > div > div { border-radius: 0; background: var(--ii-gold) }
@@ -410,8 +412,11 @@
 .nv-sheet .ii-deck-piece { touch-action: none; cursor: grab }
 .nv-sheet .ii-deck-pieces { overscroll-behavior: contain }
 .nv-sheet .ii-deck-pieces:has(> :nth-child(6)) .ii-deck-piece { touch-action: pan-x }
+/* Chosen place: its own close button, clear of the main action */
+.nv-sheet .ii-map-place { padding: 10px 52px 10px 12px !important }
+.nv-sheet .ii-map-place-close { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ii-muted); padding: 0 !important }
 /* Nearby enemies: a button over the map that opens the list. */
-.nv-sheet .ii-map-layout > div:last-child:not(:first-child) { position: absolute; z-index: 5; right: 20px; top: 68px; width: min(280px, calc(100% - 40px)) }
+.nv-sheet .ii-map-layout > div:last-child:not(:first-child) { position: absolute; z-index: 7; right: 20px; top: 68px; width: min(280px, calc(100% - 40px)) }
 .nv-sheet .ii-nearby { max-height: 330px !important; border: 0; border-radius: 0; background: #1a0f0ce6; color: #e2d8c2; clip-path: var(--nv-corners) }
 .nv-sheet .ii-nearby > button { height: 44px; border: 0; color: var(--nv-paper); font: 18px/1 var(--nv-pixel) }
 .nv-sheet .ii-nearby > button span { font: inherit; color: inherit }
@@ -427,7 +432,12 @@
   .nv-sheet .ii-deck { padding: 6px 12px 4px }
   .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 52px; height: 52px }
   .nv-sheet .ii-deck-pieces { gap: 10px }
-  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 10px; right: 10px; bottom: 100px; max-height: calc(100% - 110px) }
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 10px; right: 10px; bottom: 100px; max-height: calc(100% - 110px); padding: 0 }
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) > * { padding: 5px 8px; gap: 3px 8px }
+}
+@media (max-width: 759px), (max-aspect-ratio: 1/1), (max-height: 550px) {
+  /* The place takes the room of the deck, so the map stays in view. */
+  .nv-sheet .ii-map-layout > div:first-child > .ii-map-place { bottom: 0 !important; max-height: none !important; min-height: 108px }
 }
 /* Any phone: the controls lie on the map */
 @media (max-width: 759px), (max-aspect-ratio: 1/1), (max-height: 550px) {
@@ -466,6 +476,7 @@
 }
 /* Phone lying down */
 @media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 16px; right: 12px; bottom: 76px; padding: 6px 8px }
   .nv-sheet .ii-map-heading { padding: 4px 8px 0 16px }
   .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { left: 16px; top: 48px }
   .nv-sheet .ii-deck { padding: 2px 12px 2px 16px }

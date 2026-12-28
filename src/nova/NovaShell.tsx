@@ -79,7 +79,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
   }, [inRoom, scene, interiorKey])
   // Links from notices and from inside the panels change the tab directly.
   useEffect(() => useUIStore.subscribe((now, before) => {
-    if (now.activeTab === before.activeTab) return
+    if (now.tabRequests === before.tabRequests) return
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')
   }), [])
   const showRoom = inRoom && roomOpen
