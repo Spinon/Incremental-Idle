@@ -1,5 +1,5 @@
-import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Clock, DoorOpen, Pause, Play, X } from 'lucide-react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Clock, DoorOpen, Pause, Play, ScrollText, X } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
 import UnitSprite from '../components/UnitSprite'
 import PartyNpcSprite from '../components/icons/party/PartyNpcSprite'
@@ -87,9 +87,23 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
     </div>
   )
 
+  // A room starts with its art in full view; the open log comes back with the fight.
+  const [roomHistory, setRoomHistory] = useState(false)
+  useEffect(() => setRoomHistory(false), [scene])
+  const shown = inRoom && !roomHistory ? null : history
+  const showHistory = (next: History | null) => { setHistory(next); setRoomHistory(true) }
+
   const historyTabs: [History, string][] = [
     ['battle', en ? 'Combat' : 'Combate'], ['deaths', en ? 'Deaths' : 'Mortes'], ['stats', en ? 'Enemy' : 'Inimigo'],
   ]
+
+  // On the stage where there is room; on a phone, the last button of the battle bar.
+  const historyButton = (className: string, label: ReactNode) => (
+    <button type="button" className={className} title={en ? 'History' : 'Histórico'} aria-label={en ? 'History' : 'Histórico'}
+      onClick={() => showHistory(history ?? 'battle')}>
+      {label}{hasUnseenDeath && <b title={en ? 'Unseen death' : 'Morte ainda não vista'} />}
+    </button>
+  )
 
   return (
     <section ref={stage} id="battle-panel" className="nv-stage" data-room={inRoom} aria-label={en ? 'Battle' : 'Batalha'} style={{
@@ -151,33 +165,29 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
         </div>}
       </div>}
 
-      {history ? (
-        <section className="nv-history" data-view={history} aria-label={en ? 'History' : 'Histórico'}>
+      {shown ? (
+        <section className="nv-history" data-view={shown} aria-label={en ? 'History' : 'Histórico'}>
           <div role="group">
             {historyTabs.map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={history === id} onClick={() => setHistory(id)}>
+              <button key={id} type="button" aria-pressed={shown === id} onClick={() => showHistory(id)}>
                 {label}{id === 'deaths' && deathHistory.length > 0 && <b data-unseen={hasUnseenDeath}>{deathHistory.length}</b>}
               </button>
             ))}
-            <button type="button" aria-label={en ? 'Close history' : 'Fechar histórico'} onClick={() => setHistory(null)}><X size={20} /></button>
+            <button type="button" aria-label={en ? 'Close history' : 'Fechar histórico'} onClick={() => inRoom ? setRoomHistory(false) : setHistory(null)}><X size={20} /></button>
           </div>
-          <div className="nv-history-body dark">
-            {history === 'battle' && <BattleLog store={store} heroName={heroName} enemyDisplayName={enemyDisplayName} isEn={en} />}
+          <div className="nv-history-body dark nv-night">
+            {shown === 'battle' && <BattleLog store={store} heroName={heroName} enemyDisplayName={enemyDisplayName} isEn={en} />}
             <TabBoundary isEn={en}>
-              {history === 'deaths' && <DeathLogPanel deaths={deathHistory} isEn={en} />}
-              {history === 'stats' && (
+              {shown === 'deaths' && <DeathLogPanel deaths={deathHistory} isEn={en} />}
+              {shown === 'stats' && (
                 <EnemyStatsPanel base={store.enemyBase} enemy={enemy} statuses={store.enemyStatuses} activeDebuff={debuff} isEn={en} />
               )}
             </TabBoundary>
           </div>
         </section>
-      ) : (
-        <button type="button" className="nv-history-open" onClick={() => setHistory('battle')}>
-          {en ? 'History' : 'Histórico'}{hasUnseenDeath && <b title={en ? 'Unseen death' : 'Morte ainda não vista'} />}
-        </button>
-      )}
+      ) : historyButton('nv-history-open', en ? 'History' : 'Histórico')}
 
-      <Pace paused={paused} en={en} />
+      <Pace paused={paused} en={en}>{historyButton('nv-pace-history', <ScrollText size={20} />)}</Pace>
     </section>
   )
 }
@@ -193,7 +203,7 @@ function RoomClock({ en }: { en: boolean }) {
   )
 }
 
-function Pace({ paused, en }: { paused: boolean; en: boolean }) {
+function Pace({ paused, en, children }: { paused: boolean; en: boolean; children: ReactNode }) {
   const t = useT()
   const pace = useSpeedControls(paused)
   const pauseLabel = pace.isPaused ? (en ? 'Resume' : 'Continuar') : (en ? 'Pause' : 'Pausar')
@@ -218,6 +228,7 @@ function Pace({ paused, en }: { paused: boolean; en: boolean }) {
         {t.skip} <b>{pace.wholeCharges}/{pace.maxSkipCharges}</b>
         {pace.chargeFill !== null && <i style={{ width: `${pace.chargeFill}%` }} />}
       </button>
+      {children}
     </div>
   )
 }

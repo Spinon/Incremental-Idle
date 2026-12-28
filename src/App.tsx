@@ -40,7 +40,7 @@ import { battleStats } from './modules/hero/stats'
 import { NOVA } from './lib/nova'
 import type { OfflineSyncState } from './hooks/useGameLoop'
 
-const NovaShell = NOVA ? lazy(() => import('./nova/NovaShell')) : null
+const NovaShell = __UI_NOVA__ && NOVA ? lazy(() => import('./nova/NovaShell')) : null
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))

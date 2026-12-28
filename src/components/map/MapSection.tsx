@@ -639,7 +639,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
 
   return (
     <div
-      className="ii-nearby flex flex-col min-w-0 overflow-hidden"
+      className={cn('ii-nearby flex flex-col min-w-0 overflow-hidden', NOVA && 'dark nv-night')}
       style={{ maxHeight: MAP_VIEWPORT_HEIGHT }}
     >
       <button

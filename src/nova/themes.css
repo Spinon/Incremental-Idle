@@ -48,8 +48,9 @@
   --color-slate-900: #1a2617;
   --color-slate-950: #10190e;
 }
+/* .nv-night is for boxes over the stage or the map, dark at any hour. */
 /* Forest by night, the look approved in the prototype */
-:root.nova.dark {
+:root.nova.dark, :root.nova .nv-night {
   --nv-floor: url(art/floresta-chao.png);
   --ii-bg: #14231b;
   --ii-panel: #12211a;
@@ -109,7 +110,7 @@
   --color-slate-950: #1c0d07;
 }
 /* Desert by night */
-:root.nova.dark[data-ui-biome=desert] {
+:root.nova.dark[data-ui-biome=desert], :root.nova[data-ui-biome=desert] .nv-night {
   --nv-far: #1a1836;
   --nv-front: url(art/deserto-frente-noite.png);
   --nv-middle: url(art/deserto-meio-noite.png);

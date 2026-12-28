@@ -1,8 +1,10 @@
 @import './themes.css';
 @font-face { font-family: 'Grenze Gotisch'; src: url(fonts/grenze-gotisch.woff2) format('woff2'); font-display: swap }
 @font-face { font-family: 'Jersey 20'; src: url(fonts/jersey-20.woff2) format('woff2'); font-display: swap }
-@font-face { font-family: 'Alegreya Sans'; src: url(fonts/alegreya-sans.woff2) format('woff2'); font-display: swap }
-@font-face { font-family: 'Alegreya Sans'; font-weight: 700 900; src: url(fonts/alegreya-sans-700.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; src: url(fonts/alegreya-sans.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700 900; src: url(fonts/alegreya-sans-700.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+/* The pixel type at the sizes of the current panels, which were set for a wider face. */
+@font-face { font-family: 'Jersey 20 Panel'; src: url(fonts/jersey-20.woff2) format('woff2'); size-adjust: 128%; font-display: swap }
 
 /* ---------- Stage, post, table and belt ---------- */
 .nv {
@@ -82,6 +84,8 @@
 .nv-corner > div > div { color: var(--ii-text); max-height: calc(100dvh - 190px) }
 .nv-history-open, .nv-history { position: absolute; z-index: 5; right: 14px; top: 64px; background: #1a0f0ce6; color: var(--nv-paper); clip-path: var(--nv-corners) }
 .nv-history-open { min-height: 44px; padding: 0 16px 2px; font: 20px/1 var(--nv-pixel) }
+.nv-pace button.nv-pace-history { display: none }
+.nv-pace-history b { position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; background: #ff6a55 }
 .nv-history-open b { display: inline-block; width: 10px; height: 10px; margin-left: 8px; background: #ff6a55 }
 .nv-history { display: flex; flex-direction: column; width: 310px; max-width: calc(100% - 28px); height: 148px }
 .nv-history:not([data-view=battle]) { height: calc(100% - 78px); max-height: 460px }
@@ -114,7 +118,7 @@
 .nv-combo { display: flex; gap: 6px }
 .nv-combo i { width: 10px; height: 10px; background: #5b5148; box-shadow: 0 0 0 2px var(--nv-ink) }
 .nv-combo i[data-on=true] { background: var(--nv-sun) }
-.nv-plate { position: absolute; z-index: 2; right: 0; bottom: calc(150px * var(--unit)); width: max(140px, calc(136px * var(--unit))); display: grid; gap: 3px; text-align: center; font: 22px/1.05 var(--nv-pixel) }
+.nv-plate { grid-template-columns: minmax(0, 1fr); text-shadow: inherit; position: absolute; z-index: 2; right: 0; bottom: calc(150px * var(--unit)); width: max(140px, calc(136px * var(--unit))); display: grid; gap: 3px; text-align: center; font: 22px/1.05 var(--nv-pixel) }
 .nv-plate strong { font-weight: 400; justify-self: end; white-space: nowrap }
 .nv-plate strong span { color: var(--nv-sun) }
 .nv-plate small { font-size: 18px; line-height: 1; justify-self: end; white-space: nowrap }
@@ -157,7 +161,7 @@
   background: url(../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png) calc(var(--d) * -1.13) calc(var(--d) * -.38) / calc(var(--d) * 32) auto no-repeat var(--nv-button);
   image-rendering: pixelated; filter: var(--ii-hero-dye);
 }
-.nv-post button { position: relative; height: 88px; margin-right: -10px; padding-right: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #fff3d6; font: 18px/1 var(--nv-pixel) }
+.nv-post button { text-shadow: inherit; position: relative; height: 88px; margin-right: -10px; padding-right: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #fff3d6; font: 18px/1 var(--nv-pixel) }
 .nv-post button:hover > i { translate: 0 -4px }
 .nv-post [aria-current] { background: var(--ii-bg); color: var(--ii-text); text-shadow: none }
 .nv-post button > b { position: absolute; right: 14px; top: 4px; padding: 0 6px; font: 20px/22px var(--nv-pixel); background: var(--nv-sun); color: var(--nv-ink); text-shadow: none }
@@ -225,6 +229,19 @@
 .nv-sheet .sb-bar { top: -16px }
 .nv-sheet h2, .nv-sheet h3 { font-weight: 400 !important; font-variant: normal !important }
 
+.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-party, .ii-interior, .ac-panel, #hero-panel) { --inset: color-mix(in srgb, var(--ii-panel), var(--ii-bg)); --sb-base: transparent }
+.nv-sheet :is(.ii-gear, .ii-spellbook, .ii-party, .ii-interior, .ac-panel, .ii-journal, #hero-panel) :is(button, select, input, article, section, header, .sb-word, .sb-scene, .gear-detail, .gear-scene) { border-radius: 0 }
+.nv-sheet :is(button, select) { font-family: 'Jersey 20 Panel', var(--nv-pixel) !important; font-weight: 400 !important }
+.nv-sheet button :is(b, strong, span) { font-weight: 400 }
+.nv-sheet .ac-panel { padding: 0; border: 0; background: none }
+.nv-sheet .ac-panel article { background: var(--ii-surface) }
+.nv-sheet .ac-panel :is(button[aria-pressed=true], .ac-confirm), .nv-sheet .ii-gear .gear-primary:not(:disabled) { color: var(--nv-on-gold); background: var(--ii-gold); border-color: var(--ii-gold); box-shadow: inset 0 -4px 0 #0003 }
+/* Second level of tabs: the same line as the tabs of the object */
+.nv-sheet :is(.gear-nav, .sb-tabs) { display: flex; background: none; border: 0; border-bottom: 4px solid var(--ii-line); border-radius: 0 }
+.nv-sheet :is(.gear-nav, .sb-tabs) button { flex: 1; min-height: 44px }
+.nv-sheet :is(.gear-nav, .sb-tabs) button:is([aria-pressed=true], [data-active=true]) { color: var(--ii-text); background: none; box-shadow: 0 4px 0 var(--ii-gold) }
+.nv-sheet .sb-scene { background: linear-gradient(#0b1610a8, #0b1610e0), var(--nv-front) 50% 80% / cover, var(--nv-far) }
+
 .nv-sheet #hero-panel { container-type: inline-size }
 .nv-sheet #hero-panel .ih-banner { background: none; border: 0; padding: 0 0 10px; color: var(--ii-text); text-shadow: none; gap: 16px }
 .nv-sheet #hero-panel .ih-banner::before, .nv-sheet #hero-panel .ih-banner::after { display: none }
@@ -253,6 +270,7 @@
 .nv .ii-mini-dock .mini-history { display: none }
 .nv #mini-battle-player { max-height: 56dvh }
 .nv .ii-notifications { position: absolute; grid-area: stage; z-index: 25; left: 20px; right: auto; top: 96px; bottom: auto; flex-direction: column; max-height: none }
+.nv-stage[data-room=true] ~ .ii-notifications { top: 184px }
 .nv .ii-notifications > div > div { border-radius: 0 }
 
 /* ---------- Phone: stage, belt, table and post in a column ---------- */
@@ -271,20 +289,23 @@
   .nv-corner { margin: 6px 6px 0 0; gap: 2px }
   .nv-corner > button, .nv-corner > div > button { width: 40px; height: 40px }
   .nv-corner > div > div { position: fixed; top: 52px; right: 8px }
-  .nv-history-open { top: auto; right: auto; left: 12px; top: 58px; min-height: 34px; padding: 0 10px 2px; font-size: 18px }
-  .nv-history-open::after { content: ''; position: absolute; inset: -5px 0 }
+  .nv-history-open { display: none }
+  .nv-pace button.nv-pace-history { display: grid; min-width: 46px; box-shadow: inset 2px 0 0 #fff6dc33 }
   .nv-history, .nv-history:not([data-view=battle]) { inset: 0; z-index: 7; width: auto; max-width: none; height: auto; max-height: none; clip-path: none; background: #1a0f0cf5 }
   .nv-pace { bottom: 14px }
   .nv-pace button { height: 44px; min-width: 30px }
   .nv-pace .nv-speed { min-width: 46px }
   .nv-pace .nv-skip { padding: 0 9px }
-  .nv-plate { font-size: 19px; width: 128px }
+  .nv-plate { font-size: 19px; width: 128px; bottom: calc(120px * var(--unit)) }
+  .nv-enemy .nv-above { left: auto; right: 100%; translate: 0 0; bottom: calc(96px * var(--unit)) }
   .nv-plate small { font-size: 16px }
   .nv-ground .anim-dmg-float { font-size: 30px }
   .nv-belt { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 6px 12px; padding: 8px 10px 14px }
   .nv-portrait { width: 76px; height: 76px; margin: -14px 0 4px }
   .nv-portrait .nv-face { --d: 76px; border-width: 4px }
   .nv-vitals { gap: 2px }
+  .nv-vitals [data-kind=mana] > span { right: 40px }
+  .nv-vitals .nv-bar small { font-size: 15px }
   .nv-vitals .nv-bar { height: 21px; line-height: 21px }
   .nv-belt .ii-shortcuts { grid-column: 1 / -1; order: 1; container-type: normal }
   .nv-belt .ii-slots { display: flex; gap: 6px; padding: 0 }
@@ -303,9 +324,13 @@
   .nv-sheet { padding: 10px 12px 26px }
   .nv-tabs { margin: 4px 12px 0 }
   .nv-sheet #hero-panel h2 { font-size: 28px }
-  .nv-sheet #hero-panel .ih-banner { padding-bottom: 4px }
-  .nv .ii-notifications { grid-area: table; left: 8px; right: 8px; top: 8px }
+  .nv-sheet #hero-panel .ih-banner { padding-bottom: 4px; gap: 8px }
+  .nv-sheet #hero-panel .ih-banner .ih-summary { width: 56% }
+  .nv-sheet #hero-panel .ih-summary strong { font-size: 20px }
+  .nv .ii-notifications, .nv-stage[data-room=true] ~ .ii-notifications { left: 6px; right: 100px; top: 6px }
   .nv .ii-notifications .w-72 { width: 100% }
+  .nv .ii-notifications .ii-notice-content { padding: 9px 10px 8px }
+  .nv .ii-notifications .ii-notice-actions { margin-top: 5px }
   .nv[data-mini=true] .ii-mini-dock { left: 10px; right: 10px; width: auto; bottom: 90px }
 }
 /* Phone lying down */
@@ -390,9 +415,15 @@
   .nv-sheet .ii-map-modes button { padding: 0 6px }
   .nv-sheet .ii-map-modes button:not([aria-pressed=true]) { font-size: 0; gap: 0 }
   .nv-sheet .ii-map-risk { flex: 1 1 0; font-size: 0; gap: 0; flex-wrap: nowrap }
-  .nv-sheet .ii-map-risk span { min-width: 74px; font-size: 16px }
+  .nv-sheet .ii-map-risk input { min-width: 40px }
+  .nv-sheet .ii-map-risk span { flex: none; min-width: 0; margin-left: 6px; font-size: 16px }
   .nv-sheet .ii-deck { padding: 6px 12px 4px }
-  .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { right: 10px; top: 58px }
+  .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { left: 10px; right: auto; top: 54px }
+  .nv-sheet .ii-nearby:has(> [aria-expanded=false]) { margin: 0 }
+  .nv-sheet .ii-nearby > [aria-expanded=false] { width: 56px; padding: 0; justify-content: center; gap: 4px }
+  .nv-sheet .ii-nearby > [aria-expanded=false] > span { margin: 0 }
+  .nv-sheet .ii-nearby > [aria-expanded=false] > span:first-child { width: 18px; height: 18px; flex: none; font-size: 0; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath d='M2 0h5v1h1v1h1v4H8v1H7v2H6V8H5v1H4V8H3v1H2V7H1V6H0V2h1V1h1zM2 3v2h2V3zm3 0v2h2V3z'/%3E%3C/svg%3E") center / contain no-repeat }
+  .nv-sheet .ii-nearby > [aria-expanded=false] > span:last-child { display: none }
   .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 52px; height: 52px }
   .nv-sheet .ii-deck-pieces { gap: 10px }
   .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 10px; right: 10px; bottom: 100px; max-height: calc(100% - 110px) }

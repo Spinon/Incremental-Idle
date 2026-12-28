@@ -4,9 +4,11 @@ import { useMapStore } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
 import { useHeroStats } from '../lib/heroDerived'
 import { getBaseSpeed } from '../formulas/derived'
+import { NOVA } from '../lib/nova'
 import { staminaRate } from '../modules/hero/resources'
 
-const compactSpeeds = '(max-width: 369px)'
+// The new battle bar also holds the history button on a phone.
+const compactSpeeds = NOVA ? '(max-width: 440px)' : '(max-width: 369px)'
 
 /** Pause, the visible window of speeds and the skip button, for any layout. */
 export function useSpeedControls(paused: boolean) {
