@@ -5,29 +5,22 @@ const HOLD_MS = 380
 /** The picture stays above the finger. */
 const LIFT_PX = 40
 
-export type DragKind = 'item' | 'worn' | 'supply' | 'chest'
-
-/** Where each thing can be dropped. */
-function targetsOf(kind: DragKind, slot: string | undefined) {
-  const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
-  if (kind === 'item') return all('.ne-body [data-slot]').filter(el => el.dataset.kind === slot)
-  if (kind === 'worn') return all('.ne-bag')
-  if (kind === 'supply') return all('.nv-belt .ii-items button')
-  return all('.ne-opening')
-}
-
 /**
- * Drags whatever carries data-drag inside the gear sheet. The mouse drags at once; a finger
+ * Drags whatever carries data-drag inside a sheet. The mouse drags at once; a finger
  * holds first, so the sheet still scrolls. Nothing here changes React state until the drop.
  */
-export function useGearDrag(root: RefObject<HTMLElement | null>, drop: (kind: DragKind, id: string, target: HTMLElement) => void) {
-  const onDrop = useRef(drop)
-  useEffect(() => { onDrop.current = drop })
+export function useSheetDrag(root: RefObject<HTMLElement | null>, { targetsOf, drop }: {
+  /** Where this thing can be dropped. */
+  targetsOf(el: HTMLElement): HTMLElement[]
+  drop(el: HTMLElement, target: HTMLElement): void
+}) {
+  const rules = useRef({ targetsOf, drop })
+  useEffect(() => { rules.current = { targetsOf, drop } })
 
   useEffect(() => {
     const sheet = root.current?.closest<HTMLElement>('.nv-sheet')
     if (!sheet) return
-    let held: { el: HTMLElement; kind: DragKind; id: string; pointer: number; x: number; y: number; lift: number; ready: boolean; timer: number } | null = null
+    let held: { el: HTMLElement; pointer: number; x: number; y: number; lift: number; ready: boolean; timer: number } | null = null
     let ghost: HTMLElement | null = null
     let targets: HTMLElement[] = []
     let over: HTMLElement | undefined
@@ -45,7 +38,7 @@ export function useGearDrag(root: RefObject<HTMLElement | null>, drop: (kind: Dr
     function scroll() {
       if (!held || !ghost) return
       const { top, bottom } = sheet!.getBoundingClientRect(), y = held.y - held.lift
-      const step = held.kind === 'supply' || over ? 0 : y < top + 56 ? -9 : y > bottom - 40 && y < bottom + 40 ? 9 : 0
+      const step = over || !targets.some(target => sheet!.contains(target)) ? 0 : y < top + 56 ? -9 : y > bottom - 40 && y < bottom + 40 ? 9 : 0
       if (step) {
         sheet!.scrollTop += step
         place()
@@ -53,20 +46,20 @@ export function useGearDrag(root: RefObject<HTMLElement | null>, drop: (kind: Dr
       frame = requestAnimationFrame(scroll)
     }
     function begin() {
-      const { el, kind } = held!
-      const picture = el.querySelector('.nv-item, .nv-icon')
+      const { el } = held!
+      const picture = el.querySelector('.nv-item, .nv-icon, .nv-person')
       ghost = document.createElement('div')
-      ghost.className = 'ne-ghost'
+      ghost.className = 'nv-ghost'
       if (picture) ghost.append(picture.cloneNode())
       document.body.append(ghost)
       el.toggleAttribute('data-taken', true)
-      targets = targetsOf(kind, el.dataset.fits)
+      targets = rules.current.targetsOf(el)
       for (const target of targets) target.toggleAttribute('data-drop', true)
       scroll()
     }
     function end(dropped: boolean) {
       if (!held) return
-      const { el, kind, id, timer } = held, target = over, moved = !!ghost
+      const { el, timer } = held, target = over, moved = !!ghost
       window.clearTimeout(timer)
       cancelAnimationFrame(frame)
       ghost?.remove()
@@ -83,14 +76,14 @@ export function useGearDrag(root: RefObject<HTMLElement | null>, drop: (kind: Dr
       const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault() }
       window.addEventListener('click', swallow, { capture: true, once: true })
       window.setTimeout(() => window.removeEventListener('click', swallow, true), 50)
-      if (dropped && target) onDrop.current(kind, id, target)
+      if (dropped && target) rules.current.drop(el, target)
     }
 
     function down(event: PointerEvent) {
       const el = (event.target as Element).closest<HTMLElement>('[data-drag]')
       if (!el || held || event.button) return
       const touch = event.pointerType !== 'mouse'
-      const now = held = { el, kind: el.dataset.drag as DragKind, id: el.dataset.id!, pointer: event.pointerId,
+      const now = held = { el, pointer: event.pointerId,
         x: event.clientX, y: event.clientY, lift: touch ? LIFT_PX : 0, ready: !touch, timer: 0 }
       if (touch) now.timer = window.setTimeout(() => { now.ready = true }, HOLD_MS)
     }

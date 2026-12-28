@@ -38,7 +38,7 @@ try {
     await page.goto(origin + '/?ui=nova')
     await page.locator('.nv-stage').waitFor({ timeout: 45000 })
     await seed(page)
-    for (const check of [objects, map, stage, belt, grimoire, gear, corner, rooms, trial]) {
+    for (const check of [objects, map, stage, belt, grimoire, gear, party, corner, rooms, trial]) {
       try { await check(page, mobile, lang === 'en') }
       catch (error) {
         await page.screenshot({ path: `.qa/nova/${width}-${check.name}.png` })
@@ -84,7 +84,7 @@ async function objects(page, mobile, en) {
   assert.deepEqual(await page.locator('.nv-post button > span').allTextContents(), en
     ? ['Hero', 'Map', 'Gear', 'Grimoire', 'Party', 'Journal']
     : ['Herói', 'Mapa', 'Equipamento', 'Grimório', 'Grupo', 'Diário'])
-  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.ii-party', quests: '.ii-journal' }
+  const content = { battle: '.ih-allocation', map: '.ii-map-viewport', equips: '.ne-bag', spells: '.ng-tabs', party: '.np-slots', quests: '.ii-journal' }
   for (const [id, selector] of Object.entries(content)) {
     await press(mobile, object(page, id))
     await sheet(page).locator(selector).first().waitFor()
@@ -268,7 +268,7 @@ async function drag(page, mobile, from, to) {
     await page.mouse.down()
     await page.mouse.move(x, y - 10)
   }
-  await page.locator('.ne-ghost').waitFor({ state: 'attached' })
+  await page.locator('.nv-ghost').waitFor({ state: 'attached' })
   // Close to an edge the sheet scrolls until the target shows up.
   const view = await box(sheet(page)), lift = mobile ? 40 : 0
   const go = (px, py) => mobile ? send('touchMove', px, py + lift) : page.mouse.move(px, py)
@@ -276,14 +276,14 @@ async function drag(page, mobile, from, to) {
     const b = await box(to), cy = (b.top + b.bottom) / 2, inside = await to.evaluate(el => !!el.closest('.nv-belt'))
     if (inside || (cy > view.top + 20 && cy < view.bottom - 20)) {
       await go((b.left + b.right) / 2, cy)
-      if (await to.evaluate(el => el.hasAttribute('data-over'))) break
-    } else await go((view.left + view.right) / 2, cy < view.top + 20 ? view.top + 10 : view.bottom - 10)
+    } else await go((b.left + b.right) / 2, cy < view.top + 20 ? view.top + 10 : view.bottom - 10)
+    if (await to.evaluate(el => el.hasAttribute('data-over'))) break
     await page.waitForTimeout(40)
   }
   assert(await to.evaluate(el => el.hasAttribute('data-over')), 'the target lights up')
   if (mobile) await send('touchEnd')
   else await page.mouse.up()
-  await page.locator('.ne-ghost').waitFor({ state: 'detached' })
+  await page.locator('.nv-ghost').waitFor({ state: 'detached' })
   await page.waitForTimeout(80)
 }
 
@@ -455,6 +455,87 @@ async function corner(page, mobile, en) {
   await sheet(page).locator('.ne').waitFor()
 }
 
+async function party(page, mobile, en) {
+  await page.evaluate(async () => {
+    const { party, world } = window.nova
+    const { generateNpc } = await import('/src/formulas/npcs.ts')
+    const crew = ['guardian', 'ranger', 'cleric', 'rogue'].map((kind, i) => generateNpc('crew_' + i, 8, kind))
+    world.setState({ scene: 'map' })
+    party.setState(s => ({
+      knownNpcs: crew, fightLog: [], recruitOffers: ['join', 'leave'].map(id => ({ npc: generateNpc(id, 8, 'arcanist'), rescuedAt: 1 })),
+      slots: s.slots.map(slot => ({ ...slot, memberId: null, mode: 'follow' })),
+    }))
+  })
+  const crew = () => page.evaluate(() => window.nova.party.getState().slots.map(slot => slot.memberId))
+  const table = sheet(page).locator('.np'), face = i => table.locator('.np-face').nth(i), reserve = i => table.locator('.np-pick').nth(i)
+  const undo = table.locator('[data-undo]'), bonus = () => table.locator('.np-bonus span').allTextContents()
+  const say = (pt, english) => table.getByRole('button', { name: en ? english : pt, exact: true })
+  await press(mobile, object(page, 'party'))
+  assert.equal(await undo.isDisabled(), true)
+
+  // Tap a slot and then a companion, or the other way round.
+  await press(mobile, face(1))
+  await press(mobile, reserve(0))
+  assert.deepEqual(await crew(), [null, 'crew_0', null])
+  assert.match((await bonus())[0], /^\+/)
+  await press(mobile, reserve(0))
+  assert.equal(await table.locator('[data-slot][data-target=true]').count(), 3)
+  await page.keyboard.press('Escape')
+  assert.equal(await table.locator('[aria-pressed=true]').count(), 3, 'only the three modes stay pressed')
+  await press(mobile, reserve(0))
+  await press(mobile, table.locator('.np-status [role=status]'))
+  await press(mobile, face(0))
+  assert.deepEqual(await crew(), [null, 'crew_0', null], 'a tap outside ends the selection')
+  await press(mobile, say('Cancelar', 'Cancel'))
+
+  // Drag to join, to swap and to leave; undo brings everyone back.
+  await drag(page, mobile, reserve(0), face(0).locator('..'))
+  assert.deepEqual(await crew(), ['crew_1', 'crew_0', null])
+  await drag(page, mobile, face(0), face(1).locator('..'))
+  assert.deepEqual(await crew(), ['crew_0', 'crew_1', null])
+  await drag(page, mobile, face(1), table.locator('.np-reserve'))
+  assert.deepEqual(await crew(), ['crew_0', null, null])
+  for (const back of [['crew_0', 'crew_1', null], ['crew_1', 'crew_0', null]]) {
+    await press(mobile, undo)
+    assert.deepEqual(await crew(), back)
+  }
+  await press(mobile, table.locator('[data-remove]').first())
+  assert.deepEqual(await crew(), [null, 'crew_0', null])
+
+  // A rescued companion joins the reserve or leaves.
+  await press(mobile, say('Chamar', 'Invite').first())
+  await press(mobile, say('Recusar', 'Skip'))
+  await table.locator('.np-rescued').waitFor({ state: 'detached' })
+  assert.equal(await table.locator('.np-pick').count(), 4)
+
+  // Explorers stop adding strength and fight on their own.
+  await press(mobile, table.locator('.np-modes').nth(1).locator('button').nth(1))
+  assert.deepEqual(await bonus(), [en ? 'No bonus' : 'Sem bônus'])
+  await page.evaluate(() => {
+    const { party, world } = window.nova
+    const tile = (x, content, connection) => ({ id: x + ',0', x, y: 0, level: 1, content, biome: 'forest', connections: [connection], explored: true })
+    const { grid, playerPos } = world.getState()
+    world.setState({ playerPos: { x: 90, y: 0 }, grid: { ...grid, '90,0': tile(90, { type: 'empty' }, 'E'), '91,0': tile(91, { type: 'monster', monsterType: 'wolf' }, 'W') } })
+    for (let i = 0; i < 7; i++) party.getState().simulateExplorersAfterPlayerVictory()
+    world.setState({ grid, playerPos })
+  })
+  assert.equal(await table.locator('li').count(), 5)
+  await press(mobile, say('Ver as 7', 'Show all 7'))
+  assert.equal(await table.locator('li').count(), 7)
+  assert(await table.locator('.np-record').first().innerText())
+
+  // The profile takes the sheet and gives it back where it was.
+  const button = table.locator('.np-reserve [data-profile]').last()
+  await button.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const top = await sheet(page).evaluate(el => el.scrollTop)
+  await press(mobile, button)
+  assert.equal(await table.locator('dl > div').count(), 7)
+  assert(await table.locator('.np-spell').count() > 0)
+  await press(mobile, say('Voltar', 'Back'))
+  assert(Math.abs(await sheet(page).evaluate(el => el.scrollTop) - top) < 3)
+  assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0)
+}
+
 async function rooms(page, mobile, en) {
   const enter = (scene, type) => page.evaluate(([scene, type]) => {
     const { world, battle } = window.nova, { playerPos: { x, y }, grid } = world.getState(), key = x + ',' + y
@@ -470,7 +551,7 @@ async function rooms(page, mobile, en) {
     assert.equal(await page.locator('.nv-place h1').textContent(), en ? name : pt)
     await page.locator('#nv-room .ii-view img').waitFor()
     // The open object stays; the stage leads into the room.
-    await sheet(page).locator('.ii-party').waitFor()
+    await sheet(page).locator('.np-slots').waitFor()
     await press(mobile, page.locator('.nv-place button'))
     await sheet(page).locator('.ii-interior button').first().waitFor()
     assert.equal(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth), 0, scene + ' overflows its table')

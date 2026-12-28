@@ -2,7 +2,6 @@ import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties,
 import { ChevronLeft, ChevronRight, Clock, DoorOpen, Pause, Play, ScrollText, X } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
 import UnitSprite from '../components/UnitSprite'
-import PartyNpcSprite from '../components/icons/party/PartyNpcSprite'
 import { EnemyEffects, HeroEffects } from '../components/battle/BattleEffects'
 import { BattleFloats, useBattleFloats } from '../components/battle/BattleFloats'
 import BattleLog from '../components/battle/BattleLog'
@@ -11,13 +10,13 @@ import { BIOME_INFO } from '../data/biomes'
 import { useBattleView } from '../hooks/useBattleView'
 import { useSpeedControls } from '../hooks/useSpeedControls'
 import { useT } from '../i18n/useT'
-import { partySlotColor } from '../lib/partySlots'
 import { ATTACK_MS } from '../modules/fight/clock'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useSpellStore } from '../store/spellStore'
 import { useUIStore } from '../store/uiStore'
 import NovaMotes from './NovaMotes'
+import Person from './Person'
 
 const DeathLogPanel = lazy(() => import('../components/DeathLogPanel'))
 const EnemyStatsPanel = lazy(() => import('../components/EnemyStatsPanel'))
@@ -127,8 +126,8 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
 
       {!inRoom && <div className="nv-ground">
         <div className="nv-party">
-          {followers.slice(0, 3).map(({ npc, slotId }) => (
-            <PartyNpcSprite key={npc.id} seed={npc.id} accent={partySlotColor(slotId)} size={56} title={en ? npc.nameEn : npc.name} />
+          {followers.slice(0, 3).map(({ npc }) => (
+            <Person key={npc.id} npc={npc} title={en ? npc.nameEn : npc.name} />
           ))}
         </div>
         <div className="nv-hero" data-walking={walking}>

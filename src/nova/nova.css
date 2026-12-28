@@ -116,7 +116,8 @@
   width: calc(520px * var(--unit)); height: 0; transform: translateX(-50%);
 }
 .nv-ground .ii-unit { left: 50%; bottom: 0; transform-origin: bottom center; scale: var(--unit); translate: -50% 0 }
-.nv-party { position: absolute; left: 0; bottom: 0; display: flex; gap: 4px; transform: scale(var(--unit)); transform-origin: 0 100% }
+.nv-party .nv-person { --p: 96px; width: calc(var(--w) * .75px); background-position-x: calc((var(--i) * -128 - var(--x)) * .75px) }
+.nv-party { position: absolute; left: 0; bottom: 0; display: flex; gap: 2px; transform: scale(var(--unit)); transform-origin: 0 100% }
 .nv-hero, .nv-enemy { position: absolute; bottom: 0; width: calc(120px * var(--unit)); transition: opacity .25s }
 .nv-hero { left: calc(180px * var(--unit)) }
 .nv-enemy { left: calc(392px * var(--unit)) }
@@ -240,6 +241,22 @@
 .nv-belt[data-placing='5'] .ii-spells button:nth-of-type(6),
 .nv-belt[data-placing=i0] .ii-items button:nth-of-type(1), .nv-belt[data-placing=i1] .ii-items button:nth-of-type(2),
 .nv-belt[data-placing=i2] .ii-items button:nth-of-type(3), .nv-belt[data-placing=i3] .ii-items button:nth-of-type(4) { outline: 4px solid var(--nv-sun); outline-offset: -4px }
+
+/* ---------- Dragging inside a sheet, see useSheetDrag ---------- */
+.nv-sheet [data-drag]:not(:disabled) { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
+.nv-sheet [data-taken] { opacity: .4 }
+.nv-ghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none }
+.nv-ghost > * { --t: 2.5 !important; margin: -30px 0 0 -30px; filter: drop-shadow(0 6px 0 #0006) }
+.nv-ghost > .nv-person { --p: 128px; width: 128px !important; margin: -64px 0 0 -64px }
+[data-drop] { outline: 4px solid var(--ii-gold); outline-offset: -4px; animation: nv-target .6s steps(2) infinite alternate }
+.nv-belt [data-drop] { outline-color: var(--nv-sun) }
+[data-drop][data-over] { filter: brightness(1.35); animation: none }
+:root:has(.nv-ghost) .ii-notifications { pointer-events: none }
+@keyframes nv-target { to { outline-color: var(--nv-paper) } }
+@media (prefers-reduced-motion: reduce) { [data-drop] { animation: none } }
+
+/* A companion, whole body. The stage crops the empty sides. */
+.nv-person { --p: 128px; display: block; flex: none; width: var(--p); height: var(--p); background: url(art/companheiros.png) calc(var(--i) * -1 * var(--p)) 0 / calc(4 * var(--p)) var(--p); image-rendering: pixelated }
 
 /* ---------- Table ---------- */
 .nv-sheet {

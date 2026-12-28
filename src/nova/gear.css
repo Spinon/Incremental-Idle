@@ -1,7 +1,7 @@
 /* Bag, weapons, consumables and chests. Shares the buttons, tabs and filters of the grimoire. */
 .ne > header > div { display: flex; gap: 8px }
 .ne .ng-tabs button { position: relative }
-.ne-dot { position: absolute; right: 1px; top: 6px; width: 10px; height: 10px; background: var(--ii-gold); animation: ne-target .6s steps(2) infinite alternate }
+.ne-dot { position: absolute; right: 1px; top: 6px; width: 10px; height: 10px; background: var(--ii-gold); animation: nv-target .6s steps(2) infinite alternate }
 .ne-notice { padding: 8px 14px; background: var(--ii-surface); box-shadow: inset 5px 0 0 var(--ii-gold) }
 .ne :is(h3, dt, .ne-soft, .ne-card small, .ne-weapons small, .ne-chests small) { margin: 0 }
 .ne :is(dl, ul) { margin: 0; padding: 0; list-style: none }
@@ -38,16 +38,7 @@ button.ne-slot:hover { filter: brightness(1.14) }
 .ne-mark { position: absolute; inset: 0; display: grid; place-items: center; background: #1a0f0c99 }
 .ne-mark::after { content: ''; width: 12px; height: 22px; border: solid var(--nv-sun); border-width: 0 6px 6px 0; transform: translateY(-3px) rotate(45deg) }
 
-/* ---------- Dragging ---------- */
-.ne [data-drag]:not(:disabled) { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none }
-.ne [data-taken] { opacity: .4 }
-.ne-ghost { position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none }
-.ne-ghost > * { --t: 2.5 !important; margin: -30px 0 0 -30px; filter: drop-shadow(0 6px 0 #0006) }
-:is(.ne-slot[data-target=true], [data-drop]) { outline: 4px solid var(--ii-gold); outline-offset: -4px; animation: ne-target .6s steps(2) infinite alternate }
-.nv-belt [data-drop] { outline-color: var(--nv-sun) }
-[data-drop][data-over] { filter: brightness(1.35); animation: none }
-:root:has(.ne-ghost) .ii-notifications { pointer-events: none }
-@keyframes ne-target { to { outline-color: var(--nv-paper) } }
+.ne-slot[data-target=true] { outline: 4px solid var(--ii-gold); outline-offset: -4px; animation: nv-target .6s steps(2) infinite alternate }
 
 /* ---------- One item, one weapon ---------- */
 .ne-detail { display: grid; gap: 12px; padding-top: 14px; border-top: 4px solid var(--ii-line); scroll-margin-bottom: 22px }
@@ -156,4 +147,4 @@ button.ne-slot:hover { filter: brightness(1.14) }
   .ne-tools .ng-button { font-size: 18px }
 }
 @media (max-height: 550px) { .ne :is(.ne-sale, .ne-actions) { bottom: -2px } }
-@media (prefers-reduced-motion: reduce) { .ne-dot, .ne-slot, [data-drop] { animation: none !important } }
+@media (prefers-reduced-motion: reduce) { .ne-dot, .ne-slot { animation: none !important } }

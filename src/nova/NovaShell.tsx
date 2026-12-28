@@ -23,7 +23,7 @@ const NovaGear = lazy(() => import('./NovaGear'))
 const NovaGrimoire = lazy(() => import('./NovaGrimoire'))
 const QuestPanel = lazy(() => import('../components/QuestPanel'))
 const AchievementPanel = lazy(() => import('../components/AchievementPanel'))
-const PartyPanel = lazy(() => import('../components/PartyPanel'))
+const NovaParty = lazy(() => import('./NovaParty'))
 const SandboxControls = lazy(() => import('../components/SandboxControls'))
 
 /** The objects on the post. Each one opens the tabs the game already has. */
@@ -141,7 +141,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
           <TabBoundary isEn={en}>
             {tab === 'battle' && <HeroPanel sheet />}
             {tab === 'map' && <MapSection />}
-            {tab === 'party' && <PartyPanel />}
+            {tab === 'party' && <NovaParty />}
             {sheet === 'equips' && <NovaGear />}
             {tab === 'spells' && <NovaGrimoire />}
             {tab === 'quests' && <QuestPanel />}

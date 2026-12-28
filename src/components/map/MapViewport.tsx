@@ -7,6 +7,7 @@ import { TileIcon } from './TileArt'
 import { Flag, Package, Swords } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { QuestMapMarker, QuestDifficulty } from '../../types/quest'
+import { NOVA } from '../../lib/nova'
 import type { PartyExplorerMarker } from '../../types/party'
 
 interface Props {
@@ -435,16 +436,18 @@ export default function MapViewport({
       })}
 
       {/* Party explorer markers */}
-      {partyMarkers.map((m) => {
+      {partyMarkers.map((m, i) => {
         const left = tileLeft(m.x)
         const top  = tileTop(m.y)
         if (left < -tilePx || left > vpW || top < -tilePx || top > vpH) return null
         const size = Math.max(4, Math.round(tilePx * 0.22))
+        // Explorers sharing a tile stand side by side.
+        const beside = __UI_NOVA__ && NOVA ? partyMarkers.slice(0, i).filter(o => o.x === m.x && o.y === m.y).length * (size + 3) : 0
         return (
           <div
             key={`party-${m.id}`}
             className="absolute pointer-events-none z-50"
-            style={{ left: left + tilePx * 0.8, top: top + tilePx * 0.8, transform: 'translate(-50%, -50%)' }}
+            style={{ left: left + tilePx * 0.8 - beside, top: top + tilePx * 0.8, transform: 'translate(-50%, -50%)' }}
             title={m.name}
           >
             <div

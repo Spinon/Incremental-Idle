@@ -10,7 +10,7 @@ import GearChests from './GearChests'
 import GearSupplies from './GearSupplies'
 import GearWeapons from './GearWeapons'
 import { stopPlacing } from './placing'
-import { useGearDrag } from './useGearDrag'
+import { useSheetDrag } from './useSheetDrag'
 import './grimoire.css'
 import './gear.css'
 
@@ -19,6 +19,8 @@ const TABS = {
   supplies: ['Consumíveis', 'Consumables'], chests: ['Baús', 'Chests'],
 } as const
 type Tab = keyof typeof TABS
+
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
 
 /** Bag, weapons, consumables and chests in one sheet. Notices and rooms still open them through the tab and the page. */
 export default function NovaGear() {
@@ -46,15 +48,21 @@ export default function NovaGear() {
     setNotice('')
   }
 
-  useGearDrag(root, (kind, id, target) => {
-    const bag = useInventoryStore.getState()
-    if (kind === 'item') bag.equipItem(id, target.dataset.slot as EquipmentKey)
-    else if (kind === 'chest') bag.startOpeningChest(id)
-    else if (kind === 'supply') {
-      bag.assignQuickslot([...target.parentElement!.querySelectorAll('button')].indexOf(target as HTMLButtonElement), id)
-      stopPlacing()
-    } else if (bag.inventory.length < bag.maxSlots) bag.unequipSlot(id as EquipmentKey)
-    else setNotice(en ? 'Bag full. Free a slot or swap it with another item.' : 'Mochila cheia. Libere uma vaga ou troque por outra peça.')
+  useSheetDrag(root, {
+    targetsOf({ dataset: { drag, fits } }) {
+      if (drag === 'item') return all('.ne-body [data-slot]').filter(el => el.dataset.kind === fits)
+      return all(drag === 'worn' ? '.ne-bag' : drag === 'supply' ? '.nv-belt .ii-items button' : '.ne-opening')
+    },
+    drop({ dataset }, target) {
+      const bag = useInventoryStore.getState(), id = dataset.id!
+      if (dataset.drag === 'item') bag.equipItem(id, target.dataset.slot as EquipmentKey)
+      else if (dataset.drag === 'chest') bag.startOpeningChest(id)
+      else if (dataset.drag === 'supply') {
+        bag.assignQuickslot([...target.parentElement!.querySelectorAll('button')].indexOf(target as HTMLButtonElement), id)
+        stopPlacing()
+      } else if (bag.inventory.length < bag.maxSlots) bag.unequipSlot(id as EquipmentKey)
+      else setNotice(en ? 'Bag full. Free a slot or swap it with another item.' : 'Mochila cheia. Libere uma vaga ou troque por outra peça.')
+    },
   })
 
   return (
