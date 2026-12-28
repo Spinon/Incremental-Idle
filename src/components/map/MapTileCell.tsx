@@ -2,6 +2,7 @@ import heroMarker from '../../assets/hero/map-chibi.png'
 import type { PlacedTile } from '../../types/map'
 import { estimateMonster } from '../../formulas/monsters'
 import { MONSTER_MAP, MONSTERS } from '../../data/monsters'
+import { useSettingsStore } from '../../store/settingsStore'
 import { TileIcon, TileLevel, TileTerrain } from './TileArt'
 import { cn } from '../../lib/utils'
 
@@ -29,37 +30,39 @@ function visualContent(tile: PlacedTile, isPlayer: boolean): PlacedTile['content
   return tile.content
 }
 
-function buildTitle(tile: PlacedTile): string {
-  const base = `Tile Nível ${tile.level}`
-  if (tile.content.type === 'monster') {
-    const lvl      = tile.content.monsterLevel ?? tile.level
-    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
-    const g        = estimateMonster(template, lvl, 'normal')
-    return `${base} — ${template.name} Nv.${lvl}\nHP ${g.hp}  ATK ${g.atk}  DEF ${g.def}`
+const PLACES: Partial<Record<PlacedTile['content']['type'], [pt: string, en: string]>> = {
+  treasure: ['Tesouro: Demônio Dourado e baú', 'Treasure: Golden Demon and chest'],
+  market: ['Mercado', 'Market'],
+  tileMarket: ['Mercado de peças', 'Tile market'],
+  blueTower: ['Torre Azul', 'Blue Tower'],
+  whiteTower: ['Torre Branca', 'White Tower'],
+  dungeonObstacle: ['Parede', 'Wall'],
+  dungeonEvent: ['Evento da masmorra', 'Dungeon event'],
+}
+
+function buildTitle({ level, content, explored }: PlacedTile, en: boolean): string {
+  const base = en ? `Level ${level} tile` : `Peça de nível ${level}`
+  const template = MONSTER_MAP.get(content.monsterType ?? '') ?? MONSTERS[0]
+  const enemy = (lvl: number) => `${(en ? template.nameEn : template.namePt) ?? template.name} ${en ? 'Lv.' : 'Nv.'}${lvl}`
+  if (content.type === 'monster') {
+    const lvl = content.monsterLevel ?? level
+    const g = estimateMonster(template, lvl, 'normal')
+    return `${base}: ${enemy(lvl)}\nHP ${g.hp}  ATK ${g.atk}  DEF ${g.def}`
   }
-  if (tile.content.type === 'treasure') return `${base} — Tesouro: Demon Dourado e baú`
-  if (tile.content.type === 'market')   return `${base} — Mercado`
-  if (tile.content.type === 'tileMarket') return `${base} — Mercado de Tiles`
-  if (tile.content.type === 'blueTower') return `${base} — Torre Azul`
-  if (tile.content.type === 'whiteTower') return `${base} — Torre Branca`
-  if (tile.content.type === 'redTower') {
-    return tile.explored
-      ? `${base} - Uma torre vermelha, ela perdeu sua aura.`
-      : `${base} - Uma torre vermelha, tem uma aura sinistra.`
+  if (content.type === 'redTower') return `${base}: ${explored
+    ? (en ? 'a red tower, its aura has faded.' : 'uma torre vermelha, ela perdeu sua aura.')
+    : (en ? 'a red tower with a sinister aura.' : 'uma torre vermelha, tem uma aura sinistra.')}`
+  if (content.type === 'npcRescue') {
+    return `${base}: ${en ? 'Predator' : 'Predador'} ${enemy(content.monsterLevel ?? level + 3)}\nNPC: ${content.rescueNpc?.name ?? (en ? 'Unknown' : 'Desconhecido')}`
   }
-  if (tile.content.type === 'dungeonObstacle') return `${base} - Parede`
-  if (tile.content.type === 'dungeonEvent') return `${base} - Evento de dungeon`
-  if (tile.content.type === 'npcRescue') {
-    const lvl      = tile.content.monsterLevel ?? tile.level + 3
-    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
-    return base + ' - Predador ' + template.name + ' Nv.' + lvl + '\nNPC: ' + (tile.content.rescueNpc?.name ?? 'Desconhecido')
-  }
-  return base
+  const place = PLACES[content.type]
+  return place ? `${base}: ${place[en ? 1 : 0]}` : base
 }
 
 export default function MapTileCell({
   tile, isPlayer, isDestination, isSelected, teleportRole, towerLabel, visibility, dungeon, objective, ally, tileSize, onClick,
 }: Props) {
+  const en = useSettingsStore(s => s.lang === 'en')
   const content = visualContent(tile, isPlayer)
 
   const showContentIcon =
@@ -74,7 +77,7 @@ export default function MapTileCell({
   return (
     <div
       onClick={onClick}
-      title={coordinates ?? (visibility !== 'fog' ? buildTitle(tile) : undefined)}
+      title={coordinates ?? (visibility !== 'fog' ? buildTitle(tile, en) : undefined)}
       data-teleport={teleportRole}
       data-visibility={visibility}
       className={cn(

@@ -142,11 +142,11 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
             <UnitSprite side="player" isHit={playerHit} hitDuration={hitDuration} attacking={isPlayerAttacking} attackDurationMs={attackMs} />
           </div>
         </div>
-        <div className="nv-enemy" data-gone={over && winner === 'player'}>
+        <div className="nv-enemy" data-kind={enemy.monsterVariant} data-gone={over && winner === 'player'}>
           <button type="button" className="nv-plate" key={store.encounterId} onClick={() => setHistory('stats')}
             title={en ? 'See the enemy attributes' : 'Ver os atributos do inimigo'}>
             <strong>{enemyDisplayName} <span>{en ? 'Lv.' : 'Nv.'} {enemy.level}</span></strong>
-            {enemyModifierText && <small data-rarity={enemy.enraged ? 'enraged' : enemy.rarity}>{enemyModifierText}</small>}
+            {enemyModifierText && <small data-rarity={enemy.enraged ? 'enraged' : enemy.rarity} data-kind={enemy.monsterVariant}>{enemyModifierText}</small>}
             <span className="nv-bar" data-kind="health">
               <i style={{ width: `${Math.max(0, enemy.hp / Math.max(1, enemy.maxHp) * 100)}%` }} />
               <span>{short(Math.max(0, Math.floor(enemy.hp)))} / {short(Math.round(enemy.maxHp))}</span>

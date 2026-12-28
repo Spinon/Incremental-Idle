@@ -904,7 +904,7 @@ function ActiveTileInfoPanel({
         )}
         {enemyInfo?.predator && (
           <span className="rounded border border-purple-400/20 px-1.5 py-0.5 font-semibold text-purple-400">
-            Predator +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
+            {isEn ? 'Predator' : 'Predador'} +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
           </span>
         )}
         {enemyInfo && enemyInfo.rarity !== 'normal' && (
@@ -948,7 +948,7 @@ function ActiveTileInfoPanel({
 
       {enemyInfo && (
         <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
-          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">Nv.{enemyInfo.level}</span></span>
+          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">{isEn ? 'Lv.' : 'Nv.'}{enemyInfo.level}</span></span>
           <span>HP <span className="text-slate-300">{enemyInfo.stats.maxHp}</span></span>
           <span>ATK <span className="text-slate-300">{enemyInfo.stats.atk}</span></span>
           <span>DEF <span className="text-slate-300">{enemyInfo.stats.def}</span></span>
@@ -966,19 +966,23 @@ function ActiveTileInfoPanel({
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
 
+      {__UI_NOVA__ && NOVA && content?.type === 'npcRescue' && !explored && (
+        <p className="text-[11px]">{isEn ? 'Defeat the predator to free its captive.' : 'Vença o predador para resgatar quem ele prendeu.'}</p>
+      )}
+
       {content?.type === 'market' && (
         <div className="text-[11px] text-indigo-400/80">
-          {isEn ? 'Walk here to enter the shop.' : 'Va ate aqui para entrar na loja.'}
+          {isEn ? 'Walk here to enter the shop.' : 'Vá até aqui para entrar na loja.'}
         </div>
       )}
       {content?.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>
@@ -1048,7 +1052,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
@@ -1073,7 +1077,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
       )}
       {content.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>

@@ -41,6 +41,12 @@ interiores, o Grimório, o Equipamento (toque, arraste, venda, forja, atalhos e 
 
 `node tests/ux-dialogs.mjs` confere conta, offline e recuperação nas duas interfaces.
 
+## Inventário
+
+Conferido em 28/12/2026 contra `inventario-telas.md`: as ações e informações das telas atuais têm lugar na
+nova, por painel próprio ou pelo componente atual (mapa, herói, uso automático, login e recuperação). A comparação
+foi feita no código e nos testes, não jogando cada caso.
+
 ## Falta
 
 - Desenho próprio para o painel do Herói, que ainda é o atual com as cores novas.

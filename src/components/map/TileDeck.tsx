@@ -1,5 +1,6 @@
 import type { MapTile } from '../../types/map'
 import { tileGenerationIntervalMs } from '../../store/mapStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import { TileIcon, TileLevel, TileTerrain } from './TileArt'
 import { cn } from '../../lib/utils'
 
@@ -77,6 +78,7 @@ function TileCard({
   onDragEnd,
   onSelect,
 }: { dungeon: boolean; tile: MapTile; selected?: boolean; onDragStart(id: string): void; onDragEnd(): void; onSelect?(id: string): void }) {
+  const en = useSettingsStore(s => s.lang === 'en')
   return (
     <div
       onPointerDown={e => {
@@ -91,10 +93,10 @@ function TileCard({
         'ii-deck-piece relative w-[52px] h-[52px] cursor-pointer active:cursor-grabbing select-none hover:brightness-110',
         selected && 'ring-2 ring-sky-400 ring-offset-1 ring-offset-slate-900',
       )}
-      title={`Tile Nível ${tile.level} — ${
-        tile.content.type === 'treasure' ? 'Tesouro' :
-        tile.content.type === 'monster'  ? `Monstro L${tile.content.monsterLevel}` :
-        'Vazio'
+      title={`${en ? `Level ${tile.level} tile` : `Peça de nível ${tile.level}`}: ${
+        tile.content.type === 'treasure' ? (en ? 'treasure' : 'tesouro') :
+        tile.content.type === 'monster'  ? (en ? `enemy Lv.${tile.content.monsterLevel}` : `inimigo Nv.${tile.content.monsterLevel}`) :
+        en ? 'empty' : 'vazia'
       }`}
     >
       <TileTerrain tile={tile} dungeon={dungeon} decorate />
