@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChartColumn, ChevronDown, List, Skull } from 'lucide-react'
-import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
+import { MONSTER_MAP, monsterName } from '../data/monsters'
 import { useBattleStore, type LogEntry, type Unit } from '../store/battleStore'
 
 type View = 'combat' | 'deaths' | 'stats'
@@ -64,7 +64,7 @@ export default function MiniBattleHistory({ en, log, player, enemy }: {
         ) : <p>{en ? 'Waiting for combat events.' : 'Aguardando eventos de combate.'}</p>)}
         {view === 'deaths' && (deaths.length ? (
           <ul>{deaths.map(death => {
-            const template = FOREST_MONSTER_MAP.get(death.monsterType)
+            const template = MONSTER_MAP.get(death.monsterType)
             const name = template ? monsterName(template, en) : death.monsterName
             return <li key={death.id}><span>{name} · {level} {death.monsterLevel}</span>
               <strong>{death.monsterHpRemaining}/{death.monsterMaxHp} HP</strong></li>

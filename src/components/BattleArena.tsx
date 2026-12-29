@@ -1,21 +1,16 @@
 import { saveStorage } from '../store/save'
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { lazy, useEffect, useRef, useState, useCallback } from 'react'
 import { STATUS_ICONS, STATUS_COLOR, STATUS_LABEL_PT, STATUS_LABEL_EN, type StatusType } from '../types/element'
 import { useBattleStore } from '../store/battleStore'
 import { useSpellStore } from '../store/spellStore'
 import { useBattleView, useFloatExpiry, useNewHits } from '../hooks/useBattleView'
 import { useUIStore } from '../store/uiStore'
 import { SPELL_ICONS, SPELL_MAP, WORD_ICONS } from '../data/spells'
-import {
-  attackerAtkFromPrecision,
-  attackerCannotCrit,
-  attackerMissChance,
-  attackSpeedMult,
-  damageReductionRemoval,
-  damageTakenMult,
-  defenderCannotDodge,
-} from '../formulas/statusEffects'
-import { FOREST_MONSTER_MAP, monsterName } from '../data/monsters'
+import { MONSTER_MAP } from '../data/monsters'
+import { MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN } from '../formulas/monsters'
+import { formatDebuffMultiplier, formatPercent } from '../lib/formatStats'
+import { BIOME_INFO } from '../data/biomes'
+import { useMapStore } from '../store/mapStore'
 import { partySlotColor } from '../lib/partySlots'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
@@ -39,27 +34,20 @@ import BattleShortcuts from './BattleShortcuts'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import './BattleArena.css'
 import PartyNpcSprite from './icons/party/PartyNpcSprite'
-import type { DeathRecord, Unit } from '../store/battleStore'
+import TabBoundary from './TabBoundary'
+
+const DeathLogPanel = lazy(() => import('./DeathLogPanel'))
+const EnemyStatsPanel = lazy(() => import('./EnemyStatsPanel'))
 const BUFF_STATUS_TYPES = new Set<StatusType>(['regen', 'blessed'])
 const PERCENT_BUFF_STATS = new Set([
   'attackSpeed', 'dodgeChance', 'critChance', 'critDamage', 'damageReduction',
   'healBonus', 'moveSpeed', 'dropChance', 'xpBonus',
 ])
 
-function formatPercent(value: number): string {
-  return `${(value * 100).toFixed(1).replace(/\.0$/, '')}%`
-}
-
 function formatBuffValue(stat: string, value: number): string {
   return PERCENT_BUFF_STATS.has(stat)
     ? `+${formatPercent(value)} ${stat}`
     : `+${value} ${stat}`
-}
-
-function formatDebuffMultiplier(mult: number): string {
-  const diff = mult - 1
-  const sign = diff >= 0 ? '+' : ''
-  return `${sign}${formatPercent(diff)}`
 }
 
 function abbreviateSpellName(name?: string): string {
@@ -99,30 +87,6 @@ function BleedIcon({ size = 11 }: { size?: number }) {
     </svg>
   )
 }
-
-const DEATH_RARITY_LABEL_PT = {
-  normal: 'Normal',
-  uncommon: 'Incomum',
-  rare: 'Raro',
-  epic: 'Épico',
-  unique: 'Único',
-} as const
-
-const DEATH_RARITY_LABEL_EN = {
-  normal: 'Normal',
-  uncommon: 'Uncommon',
-  rare: 'Rare',
-  epic: 'Epic',
-  unique: 'Unique',
-} as const
-
-const DEATH_RARITY_COLOR = {
-  normal: 'text-slate-300',
-  uncommon: 'text-green-300',
-  rare: 'text-blue-300',
-  epic: 'text-purple-300',
-  unique: 'text-orange-300',
-} as const
 
 const SEEN_DEATH_KEY = 'incremental_idle_seen_death_id'
 const FOREST_ARENA_FRAMES = [
@@ -176,243 +140,11 @@ function ForestFrames({ motion }: { motion: boolean }) {
 
 const PARTY_SPRITE_SIZE = 68
 
-function DeathLogPanel({ deaths, isEn }: { deaths: DeathRecord[]; isEn: boolean }) {
-  return (
-    <div className="w-full rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-xl overflow-hidden">
-      <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-          {isEn ? 'Deaths' : 'Últimas mortes'}
-        </p>
-        <span className="text-[10px] text-slate-600 tabular-nums">{deaths.length}/8</span>
-      </div>
-
-      {deaths.length === 0 ? (
-        <div className="px-3 py-5 text-center">
-          <p className="text-xs text-slate-500">
-            {isEn ? 'No deaths recorded yet.' : 'Nenhuma morte registrada ainda.'}
-          </p>
-        </div>
-      ) : (
-        <div className="max-h-64 overflow-y-auto p-2 flex flex-col gap-1.5">
-          {deaths.map((death) => {
-            const template = FOREST_MONSTER_MAP.get(death.monsterType)
-            const deathMonsterName = template ? monsterName(template, isEn) : death.monsterName
-            const rarityLabel = isEn
-              ? DEATH_RARITY_LABEL_EN[death.monsterRarity]
-              : DEATH_RARITY_LABEL_PT[death.monsterRarity]
-            const variation = [
-              death.monsterRarity !== 'normal' ? rarityLabel : null,
-              death.monsterEnraged ? (isEn ? 'Enraged' : 'Furioso') : null,
-            ].filter(Boolean).join(' · ')
-
-            return (
-              <div key={death.id} className="rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-base leading-none">🪦</span>
-                  <p className="text-[11px] font-bold text-slate-200 truncate flex-1">
-                    {deathMonsterName}
-                  </p>
-                  <span className="text-[10px] font-black text-red-300 tabular-nums">
-                    Lv.{death.monsterLevel}
-                  </span>
-                </div>
-
-                <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-500">
-                  <span>{isEn ? 'Player' : 'Player'} <b className="text-slate-300">Lv.{death.playerLevel}</b></span>
-                  <span>{isEn ? 'Tiles' : 'Tiles'} <b className="text-slate-300">{death.tilesPlaced}</b></span>
-                  <span className="col-span-2">
-                    HP {isEn ? 'left' : 'restante'}{' '}
-                    <b className="text-red-300">{death.monsterHpRemaining}/{death.monsterMaxHp}</b>
-                  </span>
-                  <span className="col-span-2">
-                    {isEn ? 'Variation' : 'Variação'}{' '}
-                    <b className={cn(DEATH_RARITY_COLOR[death.monsterRarity], !variation && 'text-slate-400')}>
-                      {variation || (isEn ? 'None' : 'Nenhuma')}
-                    </b>
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-}
-
-type EnemyStatKey =
-  | 'atk'
-  | 'def'
-  | 'maxHp'
-  | 'atkSpeed'
-  | 'dodgeChance'
-  | 'accuracy'
-  | 'critChance'
-  | 'critDamage'
-  | 'damageReduction'
-  | 'magicDamage'
-  | 'resIgnea'
-  | 'resGlacial'
-  | 'resSombria'
-  | 'resVital'
-  | 'missChance'
-  | 'damageTaken'
-
-function formatEnemyStat(key: EnemyStatKey, value: number): string {
-  switch (key) {
-    case 'atkSpeed':
-      return `${value.toFixed(2).replace(/\.00$/, '')}x`
-    case 'dodgeChance':
-    case 'accuracy':
-    case 'critChance':
-    case 'damageReduction':
-    case 'resIgnea':
-    case 'resGlacial':
-    case 'resSombria':
-    case 'resVital':
-    case 'missChance':
-      return formatPercent(value)
-    case 'critDamage':
-    case 'damageTaken':
-      return `${value.toFixed(2).replace(/\.00$/, '')}x`
-    case 'def':
-      return value.toFixed(1).replace(/\.0$/, '')
-    default:
-      return String(Math.round(value))
-  }
-}
-
-function enemyDisplayStats(enemy: Unit, statuses: ReturnType<typeof useBattleStore.getState>['enemyStatuses']) {
-  const missChance = attackerMissChance(statuses)
-  const dmgTaken = damageTakenMult(statuses)
-  const reductionRemoval = damageReductionRemoval(statuses)
-  const effectiveAtk = attackerAtkFromPrecision(statuses)
-    ? Math.max(1, Math.round((enemy.critChance + enemy.accuracy) * 100))
-    : enemy.atk
-
-  return {
-    atk: effectiveAtk,
-    def: enemy.def,
-    maxHp: enemy.maxHp,
-    atkSpeed: Math.max(0.1, enemy.atkSpeed * attackSpeedMult(statuses)),
-    dodgeChance: defenderCannotDodge(statuses) ? 0 : enemy.dodgeChance,
-    accuracy: enemy.accuracy,
-    critChance: attackerCannotCrit(statuses) ? 0 : enemy.critChance,
-    critDamage: enemy.critDamage,
-    damageReduction: Math.max(0, enemy.damageReduction * (1 - reductionRemoval)),
-    magicDamage: enemy.magicDamage,
-    resIgnea: enemy.resIgnea,
-    resGlacial: enemy.resGlacial,
-    resSombria: enemy.resSombria,
-    resVital: enemy.resVital,
-    missChance,
-    damageTaken: dmgTaken,
-  } satisfies Record<EnemyStatKey, number>
-}
-
-function isEnemyBaseUsable(base: Unit, enemy: Unit): boolean {
-  return base.level === enemy.level &&
-    base.monsterType === enemy.monsterType &&
-    base.rarity === enemy.rarity &&
-    base.monsterVariant === enemy.monsterVariant &&
-    base.enraged === enemy.enraged
-}
-
-function EnemyStatsPanel({
-  base,
-  enemy,
-  statuses,
-  activeDebuff,
-  isEn,
-}: {
-  base: Unit
-  enemy: Unit
-  statuses: ReturnType<typeof useBattleStore.getState>['enemyStatuses']
-  activeDebuff: ReturnType<typeof useSpellStore.getState>['activeDebuff']
-  isEn: boolean
-}) {
-  const baseStats = enemyDisplayStats(base, [])
-  const currentStats = enemyDisplayStats(enemy, statuses)
-  const rows: { key: EnemyStatKey; label: string }[] = [
-    { key: 'atk', label: 'ATK' },
-    { key: 'def', label: 'DEF' },
-    { key: 'maxHp', label: isEn ? 'Max HP' : 'HP Max' },
-    { key: 'atkSpeed', label: isEn ? 'Atk Speed' : 'Vel. Atk' },
-    { key: 'dodgeChance', label: isEn ? 'Dodge' : 'Esquiva' },
-    { key: 'accuracy', label: isEn ? 'Accuracy' : 'Precisao' },
-    { key: 'critChance', label: isEn ? 'Crit Chance' : 'Crit' },
-    { key: 'critDamage', label: isEn ? 'Crit Dmg' : 'Dano Crit' },
-    { key: 'damageReduction', label: isEn ? 'Dmg Red.' : 'Red. Dano' },
-    { key: 'magicDamage', label: isEn ? 'Magic' : 'Magico' },
-    { key: 'resIgnea', label: isEn ? 'Fire Res.' : 'Res. Fogo' },
-    { key: 'resGlacial', label: isEn ? 'Cold Res.' : 'Res. Gelo' },
-    { key: 'resSombria', label: isEn ? 'Dark Res.' : 'Res. Sombra' },
-    { key: 'resVital', label: isEn ? 'Bio Res.' : 'Res. Vital' },
-    { key: 'missChance', label: isEn ? 'Miss +' : 'Erro +' },
-    { key: 'damageTaken', label: isEn ? 'Dmg Taken' : 'Dano Receb.' },
-  ]
-  const activeStatusText = statuses.length > 0
-    ? statuses.map(s => `${isEn ? STATUS_LABEL_EN[s.type] : STATUS_LABEL_PT[s.type]} ${s.turnsLeft}t`).join(' / ')
-    : (isEn ? 'No status effects' : 'Sem status ativos')
-
-  return (
-    <div className="w-full rounded-xl border border-slate-700/70 bg-slate-950/95 shadow-xl overflow-hidden">
-      <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-          {isEn ? 'Enemy Attributes' : 'Atributos do Inimigo'}
-        </p>
-        <span className="text-[10px] text-slate-600 tabular-nums">base -&gt; {isEn ? 'current' : 'atual'}</span>
-      </div>
-
-      <div className="p-2">
-        <div className="mb-2 rounded-lg border border-slate-800 bg-slate-900/70 px-2.5 py-2">
-          <p className="text-[9px] uppercase tracking-widest text-slate-500 font-bold">
-            {isEn ? 'Active modifiers' : 'Modificadores ativos'}
-          </p>
-          <p className="mt-1 text-[10px] leading-4 text-slate-400">{activeStatusText}</p>
-          {activeDebuff && (
-            <p className="mt-1 text-[10px] leading-4 text-purple-300">
-              {isEn ? 'Spell debuff' : 'Debuff de magia'}: ATK {formatDebuffMultiplier(activeDebuff.atkMult)}, {isEn ? 'Speed' : 'Vel.'} {formatDebuffMultiplier(activeDebuff.atkSpeedMult)} ({activeDebuff.remaining}t)
-            </p>
-          )}
-        </div>
-
-        <div className="max-h-64 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          {rows.map(({ key, label }) => {
-            const baseValue = baseStats[key]
-            const currentValue = currentStats[key]
-            const changed = Math.abs(baseValue - currentValue) > 0.0001
-            return (
-              <div key={key} className={cn(
-                'rounded-lg border px-2 py-1.5 flex items-center gap-2',
-                changed
-                  ? 'border-indigo-700/60 bg-indigo-950/25'
-                  : 'border-slate-800 bg-slate-900/55',
-              )}>
-                <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-slate-400">{label}</span>
-                <span className="shrink-0 text-[10px] font-black tabular-nums text-slate-500">
-                  {formatEnemyStat(key, baseValue)}
-                </span>
-                <span className="shrink-0 text-[10px] text-slate-600">-&gt;</span>
-                <span className={cn(
-                  'shrink-0 text-[10px] font-black tabular-nums',
-                  changed ? 'text-indigo-300' : 'text-slate-300',
-                )}>
-                  {formatEnemyStat(key, currentValue)}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function BattleArena() {
   const compactHistory = useMediaQuery('(orientation: landscape) and (max-height: 550px) and (max-width: 1023px)')
   const { store, mana, derivedStats, items, spells, autoSlots, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const deathHistory = useBattleStore(s => s.deathHistory)
+  const biome      = useMapStore(s => s.biome)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
@@ -421,12 +153,12 @@ export default function BattleArena() {
   const activeDebuff    = useSpellStore(s => s.activeDebuff)
   const heroLevel = useHeroStore(s => s.level)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
-  const currentEnemyTemplate = FOREST_MONSTER_MAP.get(store.enemy.monsterType ?? '')
+  const currentEnemyTemplate = MONSTER_MAP.get(store.enemy.monsterType ?? '')
   const enemyDisplayName = isEn
     ? (store.enemy.monsterVariant === 'golden' ? (store.enemy.nameEn ?? store.enemy.name) : (currentEnemyTemplate?.nameEn ?? store.enemy.nameEn ?? store.enemy.name))
     : (store.enemy.monsterVariant === 'golden' ? (store.enemy.namePt ?? store.enemy.name) : (currentEnemyTemplate?.namePt ?? store.enemy.namePt ?? store.enemy.name))
   const enemyRarityLabel = store.enemy.rarity && store.enemy.rarity !== 'normal'
-    ? (isEn ? DEATH_RARITY_LABEL_EN[store.enemy.rarity] : DEATH_RARITY_LABEL_PT[store.enemy.rarity])
+    ? (isEn ? MONSTER_RARITY_LABEL_EN[store.enemy.rarity] : MONSTER_RARITY_LABEL[store.enemy.rarity])
     : null
   const enemyModifierText = [
     enemyRarityLabel,
@@ -565,11 +297,11 @@ export default function BattleArena() {
 
   return (
     <div id="battle-panel">
-      <div ref={arenaRef} className="ii-arena arena-bg arena-bg--forest">
-        <ForestFrames motion={motion} />
+      <div ref={arenaRef} className={`ii-arena arena-bg arena-bg--${biome}`}>
+        {biome === 'forest' && <ForestFrames motion={motion} />}
         <div className="arena-forest-foreground-overlay" />
 
-        <div className="ii-arena-title">{isEn ? 'Ancient Forest' : 'Floresta Antiga'}</div>
+        <div className="ii-arena-title">{BIOME_INFO[biome].arena[lang]}</div>
         <div className="ii-arena-corners" aria-hidden><i /><i /><i /><i /></div>
 
         {partyFollowers.length > 0 && (
@@ -934,16 +666,13 @@ export default function BattleArena() {
           })
         }
       </div>}
-        {showDeathLog && <DeathLogPanel deaths={deathHistory} isEn={isEn} />}
-        {history === 'stats' && (
-          <EnemyStatsPanel
-            base={isEnemyBaseUsable(store.enemyBase, store.enemy) ? store.enemyBase : store.enemy}
-            enemy={store.enemy}
-            statuses={store.enemyStatuses}
-            activeDebuff={activeDebuff}
-            isEn={isEn}
-          />
-        )}
+        <TabBoundary isEn={isEn}>
+          {showDeathLog && <DeathLogPanel deaths={deathHistory} isEn={isEn} />}
+          {history === 'stats' && (
+            <EnemyStatsPanel base={store.enemyBase} enemy={store.enemy} statuses={store.enemyStatuses}
+              activeDebuff={activeDebuff} isEn={isEn} />
+          )}
+        </TabBoundary>
       </div>
     </div>
   )

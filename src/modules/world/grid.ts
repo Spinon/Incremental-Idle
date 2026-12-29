@@ -25,7 +25,7 @@ export function chebyshevDistance(a: Point, b: Point): number {
 }
 
 export function isInteriorContentType(type: TileContent['type']): boolean {
-  return type === 'market' || type === 'tileMarket' || type === 'quest' || type === 'redTower'
+  return type === 'market' || type === 'tileMarket' || type === 'quest' || type === 'redTower' || type === 'whiteTower'
 }
 
 function opens(tile: PlacedTile, dir: Direction): boolean {

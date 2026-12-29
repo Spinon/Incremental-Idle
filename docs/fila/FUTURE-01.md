@@ -14,13 +14,12 @@ abaixo substituem as sugestões anteriores em caso de conflito.
 
 ### Torre Branca
 
-- Acesso após X peças colocadas naquele bioma. O primeiro par é Floresta
-  e Deserto. Vencer o guardião oferece a escolha de subir; não força a troca.
+- Começa a surgir no mapa após **200 peças colocadas na Floresta** (Lucas,
+  27/12/2026). O limiar dos próximos biomas fica em aberto. O primeiro par
+  é Floresta e Deserto. Vencer o guardião oferece a escolha de subir; não força a troca.
 - É preciso visitar fisicamente uma Torre Branca para mudar de andar,
   inclusive no retorno. Prever um ponto de retorno no Deserto.
-- Proposta de chefe: esferas interrompem um ataque fatal anunciado.
-  Prototipar tempo de reação independente da velocidade, toque, teclado,
-  pausa por perda de foco e retomada. Não iniciar a prova interativa offline.
+- [FIGHT-02](FIGHT-02.md): alvos interrompem um golpe anunciado. Protótipo em DEV.
 
 ### Torre Negra
 
@@ -66,11 +65,13 @@ abaixo substituem as sugestões anteriores em caso de conflito.
    Ativar marcos de Remort só quando o sistema existir.
 4. **[ACH-03](#menu-de-conquistas) implementado em DEV.** Oitava aba,
    estatísticas, filtros, títulos, loja de skins e notificações em PT/EN.
-5. **WORLD-02:** separar os andares da mesma jornada.
+5. **[WORLD-02](WHITE-01.md#andares-world-02) implementado em DEV:** separar os andares da mesma jornada.
    Guardar grid, fog, deck, posição, sorteios e ofertas por andar; identificar
    missões pelo andar. Simular só o ativo. Manter o sorteio especial no
    fog, nunca no encaixe. Não usar o contador local de peças como histórico.
-6. **FIGHT-02, WHITE-01 e BIOME-01:** primeiro percurso jogável Floresta →
+6. **FIGHT-02, WHITE-01 e [BIOME-01](BIOME-01.md):** base do Deserto
+   e [Torre Branca](WHITE-01.md) implementadas em DEV com placeholders, com
+   protótipo da [prova interativa](FIGHT-02.md). Primeiro percurso jogável Floresta →
    guardião → Deserto → retorno. Verificar que viajar não apaga o outro
    mapa e que morrer invalida todos, inclusive missões e posições antigas.
    Testar morte na Floresta e no Deserto após a primeira conquista. Mesmo
@@ -274,9 +275,8 @@ a distância do inimigo, as armas, o estoque e os prêmios de descoberta.
   Medir o impacto acumulado sobre XP ao longo de várias existências.
 - Definir o efeito futuro dos reinícios manuais e por falta de encaixes
   nos desbloqueios de andares e na elegibilidade para Ecos.
-- Fixar o limiar por bioma e a garantia de aparecimento da Torre Branca.
-  Definir se o contador atravessa derrotas e se a passagem exige novo
-  confronto em visitas posteriores sem morte entre elas.
+- Definir o limiar dos biomas seguintes. As escolhas atuais de aparecimento,
+  contagem e novo confronto estão em [WHITE-01](WHITE-01.md#regras).
 - Definir quais explorações contam para prestígio (grupo, dungeons e mapas
   regenerados). Evitar crédito duplicado por fuga, revisita ou recarga.
   Calibrar conversão e bônus de XP incluindo missões e caçadas após BAL-02.

@@ -1,5 +1,6 @@
 import { MAX_SKIP_CHARGES, PROGRESSION_VERSION, validAttribute, validLevel, validRandomState, validRates } from './progressionCursor.ts'
 import { OFFLINE_MAX_MS } from './offlineTime.ts'
+import { BIOMES, FLOOR_KEYS } from '../types/map.ts'
 import { validAutoGap } from '../modules/world/exploration.ts'
 import { CYCLE_VERSION, validCycle } from '../modules/progression/cycle.ts'
 import { ACHIEVEMENT_VERSION } from '../modules/progression/achievements.ts'
@@ -68,6 +69,11 @@ const mapSnapshot = {
   interiorEntryFrom: nullable(point), stuckPending: bool, marketOffers: dictionary(record),
   tileMarketOffers: dictionary(record), bountyTiles: dictionary(record),
 }
+const mapFloor = {
+  ...mapSnapshot, deck: list(tile), deckAccum: num, tilesPlaced: num, easyTilesRemaining: num,
+  worldRng: validRandomState, biome: choice(...BIOMES),
+  fogSeed: (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
+}
 const monsterXp = partial({ xp: num, monsterLevel: num })
 const monsterXpList = list(monsterXp)
 const unit = partial({
@@ -119,9 +125,11 @@ const stores: Record<string, Fields> = {
       if (record(value) && record(value.achievements)) assertVersion(value.achievements.version, ACHIEVEMENT_VERSION)
       return validCycle(value)
     },
-    ...mapSnapshot, deck: list(tile), deckAccum: num, pendingXp: num, pendingGold: num,
-    worldRng: validRandomState,
-    fogSeed: value => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff,
+    ...mapFloor, pendingXp: num, pendingGold: num, guardianDefeated: bool,
+    // Stored under its own biome, and complete: it replaces the whole open map.
+    floors: value => record(value) && Object.entries(value).every(([biome, floor]) => partial(mapFloor)(floor)
+      && (floor as Record<string, unknown>).biome === biome
+      && FLOOR_KEYS.every(key => key in (floor as object))),
     pendingWeaponMaterials: objects, pendingChests: list(chest), pendingNpcRecruit: nullable(npc),
     // Older maps predate the queue and the three-state exploration mode.
     pendingMonsterXp: nullable(value => monsterXp(value) || monsterXpList(value)),
@@ -130,12 +138,15 @@ const stores: Record<string, Fields> = {
       active: bool, origin: point, originKey: text, bossKey: text, bossLevel: num,
       bossMonsterType: text, bossSpellIds: strings, snapshot: partial(mapSnapshot),
     })),
-    redTowerVictoryRewards: nullable(record), tilesPlaced: num, defeatPending: bool,
-    levelOffset: num, easyTilesRemaining: num, riskMode: bool, autoLevelGap: validAutoGap,
+    redTowerVictoryRewards: nullable(record), defeatPending: bool,
+    levelOffset: num, riskMode: bool, autoLevelGap: validAutoGap,
   },
   'incremental-idle-battle': {
     timeline: value => record(value) && text(value.stage) && text(value.interior) && bool(value.held)
       && [value.remaining, value.autoUseMs, value.elapsedMs].every(n => typeof n === 'number' && n >= 0 && n <= 10000),
+    trial: nullable(value => record(value) && list(bool)(value.broken) && (value.broken as unknown[]).length > 0
+      && num(value.remaining) && bool(value.running) && bool(value.ended)),
+    trialsDone: num,
     player: unit, enemy: unit, enemyBase: unit, phase: choice('empty', 'idle', 'attacking', 'over'),
     attacker: side, speed: num, skipAnim: bool, winner: nullable(side),
     hitLanded: bool, combatRng: validRandomState, skipSpent: bool,
@@ -161,7 +172,7 @@ const stores: Record<string, Fields> = {
     activeDebuff: nullable(record), autoSlots: list(partial({ enabled: bool, hpThreshold: num })),
   },
   'incremental-idle-quests': {
-    quests: list(partial({ id: text, status: text, objective: record, rewards: record })),
+    quests: list(partial({ id: text, status: text, biome: choice(...BIOMES), objective: record, rewards: record })),
   },
   'incremental-idle-party': {
     partyRng: validRandomState,

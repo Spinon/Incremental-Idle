@@ -8,10 +8,11 @@ import { initialRandomState, resumeRandom } from '../core/simulation'
 import { useHeroStore } from './heroStore'
 import { useMapStore } from './mapStore'
 import type { Point } from '../modules/world/grid'
-import { advanceCombatStage, applyHit, calcHits, liveFight, tickStatuses } from '../modules/fight/combat'
+import { advanceCombatStage, applyHit, calcHits, liveFight, openingSide, tickStatuses } from '../modules/fight/combat'
+import { breakTarget, startTrial, tickTrial, TRIALS, type Trial } from '../modules/fight/trial'
 import type { ConsumableLogLabel, Fight, LogEntry, Speed, SpellLogData, Unit } from '../modules/fight/combat'
 export type { ConsumableLogLabel, LogEntry, Phase, Side, Speed, SpellLogData, Unit } from '../modules/fight/combat'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters'
+import { MONSTER_MAP, MONSTERS, FOREST_RANDOM_MONSTERS } from '../data/monsters'
 import { useInventoryStore } from './inventoryStore'
 import { useSpellStore } from './spellStore'
 import { getWeaponCombatProfile } from '../formulas/weapons'
@@ -63,6 +64,9 @@ type HeroSync = ReturnType<typeof battleStats>
 
 interface BattleStore extends Fight {
   timeline: Timeline
+  /** Guardian blow waiting for the player. The world stands still meanwhile. */
+  trial: Trial | null
+  trialsDone: number
   encounterId: number
   combatRng: readonly number[]
   enemyBase: Unit
@@ -101,6 +105,10 @@ interface BattleStore extends Fight {
   rollCombatRandom(): number
   advanceSwing(expected: BattleStore, instant?: boolean): void
   simulateBattle(): void
+  startTrial(): void
+  runTrial(running: boolean): void
+  breakTarget(index: number): void
+  tickTrial(ms: number): void
   skipBattle(encounterId: number): boolean
   reset(): void
   flee(): void
@@ -126,7 +134,7 @@ const INITIAL_PLAYER: Unit = {
 }
 
 function makeInitialEnemy(): Unit {
-  return buildMonster(FOREST_MONSTERS[0], 1, 'normal')
+  return buildMonster(MONSTERS[0], 1, 'normal')
 }
 
 function syncBattlePlayerFromStores() {
@@ -139,6 +147,8 @@ export const useBattleStore = create<BattleStore>()(
   persist(
   immer((set, get) => ({
     timeline: newTimeline(),
+    trial: null,
+    trialsDone: 0,
     encounterId: 0,
     hitLanded: false,
     combatRng: initialRandomState(Math.floor(Math.random() * 0x100000000)),
@@ -187,11 +197,13 @@ export const useBattleStore = create<BattleStore>()(
         st.encounterId++
         st.timeline.stage = ''
         st.hitLanded = false
+        st.trial = null
+        st.trialsDone = 0
         const rng = resumeRandom(st.combatRng)
         const resolvedTilesPlaced = tilesPlaced ?? st.nextTilesPlaced
         const resolvedType = monsterType ?? FOREST_RANDOM_MONSTERS[Math.floor(rng.random() * FOREST_RANDOM_MONSTERS.length)].id
         const resolvedRarity = monsterRarity ?? pickMonsterRarity(resolvedTilesPlaced, rng.random)
-        const template = FOREST_MONSTER_MAP.get(resolvedType) ?? FOREST_MONSTERS[0]
+        const template = MONSTER_MAP.get(resolvedType) ?? MONSTERS[0]
         const isEnraged = enraged ?? false
         const resolvedBaseLevel = baseLevel ?? level
 
@@ -253,7 +265,7 @@ export const useBattleStore = create<BattleStore>()(
         st.encounterOrigin = { ...useMapStore.getState().playerPos }
         st.encounterReward = encounterReward ?? null
         st.rewardsClaimed = false
-        st.attacker     = 'player'
+        st.attacker     = openingSide(st.enemy)
         st.winner       = null
         st.log          = []
         st.turn         = 0
@@ -264,7 +276,9 @@ export const useBattleStore = create<BattleStore>()(
         st.heroStatuses   = []
         st.enemyBleedPower = 0
         st.heroShield = 0
-        const hits      = calcHits(st.player.atkSpeed, st.enemy.atkSpeed)
+        const hits      = st.attacker === 'player'
+          ? calcHits(st.player.atkSpeed, st.enemy.atkSpeed)
+          : calcHits(st.enemy.atkSpeed, st.player.atkSpeed)
         st.hitsLeft     = hits
         st.comboSize    = hits
       })
@@ -330,7 +344,7 @@ export const useBattleStore = create<BattleStore>()(
 
     advanceSwing: (expected, instant = false) => {
       const battle = get()
-      if (!liveFight(battle) || battle.encounterId !== expected.encounterId
+      if (!liveFight(battle) || battle.trial || battle.encounterId !== expected.encounterId
         || battle.phase !== expected.phase || battle.turn !== expected.turn
         || battle.hitsLeft !== expected.hitsLeft || battle.hitLanded !== expected.hitLanded) return
       let endOfRound = false
@@ -365,15 +379,30 @@ export const useBattleStore = create<BattleStore>()(
       // live clock or the next offline step, never leave animation disabled.
       for (let i = 0; i < 2000; i++) {
         const current = get()
-        if (current.encounterId !== id || !liveFight(current)) return
+        // A skip stops at a guardian blow and goes on once it is settled.
+        if (current.encounterId !== id || !liveFight(current) || current.trial) return
         current.advanceSwing(current, true)
+        current.startTrial()
       }
       if (get().encounterId === id && liveFight(get())) set({ skipAnim: false })
     },
 
+    startTrial: () => {
+      const { trial, enemy } = get()
+      if (!trial && TRIALS[enemy.monsterType ?? '']) set(startTrial)
+    },
+    runTrial: running => set(st => { if (st.trial && !st.trial.ended) st.trial.running = running }),
+    breakTarget: index => set(st => breakTarget(st, index)),
+    tickTrial: ms => {
+      if (!get().trial?.running) return
+      let settled = false
+      set(st => { settled = tickTrial(st, ms) })
+      if (settled && get().skipAnim) get().simulateBattle()
+    },
+
     skipBattle: (encounterId) => {
       const battle = get()
-      if (battle.encounterId !== encounterId || !liveFight(battle) || battle.skipAnim || battle.skipSpent
+      if (battle.encounterId !== encounterId || !liveFight(battle) || battle.trial || battle.skipAnim || battle.skipSpent
         || useMapStore.getState().scene !== 'map' || !(useHeroStore.getState().skipCharges >= 1)) return false
       set({ skipAnim: true, skipSpent: true })
       if (get().encounterId !== encounterId || !liveFight(get())) return false
@@ -519,6 +548,8 @@ export const useBattleStore = create<BattleStore>()(
         st.encounterId++
         st.timeline.stage = ''
         st.hitLanded = false
+        st.trial = null
+        st.trialsDone = 0
         st.rewardsClaimed = false
         st.encounterReward = null
         st.encounterOrigin = null
@@ -560,11 +591,14 @@ export const useBattleStore = create<BattleStore>()(
         state.hitLanded = true
       }
       state.skipAnim = false
+      if (state.trial && !state.trial.ended) state.trial = { ...state.trial, running: false }
       state.encounterId = current.encounterId + 1
       return state
     },
     partialize: (state) => ({
       timeline:             state.timeline,
+      trial:                state.trial,
+      trialsDone:           state.trialsDone,
       player:               state.player,
       enemy:                state.enemy,
       enemyBase:            state.enemyBase,

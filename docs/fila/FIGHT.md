@@ -10,6 +10,9 @@ Integrado em DEV, sem SQL nem mudança de versão do save. A unidade comparada
   e efeitos periódicos. Recebe dados de armas, buffs e sorteio por parâmetro.
   O primeiro efeito letal encerra o processamento. Gravidade é consumida na
   troca; recargas e efeitos de rodada avançam quando a vez passa ao inimigo.
+- `trait` dá uma dinâmica por espécie, sem sorteio próprio. Só o Deserto usa
+  ([regras](BIOME-01.md#dinâmica)). O herói começa atacando, exceto contra
+  `ambush`.
 - [Store](../../src/store/battleStore.ts): `advanceSwing` é o caminho comum.
   [Relógio](../../src/modules/fight/timeline.ts) consome o tempo por etapa, fora
   da arena e do miniplayer. O relógio preserva o restante da etapa na pausa
@@ -54,11 +57,11 @@ Integrado em DEV, sem SQL nem mudança de versão do save. A unidade comparada
 
 ## Validação local
 
-- `node --test tests/fight.mjs`: seis casos de relógio, combate e save.
+- `node --test tests/fight.mjs`: casos de relógio, combate, dinâmicas do Deserto e save.
   Com HERO, LOOT, progressão, agendamento, relógio do servidor, journal
   e validação de saves: 156 testes aprovados.
 - `node tests/sandbox.mjs`: Chromium com API simulada. Recorte:
-  `testHero testFightSpells testFightClock testFightSkip testFightReplay testFightRescue testFightConflict`.
+  `testHero testFightSpells testFightClock testFightSkip testFightReplay testFightTraits testFightRescue testFightConflict`.
   Inclui aba de mapa, pausa após contato, clique duplicado, troca no mesmo
   ciclo, limite de 2.000 golpes, resgate offline e recarga, mana em PT
   desktop e EN a 390 px. Com 25 de Inteligência, o exemplo de 12 de mana

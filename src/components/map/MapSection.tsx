@@ -14,7 +14,8 @@ import { useUIStore } from '../../store/uiStore'
 import { usePartyStore } from '../../store/partyStore'
 import { getMaxDeck } from '../../formulas/derived'
 import { estimateMonster, MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN, MONSTER_RARITY_COLOR } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, monsterName } from '../../data/monsters'
+import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
+import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import MapViewport from './MapViewport'
@@ -227,12 +228,13 @@ export default function MapSection() {
   const maxDeck = getMaxDeck(derived.vision)
 
   const inDungeon = useMapStore(s => !!s.dungeonRun)
+  const biome = useMapStore(s => s.biome)
   const allQuests    = useQuestStore(s => s.quests)
   const questMarkers = useMemo<QuestMapMarker[]>(() => {
     const markers: QuestMapMarker[] = []
     if (inDungeon) return markers
     for (const q of allQuests) {
-      if (q.status !== 'active') continue
+      if (q.status !== 'active' || (q.biome ?? 'forest') !== biome) continue
       const obj = q.objective
       if (obj.type === 'escort') {
         if (!obj.reached)
@@ -257,7 +259,7 @@ export default function MapSection() {
       }
     }
     return markers
-  }, [allQuests, inDungeon])
+  }, [allQuests, biome, inDungeon])
 
   const selectedTile = selectedPos ? (grid[gridKey(selectedPos.x, selectedPos.y)] ?? null) : null
   const selectedSight = selectedPos && !selectedTile
@@ -585,7 +587,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
     // Collect from placed grid tiles. Every non-service tile can lead to a
     // battle; monster lairs that are still unexplored are the enraged variant.
     for (const [, tile] of Object.entries(grid)) {
-      if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'quest' || tile.content.type === 'blueTower' || tile.content.type === 'redTower' || tile.content.type === 'dungeonObstacle') continue
+      if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'quest' || tile.content.type === 'blueTower' || tile.content.type === 'redTower' || tile.content.type === 'whiteTower' || tile.content.type === 'dungeonObstacle') continue
       const dist = Math.max(Math.abs(tile.x - playerPos.x), Math.abs(tile.y - playerPos.y))
       if (dist > revealRange) continue
       const isBounty = tile.content.type === 'monster' && !!tile.content.bountyQuestId
@@ -595,7 +597,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       const fallback  = stableMonsterForTile(tile)
       const mType     = tile.content.monsterType ?? fallback.id
       const mRarity  = (tile.content.monsterRarity ?? 'normal') as MonsterRarity
-      const template = FOREST_MONSTER_MAP.get(mType) ?? FOREST_MONSTERS[0]
+      const template = MONSTER_MAP.get(mType) ?? MONSTERS[0]
       // estimateMonster: jitter-free preview — buildMonster rolls random
       // attribute jitter, making displayed stats shift on every recompute
       const monster  = estimateMonster(template, lvl, mRarity, tilesPlaced)
@@ -656,7 +658,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       {!collapsed && entries.length > 0 && (
         <div className="p-2 flex flex-col gap-1 overflow-y-auto min-h-0">
           {entries.map(e => {
-        const template    = FOREST_MONSTER_MAP.get(e.monsterType) ?? FOREST_MONSTERS[0]
+        const template    = MONSTER_MAP.get(e.monsterType) ?? MONSTERS[0]
         const rarityLabel = isEn ? MONSTER_RARITY_LABEL_EN[e.monsterRarity] : MONSTER_RARITY_LABEL[e.monsterRarity]
         const rarityColor = MONSTER_RARITY_COLOR[e.monsterRarity]
         const isSelected  = selectedPos?.x === e.x && selectedPos?.y === e.y
@@ -767,6 +769,7 @@ function ActiveTileInfoPanel({
     content.type === 'monster' ? (isEn ? 'Monster Lair' : 'Covil') :
     content.type === 'treasure'? (isEn ? 'Treasure' : 'Tesouro') :
     content.type === 'blueTower'? (isEn ? 'Blue Tower' : 'Torre Azul') :
+    content.type === 'whiteTower' ? (isEn ? 'White Tower' : 'Torre Branca') :
     content.type === 'quest'   ? 'Quest' :
                                   (isEn ? 'Wild Path' : 'Caminho selvagem')
 
@@ -779,9 +782,10 @@ function ActiveTileInfoPanel({
     content?.type === 'monster'? 'text-red-400' :
     content?.type === 'treasure'? 'text-yellow-400' :
     content?.type === 'blueTower'? 'text-sky-400' :
+    content?.type === 'whiteTower' ? 'text-slate-200' :
     content?.type === 'quest'  ? 'text-emerald-400' : 'text-slate-400'
 
-  const enemyInfo = tile && content && content.type !== 'market' && content.type !== 'tileMarket' && content.type !== 'quest' && content.type !== 'blueTower' && content.type !== 'redTower' && content.type !== 'dungeonObstacle'
+  const enemyInfo = tile && content && content.type !== 'market' && content.type !== 'tileMarket' && content.type !== 'quest' && content.type !== 'blueTower' && content.type !== 'redTower' && content.type !== 'whiteTower' && content.type !== 'dungeonObstacle'
     ? (() => {
         const baseLevel = content.monsterLevel ?? tile.level
         const bounty = content.type === 'monster' && !!content.bountyQuestId
@@ -790,7 +794,7 @@ function ActiveTileInfoPanel({
         const lvl = enraged ? previewEnragedLevel(baseLevel, tilesPlaced) : baseLevel
         const rarity = (content.monsterRarity ?? 'normal') as MonsterRarity
         const template = content.monsterType
-          ? (FOREST_MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
+          ? (MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
           : stableMonsterForTile(tile)
         return {
           template,
@@ -894,6 +898,12 @@ function ActiveTileInfoPanel({
         </div>
       )}
 
+      {content?.type === 'whiteTower' && (
+        <div className="text-[11px] text-slate-300">
+          {isEn ? 'A white tower. It leads to another land.' : 'Uma torre branca. Ela leva a outra terra.'}
+        </div>
+      )}
+
       {content?.type === 'redTower' && (
         <div className="text-[11px] text-red-400/80">
           {!tile
@@ -912,6 +922,12 @@ function ActiveTileInfoPanel({
           <span>DEF <span className="text-slate-300">{enemyInfo.stats.def}</span></span>
           {explored && <span className="text-green-700 text-[10px]">{isEn ? 'Resolved' : 'Resolvido'}</span>}
         </div>
+      )}
+
+      {enemyInfo?.template.trait && (
+        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
+          {TRAIT_INFO[enemyInfo.template.trait][lang]}
+        </p>
       )}
 
       {content?.type === 'treasure' && (
@@ -954,6 +970,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
     content.type === 'monster'  ? (isEn ? 'Monster Lair' : 'Covil') :
     content.type === 'treasure' ? (isEn ? 'Treasure' : 'Tesouro') :
     content.type === 'blueTower'? (isEn ? 'Blue Tower' : 'Torre Azul') :
+    content.type === 'whiteTower' ? (isEn ? 'White Tower' : 'Torre Branca') :
                                    (isEn ? 'Explored' : 'Explorado')
 
   const headerColor =
@@ -962,7 +979,8 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
     content.type === 'redTower' || content.type === 'dungeonEvent' ? 'text-red-400' :
     content.type === 'monster'  ? 'text-red-400' :
     content.type === 'treasure' ? 'text-yellow-400' :
-    content.type === 'blueTower'? 'text-sky-400' : 'text-slate-400'
+    content.type === 'blueTower'? 'text-sky-400' :
+    content.type === 'whiteTower' ? 'text-slate-200' : 'text-slate-400'
 
   return (
     <div>
@@ -981,7 +999,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
 
       {content.type === 'monster' && (() => {
         const lvl      = content.monsterLevel ?? level
-        const template = FOREST_MONSTER_MAP.get(content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+        const template = MONSTER_MAP.get(content.monsterType ?? '') ?? MONSTERS[0]
         const g        = estimateMonster(template, lvl, (content.monsterRarity ?? 'normal') as MonsterRarity, tilesPlaced)
         return (
           <div className="flex gap-4 text-[11px] text-slate-400">

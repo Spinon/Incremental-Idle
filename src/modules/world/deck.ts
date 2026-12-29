@@ -1,5 +1,5 @@
 import { initialRandomState, resumeRandom } from '../../core/simulation.ts'
-import type { MapTile } from '../../types/map'
+import type { Biome, MapTile } from '../../types/map'
 import { DIRS } from './grid.ts'
 
 export interface WorldRandom { worldRng: number[] }
@@ -11,11 +11,11 @@ export function withWorldRandom<T>(state: WorldRandom, draw: (random: () => numb
   return result
 }
 
-export function createJourney(seed: number, level = 1) {
+export function createJourney(seed: number, level = 1, biome: Biome = 'forest') {
   const rng = resumeRandom(initialRandomState(seed))
   const fogSeed = Math.floor(rng.random() * 0x100000000)
-  const deck = Array.from({ length: 3 }, () => generateTile(level, rng.random))
-  return { deck, fogSeed, worldRng: [...rng.snapshot()] }
+  const deck = Array.from({ length: 3 }, () => generateTile(level, rng.random, biome))
+  return { biome, deck, fogSeed, worldRng: [...rng.snapshot()] }
 }
 
 export function shuffle<T>(arr: T[], random: () => number): T[] {
@@ -37,7 +37,7 @@ export function heroRelativeLevel(heroLevel: number, random: () => number): numb
   return Math.max(1, heroLevel + offset)
 }
 
-export function generateTile(level: number, random = Math.random): MapTile {
+export function generateTile(level: number, random = Math.random, biome: Biome = 'forest'): MapTile {
   // 1 exit: ~4%  |  2 exits: 46%  |  3 exits: 36%  |  4 exits: 14%
   const r = random()
   const count = r < 0.04 ? 1 : r < 0.50 ? 2 : r < 0.86 ? 3 : 4
@@ -46,7 +46,7 @@ export function generateTile(level: number, random = Math.random): MapTile {
   return {
     id: 't_' + random().toString(36).slice(2) + '_' + random().toString(36).slice(2),
     connections,
-    biome: 'forest',
+    biome,
     level,
     // The deck contains paths only. Special content belongs to the grid.
     content: { type: 'empty' },
@@ -65,6 +65,7 @@ export function tileGenerationIntervalMs(moveSpeed: number, tilesPlaced: number)
 }
 
 interface DeckState extends WorldRandom {
+  biome: Biome
   deck: MapTile[]
   deckAccum: number
   tilesPlaced: number
@@ -82,7 +83,7 @@ export function advanceDeck(state: DeckState, deltaMs: number, moveSpeed: number
       const easy = state.easyTilesRemaining > 0
       const level = easy ? Math.max(1, heroLevel - 5) : heroRelativeLevel(heroLevel, random)
       if (easy) state.easyTilesRemaining--
-      state.deck.push(generateTile(level, random))
+      state.deck.push(generateTile(level, random, state.biome))
     }
   })
 }
@@ -95,6 +96,6 @@ export function addSpellTiles(state: DeckState, count: number, level: number, re
     state.deck = state.deck.filter(t => !remove.has(t.id))
   }
   withWorldRandom(state, random => {
-    for (let i = 0; i < count; i++) state.deck.push(generateTile(level, random))
+    for (let i = 0; i < count; i++) state.deck.push(generateTile(level, random, state.biome))
   })
 }

@@ -183,6 +183,12 @@
       #0d201b url('../assets/backgrounds/forest/frame_000.png') center bottom / auto 100% repeat-x;
   }
 
+  /* Placeholder, same bands as .arena-bg--desert */
+  & .mini-arena[data-biome=desert] {
+    background: linear-gradient(#050914ed, #05091480 26%, transparent 64%),
+      linear-gradient(#6f8fa8, #d9b98a 55%, #c99a5b 55% 72%, #b98344 72% 86%, #96652f 86%);
+  }
+
   & .mini-side { min-width: 0; pointer-events: none; z-index: 1; }
   & .mini-name {
     display: flex;

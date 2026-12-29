@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { resolve, dirname } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer, version } from 'vite'
+import { MONSTERS } from '../src/data/monsters.ts'
 import { inspectLevel, xpForLevel } from '../src/modules/hero/resources.ts'
 import {
   getWeaponCombatProfile, getWeaponStatBonuses, normalizeEquippedWeapons,
@@ -229,6 +230,18 @@ async function batch(page) {
           }
           console.log(JSON.stringify({ tier, species, build, wins }))
         }
+      }
+    }
+    return
+  }
+  if (process.argv[2] === '--biomes') {
+    for (const level of [20, 60]) {
+      for (const { id: species, biomes } of MONSTERS.filter(m => m.biomes.length)) {
+        const input = { level, route: 'manual', gap: 0, totalMs: hour, equippedWeapons: loadouts.axe, weaponProgress: weapons, species }
+        const runs = []
+        for (const seed of seeds) runs.push(await page.evaluate(simulate, { ...input, seed }))
+        console.log(JSON.stringify({ level, biome: biomes[0], species,
+          wins: runs.map(r => r.rewards.length), deaths: runs.map(r => r.route.deaths) }))
       }
     }
     return

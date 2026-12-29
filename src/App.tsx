@@ -1,6 +1,6 @@
 import { saveStorage } from './store/save'
 import './game-shell.css'
-import { lazy, useEffect, useRef } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef } from 'react'
 import MiniBattlePlayer from './components/MiniBattlePlayer'
 import BattleArena from './components/BattleArena'
 import TabBoundary from './components/TabBoundary'
@@ -10,10 +10,8 @@ import CloudSaveConflictModal from './components/CloudSaveConflictModal'
 import DecisionDialog from './components/DecisionDialog'
 import HouseInterior from './components/HouseInterior'
 import MarketInterior from './components/MarketInterior'
-import TileMarketInterior from './components/TileMarketInterior'
 import TowerInterior from './components/TowerInterior'
 import RedTowerInterior from './components/RedTowerInterior'
-import RedTowerVictory from './components/RedTowerVictory'
 import RedTowerBlockedTransition from './components/RedTowerBlockedTransition'
 import HeroPanel from './components/HeroPanel'
 import HeroDyes, { heroDye } from './components/icons/hero/HeroDyes'
@@ -46,6 +44,10 @@ const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
 const QuestPanel = lazy(() => import('./components/QuestPanel'))
 const AchievementPanel = lazy(() => import('./components/AchievementPanel'))
+const WhiteTowerInterior = lazy(() => import('./components/WhiteTowerInterior'))
+const GuardianTrial = lazy(() => import('./components/GuardianTrial'))
+const TileMarketInterior = lazy(() => import('./components/TileMarketInterior'))
+const RedTowerVictory = lazy(() => import('./components/RedTowerVictory'))
 const PartyPanel = lazy(() => import('./components/PartyPanel'))
 
 // Zustand catches merge/migration exceptions and leaves the store at defaults.
@@ -209,8 +211,15 @@ function GameRoot() {
   const lang         = useSettingsStore((s) => s.lang)
   const heroLevel    = useHeroStore((s) => s.level)
   const syncFromHero = useBattleStore((s) => s.syncFromHero)
+  const trial = useBattleStore(s => !!s.trial)
+  const biome        = useMapStore(s => s.biome)
+  // On the root, so that dialogs and portals follow the theme too.
+  useLayoutEffect(() => {
+    // A preview can still be rejected. Keep the look of the committed map.
+    if (!gamePausedForSync) document.documentElement.dataset.uiBiome = biome
+  }, [biome, gamePausedForSync])
   const scene        = useMapStore((s) => s.scene)
-  const interiorKey = useMapStore(s => s.scene === 'market' || s.scene === 'tileMarket' || s.scene === 'tower' || s.scene === 'redTower'
+  const interiorKey = useMapStore(s => s.scene === 'market' || s.scene === 'tileMarket' || s.scene === 'tower' || s.scene === 'redTower' || s.scene === 'whiteTower'
     ? s.playerPos.x + ',' + s.playerPos.y : null)
   useSceneLifecycle(gamePausedForSync)
   const clearSightedCells = useMapStore((s) => s.clearSightedCells)
@@ -326,6 +335,7 @@ function GameRoot() {
         <CloudSyncOverlay isEn={lang === 'en'} status={cloudStatus} />
       )}
       <StickyBar paused={gamePausedForSync} />
+      {trial && !gamePausedForSync && <TabBoundary isEn={lang === 'en'}><GuardianTrial /></TabBoundary>}
 
       {/* Main layout */}
       <main className="ii-main">
@@ -335,10 +345,11 @@ function GameRoot() {
             <div className="ii-stage">
               {scene === 'home'   ? <HouseInterior /> :
                scene === 'market' ? <MarketInterior key={interiorKey} /> :
-               scene === 'tileMarket' ? <TileMarketInterior key={interiorKey} /> :
+               scene === 'tileMarket' ? <TabBoundary isEn={lang === 'en'}><TileMarketInterior key={interiorKey} /></TabBoundary> :
                scene === 'tower'  ? <TowerInterior key={interiorKey} /> :
+               scene === 'whiteTower' ? <TabBoundary isEn={lang === 'en'}><WhiteTowerInterior key={interiorKey} /></TabBoundary> :
                scene === 'redTower' ? <RedTowerInterior key={interiorKey} /> :
-               scene === 'redTowerVictory' ? <RedTowerVictory /> :
+               scene === 'redTowerVictory' ? <TabBoundary isEn={lang === 'en'}><RedTowerVictory /></TabBoundary> :
                scene === 'redTowerBlocked' ? <RedTowerBlockedTransition /> :
                                     <BattleArena />}
             </div>

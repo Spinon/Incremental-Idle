@@ -34,6 +34,7 @@ async function run([name, ...args]) {
   const command = name === 'test'
     ? ['--test',
       'tests/achievements.mjs',
+      'tests/biomes.mjs', 'tests/floors.mjs', 'tests/trial.mjs',
       'tests/cloud-save-scheduler.mjs',
       'tests/content-magic.mjs',
       'tests/content-world.mjs',

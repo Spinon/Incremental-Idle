@@ -1,4 +1,4 @@
-import { FOREST_MONSTER_MAP, FOREST_RANDOM_MONSTERS } from '../../data/monsters.ts'
+import { MONSTER_MAP, FOREST_RANDOM_MONSTERS } from '../../data/monsters.ts'
 import { buildMonster, estimateMonster } from '../../formulas/monsters.ts'
 import { npcEffectiveAttributes, npcLevel } from '../../formulas/npcs.ts'
 import type { PlacedTile } from '../../types/map.ts'
@@ -78,7 +78,7 @@ function isTarget(tile: PlacedTile, level: number, playerPos: Point) {
 function monsterArgs(tile: PlacedTile, tilesPlaced: number) {
   const { monsterType, monsterLevel, monsterRarity } = tile.content
   const template = monsterType
-    ? FOREST_MONSTER_MAP.get(monsterType) ?? FOREST_RANDOM_MONSTERS[0]
+    ? MONSTER_MAP.get(monsterType) ?? FOREST_RANDOM_MONSTERS[0]
     : stableMonsterForTile(tile)
   return [template, Math.max(1, monsterLevel ?? tile.level), (monsterRarity ?? 'normal') as MonsterRarity, tilesPlaced] as const
 }

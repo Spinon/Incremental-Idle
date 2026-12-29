@@ -2,6 +2,8 @@ import {
   Backpack, CircleCheck, CircleX, Coins, Crosshair, Flag, FlaskConical, Hourglass,
   MapPinned, Package, ScrollText, Shield, Star, Sword, Swords, Target, Ticket,
 } from 'lucide-react'
+import { BIOME_INFO } from '../data/biomes'
+import { useMapStore } from '../store/mapStore'
 import { useQuestStore } from '../store/questStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { collectionDescription, collectionTarget, DIFFICULTY_LABEL_PT, DIFFICULTY_LABEL_EN } from '../formulas/quests'
@@ -49,11 +51,13 @@ function QuestCard({ quest, isEn }: { quest: Quest; isEn: boolean }) {
   const difficulty = isEn ? DIFFICULTY_LABEL_EN : DIFFICULTY_LABEL_PT
   const progress = objectiveProgress(quest.objective)
   const { rewards, status } = quest
+  const away = useMapStore(s => s.biome !== (quest.biome ?? 'forest'))
   const Icon = questIcons[quest.objective.type]
   const StateIcon = status === 'completed' ? CircleCheck : status === 'failed' ? CircleX : Target
   const objective = status === 'completed' ? (isEn ? 'Completed' : 'Concluída')
     : status === 'failed' ? (isEn ? 'Failed' : 'Falhou')
     : objectiveText(quest.objective, isEn)
+      + (away && quest.objective.type !== 'collection' ? ` · ${BIOME_INFO[quest.biome ?? 'forest'].arena[isEn ? 'en' : 'pt']}` : '')
 
   return (
     <article className="quest-entry" data-kind={quest.objective.type}>

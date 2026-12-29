@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyHit, calcHits, finishSwing, liveFight, tickStatuses } from '../src/modules/fight/combat.ts'
+import {
+  applyHit, BANDAGE_HEAL, BANDAGE_TURNS, calcHits, finishSwing, liveFight, openingSide,
+  SCAVENGER_DAMAGE, tickStatuses, VENOM_MAX_STINGS,
+} from '../src/modules/fight/combat.ts'
 import { advanceFight, newTimeline } from '../src/modules/fight/timeline.ts'
 import { initialRandomState, resumeRandom } from '../src/core/simulation.ts'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
 import { buildMonster } from '../src/formulas/monsters.ts'
-import { FOREST_MONSTERS } from '../src/data/monsters.ts'
+import { MONSTERS } from '../src/data/monsters.ts'
 import { SPELL_MAP } from '../src/data/spells.ts'
 
 function fixture() {
-  const unit = buildMonster(FOREST_MONSTERS[0], 1, 'normal', 0, () => 0.5)
+  const unit = buildMonster(MONSTERS[0], 1, 'normal', 0, () => 0.5)
   const base = { ...unit, hp: 500, maxHp: 500, atk: 12, atkSpeed: 1, dodgeChance: 0, magicDamage: 0 }
   return {
     player: { ...base, name: 'Hero' }, enemy: { ...base }, phase: 'idle', winner: null,
@@ -122,6 +125,96 @@ test('boss fury rotates through three spells and survives a checkpoint after imp
   assert.deepEqual(play(st, rng), resumed)
   assert.deepEqual(st.log.filter(l => l.spell).reverse().map(l => l.spell.name),
     [...ids, ids[0]].map(id => SPELL_MAP.get(id).name))
+})
+
+function foe(id) {
+  const st = fixture()
+  const { trait, element, monsterType } = buildMonster(MONSTERS.find(m => m.id === id), 1, 'normal', 0, () => 0.5)
+  Object.assign(st.enemy, { trait, element, monsterType, statusChance: 0, critChance: 0 })
+  st.attacker = 'enemy'
+  st.turn = 1
+  return st
+}
+const taken = (st, options = hit) => {
+  const before = st.player.hp
+  Object.assign(st, { hitLanded: false, hitsLeft: 1 })
+  applyHit(st, options)
+  return before - st.player.hp
+}
+
+test('only the sand serpent opens the fight, and only that turn is a sure critical', () => {
+  for (const { id } of MONSTERS) assert.equal(openingSide(foe(id).enemy), id === 'sand_serpent' ? 'enemy' : 'player', id)
+  const opening = foe('sand_serpent')
+  opening.turn = 0
+  opening.hitsLeft = opening.comboSize = 2
+  const later = foe('sand_serpent')
+  const plain = taken(later)
+  assert.ok(taken(opening) > plain && taken(opening) > plain)
+  assert.ok(opening.log.every(l => l.isCrit) && !later.log[0].isCrit)
+  // Losing the ability to crit also stops the ambush.
+  const blinded = foe('sand_serpent')
+  blinded.turn = 0
+  blinded.enemyStatuses = [{ type: 'blind', element: 'lux', turnsLeft: 2, power: 1 }]
+  taken(blinded)
+  assert.ok(!blinded.log[0].isCrit)
+})
+
+test('scorpion stings add up to a cap while a plain poison keeps the strongest', () => {
+  const sting = st => {
+    Object.assign(st.enemy, { element: 'toxicum', statusChance: 1 })
+    st.player.hp = st.player.maxHp
+    Object.assign(st, { hitLanded: false, hitsLeft: 1 })
+    applyHit(st, { ...hit, random: () => 0.4 })
+    return st.heroStatuses.find(s => s.type === 'poison').power
+  }
+  const scorpion = foe('scorpion'), plain = foe('scorpion')
+  delete plain.enemy.trait
+  const first = sting(scorpion)
+  assert.equal(sting(plain), first)
+  assert.equal(sting(plain), first)
+  const powers = Array.from({ length: VENOM_MAX_STINGS + 1 }, () => sting(scorpion))
+  assert.equal(powers[0], first * 2)
+  assert.equal(powers.at(-1), first * VENOM_MAX_STINGS)
+  // Poison that already grew past the cap is not reduced by a new sting.
+  scorpion.heroStatuses[0].power = 9999
+  assert.equal(sting(scorpion), 9999)
+})
+
+test('mummy bandages heal early turns, never above the maximum, and fire stops them', () => {
+  const heal = (turn, hp, enemyStatuses = []) => {
+    const st = foe('mummy')
+    Object.assign(st, { turn, enemyStatuses })
+    st.enemy.hp = hp
+    tickStatuses(st)
+    return st.enemy.hp - hp
+  }
+  assert.equal(heal(1, 100), 500 * BANDAGE_HEAL)
+  assert.equal(heal(BANDAGE_TURNS, 100), 500 * BANDAGE_HEAL)
+  assert.equal(heal(BANDAGE_TURNS + 1, 100), 0)
+  assert.equal(heal(1, 495), 5)
+  assert.equal(heal(1, 500), 0)
+  assert.ok(heal(1, 100, [{ type: 'burn', element: 'ignis', turnsLeft: 2, power: 3 }]) < 0)
+})
+
+test('vulture damage follows missing health and the djinn gains Fury faster on a burning hero', () => {
+  const at = hp => {
+    const st = foe('vulture')
+    Object.assign(st.enemy, { atk: 100 })
+    Object.assign(st.player, { hp, def: 0, maxHp: 1000 })
+    return taken(st)
+  }
+  const [full, half, low] = [1000, 500, 250].map(at)
+  assert.ok(full < half && half < low)
+  assert.ok(Math.abs(half / full - (1 + SCAVENGER_DAMAGE / 2)) < 0.05)
+  const fury = heroStatuses => {
+    const st = foe('fire_djinn')
+    Object.assign(st.enemy, { magicDamage: 5, fury: 0, furyMax: 6 })
+    st.heroStatuses = heroStatuses
+    taken(st)
+    return st.enemy.fury
+  }
+  assert.equal(fury([]), 1)
+  assert.equal(fury([{ type: 'burn', element: 'ignis', turnsLeft: 2, power: 1 }]), 2)
 })
 
 test('battle save accepts legacy fields and refuses malformed random state or contact flags', () => {

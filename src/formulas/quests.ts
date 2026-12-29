@@ -1,8 +1,9 @@
-import type { PlacedTile } from '../types/map.ts'
+import type { Biome, PlacedTile } from '../types/map.ts'
 import type {
   Quest, QuestType, QuestDifficulty, QuestRewards,
 } from '../types/quest.ts'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS, monsterName } from '../data/monsters.ts'
+import { MONSTER_MAP, MONSTERS, pickMonsterForBiome, monsterName } from '../data/monsters.ts'
+import { BIOME_INFO } from '../data/biomes.ts'
 import type { MonsterRarity } from '../types/monster.ts'
 import type { Item, Consumable } from '../types/item.ts'
 import { generateItem, generateConsumable } from './items.ts'
@@ -36,15 +37,6 @@ const MONSTER_EPITHETS_PT = [
 const MONSTER_EPITHETS_EN = [
   'Cruel', 'Shadowy', 'Cursed', 'Fierce', 'Elder',
   'Chief', 'Tyrant', 'Furious', 'Damned', 'Relentless',
-]
-
-const ESCORT_LOCATIONS_PT = [
-  'Posto Avançado', 'Ponto de Observação', 'Acampamento Abandonado',
-  'Ruínas Antigas', 'Clareira Misteriosa', 'Borda da Floresta',
-]
-const ESCORT_LOCATIONS_EN = [
-  'Forward Post', 'Lookout Point', 'Abandoned Camp',
-  'Ancient Ruins', 'Mysterious Clearing', 'Forest Edge',
 ]
 
 const DELIVERY_TARGETS_PT = [
@@ -271,12 +263,13 @@ function pickBountyRarity(tileLevel: number, random: Random): MonsterRarity {
 
 // ── Quest generators ──────────────────────────────────────────────────────────
 
-function makeEscort({ tileLevel, difficulty, grid, random, playerPos }: QuestRoll): Quest | null {
+function makeEscort({ tileLevel, difficulty, grid, random, playerPos, biome }: QuestRoll): Quest | null {
+  const { places } = BIOME_INFO[biome]
   const target = pickQuestTarget(tileLevel, difficulty, grid, playerPos, t => !t.explored, random, difficulty !== 'easy')
   if (!target) return null
-  const index = Math.floor(random() * ESCORT_LOCATIONS_PT.length)
-  const loc_pt = ESCORT_LOCATIONS_PT[index]
-  const loc_en = ESCORT_LOCATIONS_EN[index]
+  const index = Math.floor(random() * places.pt.length)
+  const loc_pt = places.pt[index]
+  const loc_en = places.en[index]
   return {
     id: uid(random), type: 'escort', difficulty, status: 'active', tileLevel,
     title:       `Escolta: ${loc_pt}`,
@@ -325,14 +318,14 @@ function makeExtermination({ tileLevel, difficulty, grid, random, playerPos }: Q
   }
 }
 
-function makeBountyMonster({ tileLevel, difficulty, grid, random, playerPos, reserved }: QuestRoll): Quest | null {
+function makeBountyMonster({ tileLevel, difficulty, grid, random, playerPos, reserved, biome }: QuestRoll): Quest | null {
   const target = pickQuestTarget(tileLevel, difficulty, grid, playerPos,
     t => !t.explored && t.content.type === 'monster' && !t.content.specialEncounter && !t.content.bountyQuestId,
     random, difficulty !== 'easy', reserved)
   if (!target) return null
   const template = target.tile
-    ? (FOREST_MONSTERS.find(m => m.id === target.tile!.content.monsterType) ?? FOREST_MONSTERS[0])
-    : pickRandom(FOREST_RANDOM_MONSTERS, random)
+    ? (MONSTERS.find(m => m.id === target.tile!.content.monsterType) ?? MONSTERS[0])
+    : pickMonsterForBiome(biome, random)
   const index = Math.floor(random() * MONSTER_EPITHETS_PT.length)
   const epithetPt = MONSTER_EPITHETS_PT[index]
   const epithetEn = MONSTER_EPITHETS_EN[index]
@@ -388,7 +381,7 @@ function makeBountyNpc({ tileLevel, difficulty, grid, random, playerPos, reserve
 }
 
 export function collectionTarget(monsterType: string | null, en: boolean) {
-  const monster = monsterType && FOREST_MONSTER_MAP.get(monsterType)
+  const monster = monsterType && MONSTER_MAP.get(monsterType)
   return monster ? monsterName(monster, en) : en ? 'Creature' : 'Criatura'
 }
 
@@ -425,6 +418,7 @@ interface QuestRoll {
   playerPos: { x: number; y: number }
   random: Random
   reserved: ReadonlySet<string>
+  biome: Biome
 }
 
 export function generateQuest(
@@ -436,7 +430,8 @@ export function generateQuest(
 ): Quest | null {
   const difficulty = pickQuestDifficulty(random)
   const type = pickQuestType(grid, playerPos, difficulty, random, reserved)
-  const roll = { tileLevel, difficulty, grid, playerPos, random, reserved }
+  const biome = grid[`${playerPos.x},${playerPos.y}`]?.biome ?? 'forest'
+  const roll = { tileLevel, difficulty, grid, playerPos, random, reserved, biome }
 
   switch (type) {
     case 'escort':         return makeEscort(roll)

@@ -24,6 +24,7 @@
   --purple: #dbacff;
 }
 .ii-interior.ii-blue { --accent: var(--sky) }
+.ii-interior.ii-white { --accent: #e8edf5 }
 .ii-interior:is(.ii-red, .ii-restart) { --accent: var(--danger) }
 .ii-interior .ii-room {
   display: grid;

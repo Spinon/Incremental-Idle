@@ -240,3 +240,43 @@ export async function testFightRescue(page, url) {
   assert.deepEqual(await read(), accepted)
   console.log('PASS: offline rescue recruits once, leaves a playable road and resumes paused')
 }
+
+export async function testFightTraits(page, url) {
+  await setup(page, url)
+  const results = await page.evaluate(async () => {
+    const { battle, hero, bag, spells, map, flushLocalSave } = window.fight
+    const { monstersForBiome } = await import('/src/data/monsters.ts')
+    const { initialRandomState } = await import('/src/core/simulation.ts')
+    hero.setState({ attributes: { ...hero.getState().attributes, vitalidade: 100, forca: 8 } })
+    const stores = [hero, bag, spells, map]
+    const base = stores.map(store => store.getState())
+    const play = (monsterType, mode) => {
+      stores.forEach((store, i) => store.setState(base[i], true))
+      battle.setState({ combatRng: initialRandomState(20260617) })
+      battle.getState().startBattle({ level: 12, monsterType, monsterRarity: 'rare' })
+      const { attacker } = battle.getState()
+      const step = () => battle.getState().advanceSwing(battle.getState())
+      if (mode === 'offline') battle.getState().simulateBattle()
+      else for (let i = 0; i < 2000 && !battle.getState().winner; i++) {
+        step()
+        // The rules of the species must survive a save in the middle of the fight.
+        if (mode === 'resumed' && i === 4) {
+          flushLocalSave()
+          const saved = JSON.parse(localStorage['incremental-idle-battle']).state
+          battle.setState(battle.persist.getOptions().merge(saved, battle.getState()), true)
+        }
+      }
+      const { log, turn, player, enemy, winner, heroStatuses, combatRng } = battle.getState()
+      return { attacker, log: log.slice(0, 15), turn, hp: player.hp, enemy: { ...enemy }, winner, heroStatuses, combatRng }
+    }
+    return monstersForBiome('desert').map(m => ['animated', 'resumed', 'offline'].map(mode => play(m.id, mode)))
+  })
+  assert.equal(results.length, 5)
+  for (const [animated, resumed, offline] of results) {
+    assert.ok(animated.winner && animated.enemy.trait)
+    assert.equal(animated.attacker, animated.enemy.trait === 'ambush' ? 'enemy' : 'player')
+    assert.deepEqual(offline, animated)
+    assert.deepEqual(resumed, animated)
+  }
+  console.log('PASS: desert traits play the same live, resumed from a save and offline')
+}

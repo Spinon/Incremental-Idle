@@ -273,3 +273,293 @@ export async function testWorldPlacement(page, url) {
     assert.equal(restarted[scope].defeats, initial[scope].defeats)
   }
 }
+
+export async function testBiome(page, url) {
+  await setup(page, url)
+  const read = () => page.evaluate(() => {
+    const { biome, grid, deck } = window.world.map.getState()
+    return [biome, grid['0,0'].biome, ...new Set(deck.map(tile => tile.biome))]
+  })
+  // The interface asks for the open biome on the root element.
+  const theme = biome => page.waitForFunction(biome => document.documentElement.dataset.uiBiome === biome, biome)
+  assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+  await theme('forest')
+  const offer = await page.evaluate(async () => {
+    const { map, flushLocalSave } = window.world
+    map.getState().resetMap(10, 'desert')
+    map.setState({ scene: 'tileMarket' })
+    const { tileStock } = await import('/src/lib/visitMarket.ts')
+    const biomes = tileStock().tiles.map(tile => tile.biome)
+    map.setState({ scene: 'map' })
+    flushLocalSave()
+    return biomes
+  })
+  assert.deepEqual(offer, Array(4).fill('desert'))
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), ['desert', 'desert', 'desert'])
+  assert.equal(await page.locator('.arena-bg--desert .ii-arena-title').count(), 1)
+  await theme('desert')
+  // A theme only overrides tokens, and a later rule for the biome wins in both modes.
+  const accent = await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = ':root[data-ui-biome=desert], :root.dark[data-ui-biome=desert] { --ii-gold: #123456 }'
+    document.head.append(style)
+    const read = () => getComputedStyle(document.querySelector('.ii-shell')).getPropertyValue('--ii-gold').trim()
+    const themed = read()
+    document.documentElement.classList.toggle('dark')
+    const other = read()
+    document.documentElement.classList.toggle('dark')
+    style.remove()
+    return [themed, other, read() !== themed]
+  })
+  assert.deepEqual(accent, ['#123456', '#123456', true])
+  // An older map has no biome. It must not inherit the one that was open.
+  const legacy = await page.evaluate(() => {
+    const { map } = window.world
+    const { biome, ...old } = JSON.parse(JSON.stringify(map.getState()))
+    return map.persist.getOptions().merge(old, map.getState()).biome
+  })
+  assert.equal(legacy, 'forest')
+  // Defeat always goes back to the forest.
+  await page.evaluate(() => {
+    const { map } = window.world
+    map.getState().handleDefeat()
+    map.getState().resetMap(10)
+  })
+  assert.deepEqual(await read(), ['forest', 'forest', 'forest'])
+  await theme('forest')
+  console.log('PASS: biome journey, tile market, reload, older saves, defeat and interface theme')
+}
+
+export async function testWhiteTower(page, url) {
+  await setup(page, url)
+  const button = name => page.locator('.ii-white').getByRole('button', { name, exact: true })
+  const read = () => page.evaluate(() => {
+    const { biome, scene, playerPos, floors, guardianDefeated, tilesPlaced } = window.world.map.getState()
+    return { biome, scene, playerPos, floors: Object.keys(floors), guardianDefeated, tilesPlaced }
+  })
+  await page.evaluate(() => {
+    const { map, hero, cell, flushLocalSave } = window.world
+    const quest = { id: 'far', status: 'active', biome: 'forest', type: 'delivery', difficulty: 'easy', tileLevel: 1,
+      title: 'Entrega', titleEn: 'Delivery', description: '', descriptionEn: '', rewards: { xp: 1, gold: 1 },
+      objective: { type: 'delivery', targetX: 0, targetY: 0, reached: false } }
+    hero.setState({ level: 10, attributes: { ...hero.getState().attributes, forca: 200, vitalidade: 200 } })
+    map.setState({ tilesPlaced: 200, playerPos: { x: 0, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower', false) } })
+    return import('/src/store/questStore.ts').then(({ useQuestStore }) => {
+      useQuestStore.setState({ quests: [quest] })
+      map.getState().setDestination(1, 0)
+      map.getState().moveOneStep()
+      flushLocalSave()
+    })
+  })
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
+    guardianDefeated: false, tilesPlaced: 200 })
+  // React reveals the lazy room on a timer, and the clock is paused.
+  await page.clock.runFor(400)
+  // The tower is closed: neither the store nor the room can skip the guardian.
+  await button('Enfrentar').waitFor()
+  assert.equal(await button('Subir').count(), 0)
+  assert.equal(await page.evaluate(() => window.world.map.getState().travelFloor(10)), false)
+
+  await button('Enfrentar').click()
+  const fight = await page.evaluate(() => {
+    const { battle, map, settle } = window.world
+    const { enemy } = battle.getState()
+    battle.getState().simulateBattle()
+    // The fight stops at each guardian blow. testGuardianTrial covers the screen.
+    while (battle.getState().trial) {
+      battle.getState().runTrial(true)
+      for (let i = 0; i < 3; i++) battle.getState().breakTarget(i)
+      battle.getState().tickTrial(900)
+      battle.getState().simulateBattle()
+    }
+    settle()
+    map.getState().activatePendingBlueTower()
+    return [enemy.monsterType, enemy.level, enemy.monsterVariant, battle.getState().winner]
+  })
+  assert.deepEqual(fight, ['white_guardian', 13, 'boss', 'player'])
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
+    guardianDefeated: true, tilesPlaced: 200 })
+  const forest = await page.evaluate(() => JSON.stringify(window.world.map.getState().grid))
+
+  await button('Subir').click()
+  const arrived = { biome: 'desert', scene: 'whiteTower', playerPos: { x: 0, y: -1 }, floors: ['forest'],
+    guardianDefeated: true, tilesPlaced: 200 }
+  assert.deepEqual(await read(), arrived)
+  await page.evaluate(() => window.world.flushLocalSave())
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), arrived)
+
+  await page.clock.runFor(400)
+  // Leaving starts the desert at (0,0), the target of the forest quest.
+  await button('Sair').click()
+  const desert = await page.evaluate(async () => {
+    const { map, battle } = window.world
+    const { useQuestStore } = await import('/src/store/questStore.ts')
+    const { monstersForBiome } = await import('/src/data/monsters.ts')
+    const ids = monstersForBiome('desert').map(m => m.id)
+    return [map.getState().scene, map.getState().playerPos, ids.includes(battle.getState().enemy.monsterType),
+      useQuestStore.getState().quests[0].status]
+  })
+  assert.deepEqual(desert, ['map', { x: 0, y: 0 }, true, 'active'])
+
+  // Back down, the forest is exactly as it was and the passage stays open.
+  await page.evaluate(() => {
+    const { map, battle } = window.world
+    battle.getState().reset()
+    map.getState().setDestination(0, -1)
+    map.getState().moveOneStep()
+  })
+  await button('Descer').click()
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: ['desert'],
+    guardianDefeated: true, tilesPlaced: 200 })
+  assert.equal(await page.evaluate(() => JSON.stringify(window.world.map.getState().grid)), forest)
+  await button('Subir').click()
+  assert.equal((await read()).biome, 'desert')
+
+  // Dying on any floor closes the passage and erases every map, reload included.
+  await page.evaluate(() => {
+    const { map, flushLocalSave } = window.world
+    map.getState().handleDefeat()
+    map.getState().resetMap(10)
+    flushLocalSave()
+  })
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await read(), { biome: 'forest', scene: 'map', playerPos: { x: 0, y: 0 }, floors: [],
+    guardianDefeated: false, tilesPlaced: 0 })
+  console.log('PASS: White Tower, guardian, both floors, reload, quest floor and defeat')
+}
+
+export async function testGuardianEscape(page, url) {
+  await setup(page, url)
+  const result = await page.evaluate(() => {
+    const { map, battle, cell } = window.world
+    map.setState({ tilesPlaced: 200, scene: 'whiteTower', playerPos: { x: 1, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower') } })
+    map.getState().challengeGuardian(10)
+    const pending = Object.keys(map.getState().blueTowerBossPending)
+    const escaped = map.getState().teleportBySpell(5, 'explored')
+    const { guardianDefeated, blueTowerBossPending, playerPos } = map.getState()
+    map.getState().activatePendingBlueTower()
+    return [pending, escaped, guardianDefeated, Object.keys(blueTowerBossPending), playerPos.x,
+      battle.getState().phase, map.getState().guardianDefeated]
+  })
+  assert.deepEqual(result, [['1,0'], true, false, [], 0, 'empty', false])
+  console.log('PASS: escaping the guardian leaves the passage closed')
+}
+
+export async function testGuardianTrial(page, url) {
+  await setup(page, url)
+  const dialog = page.getByTestId('guardian-trial')
+  const button = name => dialog.getByRole('button', { name, exact: true })
+  const read = () => page.evaluate(() => {
+    const { battle, map } = window.world
+    const { trial, trialsDone, player, enemy, turn, phase, log } = battle.getState()
+    return { trial, trialsDone, hp: player.hp, enemyHp: enemy.hp, turn, phase, log: log[0]?.spell?.nameEn, deck: map.getState().deckAccum }
+  })
+  // A long fight at triple speed, with the guardian at a chosen share of its health.
+  const wound = share => page.evaluate(share => {
+    const { battle } = window.world
+    const { enemy, player } = battle.getState()
+    battle.setState({ enemy: { ...enemy, atk: 0, magicDamage: 0, statusChance: 0, maxHp: 1e6, hp: 1e6 * share },
+      player: { ...player, hp: player.maxHp } })
+  }, share)
+  await page.evaluate(() => {
+    const { map, battle, hero, cell } = window.world
+    hero.setState({ level: 10, stamina: 1e6 })
+    map.setState({ tilesPlaced: 200, scene: 'whiteTower', playerPos: { x: 1, y: 0 },
+      grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower') } })
+    map.getState().challengeGuardian(10)
+    battle.getState().setSpeed(3)
+  })
+  await wound(0.61)
+  await page.clock.runFor(200)
+  assert.equal((await read()).trial, null)
+
+  await wound(0.5)
+  await page.clock.runFor(4000)
+  await button('Defender').waitFor()
+  const open = await read()
+  assert.deepEqual(open.trial, { broken: [false, false, false], remaining: 5000, running: false, ended: false })
+  // Nothing moves until the player answers.
+  await page.clock.runFor(10000)
+  assert.deepEqual(await read(), open)
+  assert.equal(await dialog.getByRole('button', { name: /^Alvo/ }).count(), 0)
+
+  await button('Defender').click()
+  await page.clock.runFor(1000)
+  await button('Alvo 2').click()
+  assert.deepEqual((await read()).trial, { broken: [false, true, false], remaining: 4000, running: true, ended: false })
+  // Losing the window and reloading both keep the time left and the broken target.
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await button('Continuar').waitFor()
+  await page.clock.runFor(10000)
+  assert.equal((await read()).trial.remaining, 4000)
+  await page.evaluate(() => window.world.flushLocalSave())
+  await page.reload()
+  await ready(page)
+  await page.clock.runFor(400)
+  await button('Continuar').waitFor()
+  assert.deepEqual((await read()).trial, { broken: [false, true, false], remaining: 4000, running: false, ended: false })
+
+  // Keyboard only: the focus goes to the next target by itself.
+  await button('Continuar').press('Enter')
+  for (const name of ['Alvo 1', 'Alvo 3']) {
+    await page.waitForFunction(name => document.activeElement?.getAttribute('aria-label') === name, name)
+    await page.keyboard.press('Enter')
+  }
+  await dialog.getByText('Golpe interrompido!').waitFor()
+  const { hp } = await read()
+  await page.clock.runFor(1000)
+  await dialog.waitFor({ state: 'detached' })
+  const saved = await read()
+  assert.deepEqual([saved.trial, saved.trialsDone, saved.hp, saved.log], [null, 1, hp, 'Blow interrupted'])
+
+  // The second one, ignored: three targets left at 20% each. Speed does not shorten it.
+  await wound(0.25)
+  await page.clock.runFor(4000)
+  await button('Defender').click()
+  await page.clock.runFor(4900)
+  assert.equal((await read()).trial.ended, false)
+  await page.clock.runFor(150)
+  await dialog.getByText('O golpe acertou!').waitFor()
+  // The guardian finishes the blow before the fight goes on, and the targets are gone.
+  await dialog.locator('img[src*="white_guardian-strike"]').waitFor()
+  assert.equal(await dialog.getByRole('button').count(), 0)
+  const maxHp = await page.evaluate(() => window.world.battle.getState().player.maxHp)
+  await page.clock.runFor(1000)
+  assert.equal((await read()).trial.ended, true)
+  await page.clock.runFor(800)
+  const struck = await read()
+  assert.deepEqual([struck.trial, struck.trialsDone, struck.log], [null, 2, 'Guardian Blow'])
+  assert.equal(struck.hp, maxHp - Math.round(maxHp * 0.6))
+  await page.clock.runFor(4000)
+  assert.ok((await read()).turn > struck.turn)
+
+  // A skip stops at the blow and finishes afterwards. The Worker leaves the blow for later.
+  const skip = await page.evaluate(async () => {
+    const { battle, hero } = window.world
+    const { createSession } = await import('/src/lib/session.ts')
+    const { enemy, player, encounterId } = battle.getState()
+    hero.setState({ skipCharges: 2 })
+    const state = { trialsDone: 0, enemy: { ...enemy, maxHp: 100, hp: 25, dodgeChance: 0 }, player: { ...player, hp: player.maxHp } }
+    battle.setState(state)
+    battle.getState().skipBattle(encounterId)
+    const stopped = !!battle.getState().trial && battle.getState().phase === 'idle'
+    const session = createSession(true)
+    session.advance()
+    const offline = [battle.getState().trial, battle.getState().trialsDone]
+    battle.setState({ ...state, skipAnim: true })
+    battle.getState().startTrial()
+    battle.getState().runTrial(true)
+    for (let i = 0; i < 3; i++) battle.getState().breakTarget(i)
+    battle.getState().tickTrial(900)
+    return [stopped, offline, battle.getState().winner]
+  })
+  assert.deepEqual(skip, [true, [null, 0], 'player'])
+  console.log('PASS: guardian trial by mouse and keyboard, pause, reload, missed blow, skip and offline')
+}

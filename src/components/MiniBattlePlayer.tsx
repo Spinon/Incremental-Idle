@@ -20,7 +20,7 @@ import { useSpellStore } from '../store/spellStore'
 import { STATUS_ICONS, STATUS_LABEL_EN, STATUS_LABEL_PT } from '../types/element'
 import { SPELL_ICONS, SPELL_MAP } from '../data/spells'
 import { SpellGlyph } from './SpellGlyph'
-import { FOREST_MONSTER_MAP } from '../data/monsters'
+import { MONSTER_MAP } from '../data/monsters'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { MonsterSprite, MONSTER_PIXEL_SPRITES } from './icons/MonsterSprites'
 import { cn } from '../lib/utils'
@@ -43,6 +43,7 @@ function interiorArt({ scene, grid, playerPos }: ReturnType<typeof useMapStore.g
     case 'tileMarket': return tileMarketArt
     case 'tower': return Object.values(grid).filter(tile => tile.content.type === 'blueTower' && tile.explored).length > 1
       ? portalArt : starsArt
+    case 'whiteTower': return starsArt
     case 'redTower': {
       const tile = grid[gridKey(playerPos.x, playerPos.y)]
       return tile?.content.type === 'redTower' && tile.explored ? sealedArt : dungeonArt
@@ -98,7 +99,7 @@ function SlotFace({ icon, auto, remaining, cooldown, cost, short }: {
   )
 }
 
-function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' }) {
+function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' | 'whiteTower' }) {
   const sceneAuto = useUIStore(s => s.sceneAuto)
   const lang = useSettingsStore(s => s.lang)
   const hasTeleportTarget = useMapStore(s => kind === 'tower' && !!automaticTower(s))
@@ -111,13 +112,9 @@ function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' 
   const fill = kind === 'tower' ? 'bg-sky-500/80' : kind === 'redTower' ? 'bg-red-500/80' : kind === 'market' ? 'bg-indigo-500/80' : 'bg-red-500/80'
   const text = sceneAuto.paused
     ? (isEn ? 'Auto paused' : 'Auto pausado')
-    : kind === 'tower' || kind === 'redTower'
-      ? kind === 'tower' && hasTeleportTarget
-        ? (isEn ? `Teleporting in ${sec}s` : `Teleportando em ${sec}s`)
-        : (isEn ? `Leaving in ${sec}s` : `Saindo em ${sec}s`)
-      : kind === 'market'
-      ? (isEn ? `Leaving in ${sec}s` : `Saindo em ${sec}s`)
-      : (isEn ? `New journey in ${sec}s` : `Nova jornada em ${sec}s`)
+    : kind === 'home' ? (isEn ? `New journey in ${sec}s` : `Nova jornada em ${sec}s`)
+    : hasTeleportTarget ? (isEn ? `Teleporting in ${sec}s` : `Teleportando em ${sec}s`)
+    : (isEn ? `Leaving in ${sec}s` : `Saindo em ${sec}s`)
 
   return (
     <div className="mini-timer">
@@ -146,6 +143,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const heroConfig = useHeroStore(s => s.heroConfig)
   const gold = useHeroStore(s => s.gold)
   const scene = useMapStore(s => s.scene)
+  const biome = useMapStore(s => s.biome)
   const art = useMapStore(interiorArt)
   const defeatPending = useMapStore(s => s.defeatPending)
   const stuckPending = useMapStore(s => s.stuckPending)
@@ -288,13 +286,14 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const victory = scene === 'redTowerVictory'
   const blocked = scene === 'redTowerBlocked'
   const interior = !!art
-  const timerKind = market ? 'market' : home || scene === 'tower' || scene === 'redTower' ? scene : null
+  const timerKind = market ? 'market' : home || scene === 'tower' || scene === 'redTower' || scene === 'whiteTower' ? scene : null
   const timer = timerKind && <MiniAutoBar kind={timerKind} />
   const SceneIcon = home ? House : market ? Store : victory ? Trophy : interior ? Castle : Swords
   const title = home ? (isEn ? 'Home' : 'Casa')
     : scene === 'market' ? (isEn ? 'Market' : 'Mercado')
     : scene === 'tileMarket' ? (isEn ? 'Tile Market' : 'Mercado de Tiles')
     : scene === 'tower' ? (isEn ? 'Blue Tower' : 'Torre Azul')
+    : scene === 'whiteTower' ? (isEn ? 'White Tower' : 'Torre Branca')
     : scene === 'redTower' ? (isEn ? 'Red Tower' : 'Torre Vermelha')
     : blocked ? (isEn ? 'Dungeon sealed' : 'Masmorra selada')
     : victory ? (isEn ? 'Tower conquered' : 'Torre conquistada')
@@ -303,6 +302,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
     : scene === 'market' ? (isEn ? 'Open market' : 'Abrir mercado')
     : scene === 'tileMarket' ? (isEn ? 'Open tile market' : 'Abrir mercado de tiles')
     : scene === 'tower' ? (isEn ? 'Open blue tower' : 'Abrir torre azul')
+    : scene === 'whiteTower' ? (isEn ? 'Open white tower' : 'Abrir torre branca')
     : scene === 'redTower' || blocked ? (isEn ? 'Open red tower' : 'Abrir torre vermelha')
     : victory ? (isEn ? 'Open red tower victory' : 'Abrir vitoria da torre vermelha')
     : (isEn ? 'Open battle tab' : 'Abrir aba de batalha')
@@ -311,7 +311,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
     : (isEn ? 'Collapse mini player' : 'Recolher mini player')
   const closeLabel = isEn ? 'Close mini player' : 'Fechar mini player'
   const resizeLabel = isEn ? 'Resize mini battle' : 'Redimensionar mini batalha'
-  const enemyTemplate = FOREST_MONSTER_MAP.get(enemy.monsterType ?? '')
+  const enemyTemplate = MONSTER_MAP.get(enemy.monsterType ?? '')
   const enemyName   = isEn ? (enemy.nameEn ?? enemy.name) : (enemy.namePt ?? enemy.name)
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const heroName = player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : player.name
@@ -402,7 +402,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
             </div>
           ) : (
             <>
-              <div className="mini-arena">
+              <div className="mini-arena" data-biome={biome}>
                 {[player, enemy].map((unit, i) => {
                   const name = i ? enemyName : heroName
                   const statuses = i ? store.enemyStatuses : store.heroStatuses

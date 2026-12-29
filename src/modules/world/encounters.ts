@@ -25,7 +25,7 @@ export function stableMonsterForTile(tile: PlacedTile) {
   return pool[hash % pool.length]
 }
 
-export type MapScene = 'map' | 'home' | 'market' | 'tileMarket' | 'tower' | 'redTower' | 'redTowerVictory' | 'redTowerBlocked'
+export type MapScene = 'map' | 'home' | 'market' | 'tileMarket' | 'tower' | 'whiteTower' | 'redTower' | 'redTowerVictory' | 'redTowerBlocked'
 
 export interface TileEnemyQueue {
   encounterReward?: EncounterReward
@@ -87,6 +87,12 @@ const SPECIAL_SPACE_HANDLERS: Partial<Record<TileContent['type'], SpecialSpaceHa
   tileMarket: (st, tile) => {
     st.scene = 'tileMarket'
     if (!tile.explored) tile.explored = true
+    return { enemy: null, questTileLevel: null }
+  },
+  // The guardian only fights when challenged, never by walking in or offline.
+  whiteTower: (st, tile) => {
+    st.scene = 'whiteTower'
+    tile.explored = true
     return { enemy: null, questTileLevel: null }
   },
   redTower: (st) => {

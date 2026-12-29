@@ -1,7 +1,7 @@
 import { ALL_WORDS as words } from '../src/data/words.ts'
 import { ALL_SPELLS as spells, findSpell } from '../src/data/spells.ts'
 import { getWordBitRequirement } from '../src/modules/magic/words.ts'
-import { FOREST_MONSTERS as monsters } from '../src/data/monsters.ts'
+import { MONSTERS as monsters } from '../src/data/monsters.ts'
 import { CLASS_LABELS as classes } from '../src/formulas/npcs.ts'
 import { SPECIAL_GRID_SPACE_RULES as rules } from '../src/modules/world/fog.ts'
 import { validateMagic } from './content-magic.mjs'

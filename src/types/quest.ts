@@ -1,4 +1,5 @@
 import type { Item, Consumable } from './item'
+import type { Biome } from './map'
 
 export type QuestType =
   | 'escort'
@@ -80,6 +81,8 @@ export interface Quest {
   difficulty: QuestDifficulty
   status: QuestStatus
   tileLevel: number
+  /** Floor of the target. Older quests are from the forest. */
+  biome?: Biome
   title: string
   titleEn: string
   description: string

@@ -1,7 +1,7 @@
 import heroMarker from '../../assets/hero/map-chibi.png'
 import type { PlacedTile } from '../../types/map'
 import { estimateMonster } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS } from '../../data/monsters'
+import { MONSTER_MAP, MONSTERS } from '../../data/monsters'
 import { TileIcon, TileLevel, TileTerrain } from './TileArt'
 import { cn } from '../../lib/utils'
 
@@ -33,7 +33,7 @@ function buildTitle(tile: PlacedTile): string {
   const base = `Tile Nível ${tile.level}`
   if (tile.content.type === 'monster') {
     const lvl      = tile.content.monsterLevel ?? tile.level
-    const template = FOREST_MONSTER_MAP.get(tile.content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
     const g        = estimateMonster(template, lvl, 'normal')
     return `${base} — ${template.name} Nv.${lvl}\nHP ${g.hp}  ATK ${g.atk}  DEF ${g.def}`
   }
@@ -41,6 +41,7 @@ function buildTitle(tile: PlacedTile): string {
   if (tile.content.type === 'market')   return `${base} — Mercado`
   if (tile.content.type === 'tileMarket') return `${base} — Mercado de Tiles`
   if (tile.content.type === 'blueTower') return `${base} — Torre Azul`
+  if (tile.content.type === 'whiteTower') return `${base} — Torre Branca`
   if (tile.content.type === 'redTower') {
     return tile.explored
       ? `${base} - Uma torre vermelha, ela perdeu sua aura.`
@@ -50,7 +51,7 @@ function buildTitle(tile: PlacedTile): string {
   if (tile.content.type === 'dungeonEvent') return `${base} - Evento de dungeon`
   if (tile.content.type === 'npcRescue') {
     const lvl      = tile.content.monsterLevel ?? tile.level + 3
-    const template = FOREST_MONSTER_MAP.get(tile.content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+    const template = MONSTER_MAP.get(tile.content.monsterType ?? '') ?? MONSTERS[0]
     return base + ' - Predador ' + template.name + ' Nv.' + lvl + '\nNPC: ' + (tile.content.rescueNpc?.name ?? 'Desconhecido')
   }
   return base
@@ -64,9 +65,9 @@ export default function MapTileCell({
   const showContentIcon =
     visibility === 'clear' &&
     content.type !== 'empty' &&
-    (!tile.explored || content.type === 'market' || content.type === 'tileMarket' || content.type === 'quest' || content.type === 'blueTower' || content.type === 'redTower' || content.type === 'npcRescue' || content.type === 'dungeonObstacle' || content.type === 'dungeonEvent')
+    (!tile.explored || content.type === 'market' || content.type === 'tileMarket' || content.type === 'quest' || content.type === 'blueTower' || content.type === 'redTower' || content.type === 'whiteTower' || content.type === 'npcRescue' || content.type === 'dungeonObstacle' || content.type === 'dungeonEvent')
 
-  const centeredContentIcon = !isPlayer && (content.type === 'blueTower' || content.type === 'dungeonObstacle')
+  const centeredContentIcon = !isPlayer && (content.type === 'blueTower' || content.type === 'whiteTower' || content.type === 'dungeonObstacle')
   const coordinates = teleportRole === 'destination' ? `(${tile.x}, ${tile.y})` : null
   const inlineCoordinates = coordinates && tileSize < 44 ? `${tile.x},${tile.y}` : coordinates
 

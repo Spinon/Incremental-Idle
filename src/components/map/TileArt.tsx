@@ -4,14 +4,14 @@ import './tile-art.css'
 // ART-017: road columns are NESW bit masks, rows are fresh/visited per zone.
 const bits: Record<Direction, number> = { N: 1, E: 2, S: 4, W: 8 }
 const events = {
-  treasure: 0, market: 1, tileMarket: 2, monster: 3, quest: 4, blueTower: 5,
+  treasure: 0, market: 1, tileMarket: 2, monster: 3, quest: 4, blueTower: 5, whiteTower: 5,
   redTower: 6, npcRescue: 7, dungeonEvent: 8, dungeonObstacle: 9, bounty: 10,
 }
 
 export function TileIcon({ kind, visited }: { kind: TileContent['type'] | 'bounty'; visited?: boolean }) {
   if (kind === 'empty') return null
   const index = kind === 'redTower' && visited ? 11 : events[kind]
-  return <span aria-hidden className="ii-tile-icon" style={{ backgroundPositionX: `${index * 100 / 11}%` }} />
+  return <span aria-hidden className="ii-tile-icon" data-kind={kind} style={{ backgroundPositionX: `${index * 100 / 11}%` }} />
 }
 
 export function TileLevel({ level, visited }: { level: number; visited?: boolean }) {
@@ -49,7 +49,7 @@ export function TileTerrain({ tile, dungeon, decorate, objective, ally }: Terrai
     <span className={`ii-tile-prop ii-tile-${corner}`} style={{ backgroundPosition: `${index * 100 / 3}% ${zone}` }} />
   )
   return (
-    <div aria-hidden className="ii-tile-terrain" style={{
+    <div aria-hidden className="ii-tile-terrain" data-biome={dungeon ? undefined : tile.biome} style={{
       backgroundPosition: `${mask * 100 / 15}% ${row * 100 / 3}%, ${seed % 4 * 100 / 3}% ${zone}`,
     }}>
       {decorate && !wall && !objective && prop(seed % 5, 'top')}
