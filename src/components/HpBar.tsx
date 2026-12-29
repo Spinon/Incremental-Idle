@@ -1,84 +1,77 @@
-import { cn } from '../lib/utils'
+import { useLayoutEffect, useRef } from 'react'
+import { CircleSlash, Droplet, Flame, Heart, TriangleAlert } from 'lucide-react'
+
+interface MeterProps {
+  current: number
+  max: number
+  label: string
+  kind: 'health' | 'mana' | 'fury'
+  regen?: number
+}
+
+export function MeterChange({ percent }: { percent: number }) {
+  const previous = useRef(percent)
+  const stripe = useRef<HTMLSpanElement>(null)
+
+  // Keep the last changed interval until it fades, even on unrelated battle ticks.
+  useLayoutEffect(() => {
+    const from = previous.current
+    previous.current = percent
+    const band = stripe.current
+    if (!band || from === percent || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    band.style.insetInlineStart = Math.min(from, percent) + '%'
+    band.style.width = Math.abs(from - percent) + '%'
+    band.style.setProperty('--stripe-angle', percent > from ? '-55deg' : '55deg')
+    band.getAnimations().forEach(animation => animation.cancel())
+    band.animate({ opacity: [1, 1, 0] }, { duration: 550 })
+  }, [percent])
+
+  return <span className="ii-combat-stripe" ref={stripe} aria-hidden />
+}
+
+export function ResourceBar({ current, max, label, kind, regen }: MeterProps) {
+  const value = Math.max(0, Math.floor(current))
+  const percent = max > 0 ? Math.min(100, value / max * 100) : 0
+  const Icon = kind === 'health' ? Heart : kind === 'mana' ? Droplet : Flame
+  const low = kind === 'health' && percent <= 25 && value > 0
+  const numbers = `${value}/${Math.round(max)}`
+  const title = `${label}: ${numbers}${regen === undefined ? '' : ` +${regen.toFixed(1)}/s`}`
+
+  return (
+    <div className="ii-combat-meter" data-kind={kind} data-empty={!value} title={title}
+      role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={Math.max(1, max)}
+      aria-valuenow={Math.min(value, Math.max(1, max))} aria-valuetext={title}>
+      <div className="ii-combat-track">
+        <span className={low ? 'ii-combat-fill anim-hp-pulse' : 'ii-combat-fill'} style={{ width: percent + '%' }} />
+        <MeterChange percent={percent} />
+      </div>
+      <span className="ii-combat-gem"><Icon size={13} fill="currentColor" /></span>
+      <strong data-long={numbers.length > 11}>{numbers}</strong>
+      {!value ? <CircleSlash size={13} /> : low && <TriangleAlert size={14} />}
+    </div>
+  )
+}
 
 interface Props {
   name: string
-  level?: number
-  levelLabel?: string
+  level: number
+  levelLabel: string
   current: number
   max: number
-  side: 'player' | 'enemy'
-  rarityColor?: string   // optional text-color class for rarity-tinted enemy names
+  label: string
   modifierText?: string
   modifierColor?: string
 }
 
-export default function HpBar({
-  name,
-  level,
-  levelLabel = 'Lv.',
-  current,
-  max,
-  side,
-  rarityColor,
-  modifierText,
-  modifierColor,
-}: Props) {
-  const pct    = Math.max(0, Math.min(1, current / max))
-  const pctNum = Math.round(pct * 100)
-  const isLow  = pct <= 0.25 && current > 0
-
-  // Smooth gradient stops based on HP percentage
-  const barColor =
-    pct > 0.6  ? 'bg-emerald-500 dark:bg-emerald-500' :
-    pct > 0.35 ? 'bg-yellow-400 dark:bg-yellow-400'   :
-    pct > 0.15 ? 'bg-orange-500 dark:bg-orange-400'   :
-                 'bg-red-500 dark:bg-red-500'
-
+export default function HpBar({ name, level, levelLabel, current, max, label, modifierText, modifierColor }: Props) {
   return (
-    <div className={cn('w-[clamp(7.25rem,34vw,11rem)] flex flex-col gap-0.5', side === 'enemy' ? 'items-end' : 'items-start')}>
-      {/* Modifier/title row */}
-      <div className={cn(
-        'h-3 w-full px-0.5 text-[9px] font-black uppercase tracking-widest truncate',
-        side === 'enemy' ? 'text-right' : 'text-left',
-        modifierText ? (modifierColor ?? 'text-slate-500 dark:text-slate-400') : 'text-transparent',
-      )}>
-        {modifierText || '\u00a0'}
+    <>
+      <div className="ii-combatant" title={[name, modifierText].filter(Boolean).join(' · ')}>
+        <b>{name}</b>
+        {modifierText && <small className={modifierColor}>{modifierText}</small>}
+        <span>{levelLabel} {level}</span>
       </div>
-
-      {/* Name row */}
-      <div className="flex w-full justify-between px-0.5 items-center">
-        <span className={cn(
-          'text-[clamp(0.62rem,2.5vw,0.75rem)] font-bold tracking-wide truncate max-w-full',
-          side === 'enemy' && 'text-right ml-auto',
-          rarityColor ?? 'text-slate-800 dark:text-slate-200',
-        )}>
-          {name}
-        </span>
-      </div>
-
-      {/* Bar with HP overlay */}
-      <div className="relative w-full h-[clamp(0.875rem,3.4vw,1rem)] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden border border-slate-300/70 dark:border-slate-600/60 shadow-inner">
-        <div
-          className={cn(
-            'h-full rounded-full transition-[width] duration-300 ease-out',
-            barColor,
-            isLow && 'anim-hp-pulse',
-          )}
-          style={{ width: `${pctNum}%` }}
-        />
-        {/* Gloss sheen */}
-        <div className="absolute inset-0 rounded-full"
-          style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.18) 0%, transparent 60%)' }} />
-        {/* HP text inside bar */}
-        <span className={cn(
-          'absolute inset-0 flex items-center px-2 text-[clamp(0.48rem,2.2vw,0.56rem)] font-bold tabular-nums select-none',
-          level !== undefined && level > 0 ? 'justify-between' : side === 'enemy' ? 'justify-end' : 'justify-start',
-          isLow ? 'text-white drop-shadow-[0_0_3px_rgba(0,0,0,0.9)]' : 'text-white/90 drop-shadow-[0_0_2px_rgba(0,0,0,0.7)]',
-        )}>
-          {level !== undefined && level > 0 && <span>{levelLabel}{level}</span>}
-          <span>{current}/{max}</span>
-        </span>
-      </div>
-    </div>
+      <ResourceBar current={current} max={max} kind="health" label={`${name}: ${label}`} />
+    </>
   )
 }

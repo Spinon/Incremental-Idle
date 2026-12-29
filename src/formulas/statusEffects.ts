@@ -3,7 +3,7 @@ import type { ActiveStatus, StatusType } from '../types/element'
 /**
  * Declarative combat rules per status effect.
  *
- * battleStore consumes this table in applyHit / switchAttacker / tickStatuses,
+ * The fight engine consumes this table in applyHit / finishSwing / tickStatuses,
  * so adding a new status is (mostly) a matter of adding an entry here plus its
  * element mapping in types/element.ts — no battle-flow surgery required.
  */
@@ -24,7 +24,7 @@ export interface StatusCombatRules {
   attackSpeedMult?: number
   /**
    * Carrier skips its whole turn. Consumed (decremented) per skipped turn in
-   * switchAttacker — tickStatuses must NOT decrement it again.
+   * finishSwing — tickStatuses must NOT decrement it again.
    */
   skipsTurn?: boolean
   /** Damage-over-time: deals `power` per tick; power ×= growthPerTick after. */

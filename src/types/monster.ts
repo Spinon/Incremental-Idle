@@ -12,6 +12,9 @@ export interface MonsterPreferences {
 import type { ElementType } from './element'
 import type { Biome } from './map'
 
+/** Fight behaviour of a species. The rules live in modules/fight/combat.ts. */
+export type MonsterTrait = 'venom' | 'ambush' | 'bandages' | 'scavenger' | 'kindling'
+
 export interface MonsterTemplate {
   id:             string
   namePt:         string
@@ -30,6 +33,7 @@ export interface MonsterTemplate {
   element?:       ElementType
   /** Probability of applying the element's status per physical hit */
   statusChance?:  number
+  trait?:         MonsterTrait
   /** Takes 1.5× damage from these elements */
   weakTo?:        ElementType[]
 }

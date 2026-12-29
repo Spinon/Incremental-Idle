@@ -1,0 +1,67 @@
+.gt-dialog {
+  width: min(94vw, 600px);
+  max-height: 96dvh;
+  margin: auto;
+  padding: 16px;
+  overflow: hidden auto;
+  color: #fff8e6;
+  background: #0b1526;
+  border: 1px solid #b08c56;
+  border-radius: 10px;
+  text-align: center;
+}
+.gt-dialog::backdrop { background: #030711d9; }
+.gt-dialog h2 { font: 800 20px/1.25 var(--ii-heading); color: #f6cb7c; }
+.gt-dialog h2:focus-visible { outline: none; }
+.gt-dialog p { margin: 4px 0 12px; font-size: 14px; }
+.gt-stage {
+  position: relative;
+  height: min(340px, 52dvh);
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, #2b3b63, #0a1220 75%);
+  border-radius: 8px;
+}
+.gt-guardian {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(256px, 45dvh);
+  aspect-ratio: 1;
+  translate: -50% 0;
+}
+.gt-emoji { display: grid; height: 100%; place-items: center; font-size: min(150px, 28dvh); line-height: 1; }
+.gt-target {
+  position: absolute;
+  width: 80px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.gt-target[data-broken=true] { pointer-events: none; }
+.gt-orb {
+  display: block;
+  height: 100%;
+  border: 3px solid #fff3c9;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ffd766 35%, #c4541d);
+  box-shadow: 0 0 22px #ffb13bcc;
+}
+.gt-broken { opacity: .25; scale: .6; filter: grayscale(1); }
+.gt-start {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  min-width: 160px;
+  min-height: 48px;
+  translate: -50% 0;
+  color: #271604;
+  background: linear-gradient(#ffebae, #eeb455);
+  border: 1px solid #d99c40;
+  border-radius: 8px;
+  font-weight: 800;
+}
+.gt-dialog button:focus-visible { outline: 3px solid #8fdcff; outline-offset: 3px; }
+.gt-time { height: 10px; margin-top: 12px; background: #1b2942; border-radius: 5px; overflow: hidden; }
+.gt-time div { height: 100%; background: #f6cb7c; transition: width .2s linear; }

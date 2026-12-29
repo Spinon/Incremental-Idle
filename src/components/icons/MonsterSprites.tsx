@@ -34,6 +34,8 @@ export interface MonsterSpriteProps {
 }
 
 type SpriteSet = {
+  // Transparent rows below the feet for each rarity, in a 128px source frame.
+  footInset: readonly [number, number, number, number, number]
   normal: string
   uncommon: string
   rare: string
@@ -49,7 +51,7 @@ const WOLF_FRAME_COUNT = 4
 const WOLF_ROW_COUNT = 5
 const IDLE_FRAME = 0
 const WOLF_ATTACK_SEQUENCE = [0, 1, 2, 3]
-const WOLF_RARITY_ROW: Record<MonsterRarity, number> = {
+const RARITY_INDEX: Record<MonsterRarity, number> = {
   normal: 0,
   uncommon: 1,
   rare: 2,
@@ -59,6 +61,7 @@ const WOLF_RARITY_ROW: Record<MonsterRarity, number> = {
 
 const SPRITES: Record<string, SpriteSet> = {
   goblin: {
+    footInset: [14, 13, 12, 12, 12],
     normal: goblin1,
     uncommon: goblin2,
     rare: goblin3,
@@ -68,6 +71,7 @@ const SPRITES: Record<string, SpriteSet> = {
     visualScale: 1.18,
   },
   wolf: {
+    footInset: [18, 25, 18, 15, 17],
     normal: wolfAttackSheet,
     uncommon: wolfAttackSheet,
     rare: wolfAttackSheet,
@@ -79,6 +83,7 @@ const SPRITES: Record<string, SpriteSet> = {
     animationSheet: wolfAttackSheet,
   },
   slime: {
+    footInset: [25, 16, 15, 14, 14],
     normal: slime1,
     uncommon: slime2,
     rare: slime3,
@@ -88,6 +93,7 @@ const SPRITES: Record<string, SpriteSet> = {
     visualScale: 1.18,
   },
   bandit: {
+    footInset: [15, 14, 10, 10, 10],
     normal: bandit1,
     uncommon: bandit2,
     rare: bandit3,
@@ -97,6 +103,7 @@ const SPRITES: Record<string, SpriteSet> = {
     visualScale: 1.16,
   },
   giant_spider: {
+    footInset: [8, 11, 17, 0, 0],
     normal: spider1,
     uncommon: spider2,
     rare: spider3,
@@ -106,6 +113,7 @@ const SPRITES: Record<string, SpriteSet> = {
     visualScale: 1.04,
   },
   demon: {
+    footInset: [10, 9, 8, 8, 8],
     normal: demon1,
     uncommon: demon2,
     rare: demon3,
@@ -181,6 +189,8 @@ export function MonsterSprite({
   if (!spriteSet) return null
 
   const src = spriteSet[rarity] ?? spriteSet.normal
+  const row = RARITY_INDEX[rarity] ?? 0
+  const footOffset = spriteSet.footInset[row] / 128 * 100
   const transform = [
     spriteSet.flipToFaceLeft ? 'scaleX(-1)' : null,
     spriteSet.visualScale ? `scale(${spriteSet.visualScale})` : null,
@@ -201,7 +211,6 @@ export function MonsterSprite({
     transformOrigin: 'center bottom',
     filter: glow,
   }
-  const row = WOLF_RARITY_ROW[rarity] ?? 0
   const animatedTransform = [
     spriteSet.animationFlipToFaceLeft ? 'scaleX(-1)' : null,
     spriteSet.visualScale ? `scale(${spriteSet.visualScale})` : null,
@@ -218,7 +227,7 @@ export function MonsterSprite({
   return (
     <span
       className="relative inline-flex items-end justify-center overflow-visible"
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, verticalAlign: 'bottom', translate: `0 ${footOffset * (spriteSet.visualScale ?? 1)}%` }}
       aria-label={monsterId}
     >
       {spriteSet.animationSheet ? (

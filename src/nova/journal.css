@@ -1,0 +1,77 @@
+/* Quests, achievements, counters, titles and the shop. Shares the buttons of the grimoire. */
+.nj-note { --t: 2; display: block; flex: none; width: calc(24px * var(--t)); height: calc(24px * var(--t)); background: url(art/diario.png) calc(var(--i) * -24px * var(--t)) 0 / auto 100%; image-rendering: pixelated }
+.nj .ng-tabs button { flex: 0 1 auto; padding: 0 8px }
+.nj section > h3 { margin-bottom: 6px }
+.nj h3 small { font-size: inherit; opacity: .7 }
+.nj b { font-size: 23px; line-height: 1.1 }
+.nj .nv-meter { height: 14px }
+.nj .nv-meter > i { background: var(--ii-gold) }
+.nj-soft { font-size: 17px; line-height: 1.25; color: var(--ii-muted) }
+
+.nj-entry { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 12px 0 14px; border-bottom: 3px solid var(--ii-line); content-visibility: auto; contain-intrinsic-height: auto 170px }
+.nj-entry > :is(p, .nv-meter, .nj-rewards, .nj-count) { grid-column: 2 / -1 }
+.nj-entry[data-old=true] { opacity: .72 }
+.nj-entry[data-todo=true] > .nj-note { filter: grayscale(1) brightness(.8) }
+.nj-entry :is(b, small) { display: block }
+.nj-entry small { font-size: 18px; line-height: 1.1; color: var(--ii-muted) }
+.nj-entry > * ~ .nj-note { --t: 1 }
+.nj-entry strong { display: flex; align-items: center; gap: 5px; font: 400 23px/1 var(--nv-pixel) }
+.nj :is(strong, .nj-prize, .nj-shop button) .nj-note { --t: 1 }
+.nj-facts { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; font: 18px/1.2 var(--nv-pixel); color: var(--ii-muted) }
+.nj-facts em { padding: 1px 7px; color: #5fd06a; background: #123d1c }
+.nj-facts em[data-difficulty=medium] { color: #ffc04a; background: #4a2f08 }
+.nj-facts em[data-difficulty=hard] { color: #ff6a5c; background: #4d1410 }
+.nj-goal { display: flex; justify-content: space-between; gap: 10px; font: 20px/1.2 var(--nv-pixel) }
+.nj .nj-goal b { font-size: 20px }
+.nj-rewards { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px }
+.nj-rewards > span { display: flex; align-items: center; gap: 5px; font: 20px/1 var(--nv-pixel) }
+.nj-rewards :is(.nv-item, .nv-icon) { --t: 1 }
+.nj-rewards .ng-sand { width: 24px; height: 24px }
+.nj-prize { display: flex; align-items: center; gap: 6px; font: 19px/1.2 var(--nv-pixel) }
+.nj-count { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; font: 19px/1.2 var(--nv-pixel) }
+.nj-count small { grid-column: 1 / -1 }
+
+.nj-balance { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 12px; align-items: center }
+.nj-balance b { display: block; font-size: 26px; line-height: 1 }
+.nj-balance span { font-size: 17px; color: var(--ii-muted) }
+.nj-balance > :last-child { text-align: right }
+.nj-categories { display: grid; grid-template-columns: auto repeat(6, minmax(0, 1fr)); gap: 4px }
+.nj-categories .nj-note { --t: 1.5 }
+.nj-options { display: flex; gap: 4px }
+.nj :is(.nj-categories, .nj-options) button { display: grid; place-items: center; height: 48px; padding: 0 10px; font-size: 20px; line-height: 1; background: var(--ii-surface); clip-path: var(--nv-corners) }
+.nj .nj-options button { flex: 1; height: 44px }
+.nj :is(.nj-categories, .nj-options) button[aria-pressed=true] { color: var(--nv-on-gold); background: var(--ii-gold) }
+.nj :is(.nj-categories, .nj-options) button:focus-visible { outline: 3px solid var(--ii-text); outline-offset: -4px }
+
+.nj dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 28px; margin: 0 }
+.nj dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 2px solid var(--ii-line); font: 20px/1.2 var(--nv-pixel) }
+.nj dt { color: var(--ii-muted) }
+.nj dd { margin: 0 }
+.nj-using { font: 20px/1.2 var(--nv-pixel) }
+.nj-title { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 3px solid var(--ii-line) }
+.nj-title[data-old=true] { opacity: .72 }
+.nj-title .nj-note { --t: 1.5 }
+.nj-title :is(b, span) { display: block }
+
+.nj-shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px }
+.nj-shop article { display: grid; justify-items: center; gap: 6px; padding: 12px 10px; background: var(--ii-surface) }
+.nj-shop article[data-used=true] { box-shadow: inset 0 0 0 4px var(--ii-gold) }
+.nj-shop .ng-button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100% }
+.nj-model { display: grid; place-items: center; overflow: hidden }
+.nj .nj-buy { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px 12px }
+.nj-buy > div { grid-column: 2 / -1 }
+.nj-buy b { display: block }
+.nj-buy .nj-model + div + .ng-button { grid-column: 1 / 3 }
+
+@container party-view (max-width: 480px) {
+  .nj .ng-tabs button { padding: 0 4px; font-size: 17px }
+  .nj-entry { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 10px }
+  .nj-entry > .nj-note:first-child { --t: 1.5 }
+  .nj-entry .ng-button { padding-inline: 10px; font-size: 18px }
+  .nj-categories button { padding: 0 6px }
+  .nj-shop { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@container party-view (max-width: 350px) {
+  .nj .ng-tabs { gap: 0 }
+  .nj .ng-tabs button { font-size: 15px; letter-spacing: -.3px }
+}

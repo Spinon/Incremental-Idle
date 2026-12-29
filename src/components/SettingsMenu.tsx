@@ -1,12 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
-import { useCloudSaveStore } from '../store/cloudSaveStore'
+import DecisionDialog from './DecisionDialog'
+import { Settings } from 'lucide-react'
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
+import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
+import { availableSources } from '../modules/legacyImport/source'
+import TabBoundary from './TabBoundary'
 import { useSettingsStore } from '../store/settingsStore'
 import { useNotifStore } from '../store/notifStore'
-import { LOCAL_PLAY_KEY, markLocalSaveChanged, resetLocalGameStorage } from '../store/save'
+import { LOCAL_PLAY_KEY } from '../store/save'
+import { resetProgress, returnToCloudLogin } from '../lib/account'
+import { selectLayout } from '../lib/nova'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
+import { saveContext } from '../infrastructure/saveSession'
 
-export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean }) {
+const LegacyImport = lazy(() => import('./LegacyImport'))
+// Local preview only, or a test build that asks for it. The production build drops both the branch and the chunk.
+const DevBiomes = import.meta.env.DEV || import.meta.env.VITE_DEV_BIOMES ? lazy(() => import('./DevBiomes')) : null
+
+export default function SettingsMenu({ authOnly = false, children }: { authOnly?: boolean; children?: ReactNode }) {
   const [open, setOpen]           = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [resetInput, setResetInput] = useState('')
@@ -19,6 +30,7 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
   const setNotifsEnabled = useNotifStore(s => s.setEnabled)
   const cloudConfigured = useCloudSaveStore(s => s.configured)
   const cloudStatus = useCloudSaveStore(s => s.status)
+  const checked = useCloudSaveStore(s => s.remoteChecked)
   const cloudUser = useCloudSaveStore(s => s.user)
   const cloudPendingRemote = useCloudSaveStore(s => s.pendingRemote)
   const cloudMessage = useCloudSaveStore(s => s.message)
@@ -31,42 +43,28 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
   const signOut = useCloudSaveStore(s => s.signOut)
   const updatePassword = useCloudSaveStore(s => s.updatePassword)
   const t = useT()
+  const trigger = useRef<HTMLButtonElement>(null)
   const ref = useRef<HTMLDivElement>(null)
   const localPlay = typeof window !== 'undefined' && localStorage.getItem(LOCAL_PLAY_KEY) === '1'
 
   const canConfirmReset = resetInput === 'RESTART'
+  useEffect(() => {
+    if (open) return cancelImport
+  }, [open])
 
   useEffect(() => {
+    if (!open) return
     function onDown(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
-  }, [])
+  }, [open])
 
-  function handleReset() {
-    const keepLocalPlay = localPlay || !!cloudUser
-
-    // Fire the cloud sign-out WITHOUT awaiting. Awaiting it (network round-trips
-    // for the lock release + auth sign-out) yields control back to the event
-    // loop, letting the running game loop re-persist the OLD in-memory state
-    // over the fresh save we write below — which is why reset only worked from
-    // local-play mode. The session lock lease covers a missed release.
-    if (cloudUser) void signOut()
-
-    // Clear every local key owned by the app by prefix, including future save
-    // stores and transient metadata such as death-log acknowledgements.
-    resetLocalGameStorage({ keepLocalPlay })
-    markLocalSaveChanged()
-
-    // Synchronous from here to reload: no await means the game loop cannot
-    // fire a persist tick that would clobber the fresh save written above.
-    window.location.reload()
-  }
-
-  function returnToCloudLogin() {
-    localStorage.removeItem(LOCAL_PLAY_KEY)
-    window.location.reload()
+  function cancelReset() {
+    setResetOpen(false)
+    setResetInput('')
+    requestAnimationFrame(() => trigger.current?.focus())
   }
 
   async function handlePasswordUpdate() {
@@ -91,8 +89,17 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
 
   return (
     <>
-      <div ref={ref} className="relative">
+      <div ref={ref} className="relative" onKeyDown={event => {
+        if (open && event.key === 'Escape' && !(event.target as Element).closest('dialog')) {
+          setOpen(false)
+          trigger.current?.focus()
+        }
+      }}>
         <button
+          ref={trigger}
+          aria-label={t.settings.title}
+          title={t.settings.title}
+          aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={cn(
             'px-3 py-1.5 text-sm rounded-md border transition-all',
@@ -101,7 +108,8 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
               : 'border-transparent text-slate-500 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
           )}
         >
-          {t.settings.title}
+          <Settings size={authOnly ? 18 : 21} aria-hidden="true" />
+          {authOnly && <span>{t.settings.title}</span>}
         </button>
 
         {open && (
@@ -109,18 +117,28 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
             bg-white dark:bg-slate-900
             border border-slate-200 dark:border-slate-700
             rounded-2xl shadow-2xl shadow-black/20 dark:shadow-black/60
-            p-4 flex flex-col gap-4"
+            p-4 flex flex-col gap-4 max-h-[75dvh] overflow-y-auto"
           >
+            {!authOnly && <div className="flex items-center justify-between text-sm font-bold">
+              {t.settings.title}<small>v{__APP_VERSION__}</small>
+            </div>}
+            {__UI_NOVA__ && !authOnly && <div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 font-semibold">Interface</p>
+              <div className="flex gap-2" role="group" aria-label="Interface">
+                <button type="button" aria-pressed="true" className={cn(optionBase, optionActive)}>{lang === 'en' ? 'Classic' : 'Clássica'}</button>
+                <button type="button" aria-pressed="false" onClick={() => selectLayout(true)} className={cn(optionBase, optionIdle)}>{lang === 'en' ? 'New' : 'Nova'}</button>
+              </div>
+            </div>}
             {/* Theme */}
             <div>
               <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-2 font-semibold">
                 {t.settings.theme}
               </p>
               <div className="flex gap-2">
-                <button onClick={() => setTheme('light')} className={cn(optionBase, theme === 'light' ? optionActive : optionIdle)}>
+                <button aria-pressed={theme === 'light'} onClick={() => setTheme('light')} className={cn(optionBase, theme === 'light' ? optionActive : optionIdle)}>
                   {t.settings.light}
                 </button>
-                <button onClick={() => setTheme('dark')} className={cn(optionBase, theme === 'dark' ? optionActive : optionIdle)}>
+                <button aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')} className={cn(optionBase, theme === 'dark' ? optionActive : optionIdle)}>
                   {t.settings.dark}
                 </button>
               </div>
@@ -132,10 +150,10 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
                 {t.settings.lang}
               </p>
               <div className="flex gap-2">
-                <button onClick={() => setLang('pt')} className={cn(optionBase, lang === 'pt' ? optionActive : optionIdle)}>
+                <button aria-pressed={lang === 'pt'} onClick={() => setLang('pt')} className={cn(optionBase, lang === 'pt' ? optionActive : optionIdle)}>
                   PT
                 </button>
-                <button onClick={() => setLang('en')} className={cn(optionBase, lang === 'en' ? optionActive : optionIdle)}>
+                <button aria-pressed={lang === 'en'} onClick={() => setLang('en')} className={cn(optionBase, lang === 'en' ? optionActive : optionIdle)}>
                   EN
                 </button>
               </div>
@@ -148,10 +166,10 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
                   {lang === 'en' ? 'Notifications' : 'Notificações'}
                 </p>
                 <div className="flex gap-2">
-                  <button onClick={() => setNotifsEnabled(true)} className={cn(optionBase, notifsEnabled ? optionActive : optionIdle)}>
+                  <button aria-pressed={notifsEnabled === true} onClick={() => setNotifsEnabled(true)} className={cn(optionBase, notifsEnabled ? optionActive : optionIdle)}>
                     {lang === 'en' ? 'On' : 'Ativado'}
                   </button>
-                  <button onClick={() => setNotifsEnabled(false)} className={cn(optionBase, !notifsEnabled ? optionActive : optionIdle)}>
+                  <button aria-pressed={notifsEnabled === false} onClick={() => setNotifsEnabled(false)} className={cn(optionBase, !notifsEnabled ? optionActive : optionIdle)}>
                     {lang === 'en' ? 'Off' : 'Desativado'}
                   </button>
                 </div>
@@ -250,6 +268,18 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
                     </button>
                   </div>
 
+                  {cloudUser && cloudUser.id === saveContext.userId && saveContext.slot === 'default' && (
+                    <TabBoundary isEn={lang === 'en'}><LegacyImport
+                      lang={lang}
+                      account={cloudUser.email || cloudUser.id}
+                      {...availableSources()}
+                      disabled={!checked || cloudStatus !== 'signed-in' || !!cloudPendingRemote}
+                      onPreview={previewImport}
+                      onCancel={cancelImport}
+                      onConfirm={confirmImport}
+                    /></TabBoundary>
+                  )}
+
                   {passwordOpen && (
                     <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/30 p-2.5">
                       <div className="flex flex-col gap-2">
@@ -327,13 +357,17 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
               </div>
             )}
 
-            {/* Danger zone */}
-            {!authOnly && (
+            {!authOnly && cloudUser && children}
+            {DevBiomes && !authOnly && localPlay && !cloudUser && <Suspense><DevBiomes /></Suspense>}
+
+            {/* A sandbox never falls back to guest mode via reset. */}
+            {!authOnly && saveContext.slot === 'default' && (
               <div>
                 <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-2 font-semibold">
                   {lang === 'en' ? 'Danger zone' : 'Zona de risco'}
                 </p>
                 <button
+                  aria-haspopup="dialog"
                   onClick={() => { setOpen(false); setResetOpen(true); setResetInput('') }}
                   className="w-full py-1.5 rounded-lg text-sm font-semibold border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
                 >
@@ -347,18 +381,18 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
 
       {/* ── Reset confirmation modal ────────────────────────────────────────── */}
       {resetOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <DecisionDialog titleId="reset-title" descriptionId="reset-warning" onCancel={cancelReset}>
           <div
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700
-              rounded-2xl shadow-2xl shadow-black/40 p-6 w-80 flex flex-col gap-4 mx-4"
+              rounded-2xl shadow-2xl shadow-black/40 p-6 w-80 max-w-full flex flex-col gap-4"
           >
             {/* Header */}
             <div className="text-center">
               <span className="text-4xl">⚠️</span>
-              <h2 className="text-lg font-black text-red-600 dark:text-red-400 mt-2">
+              <h2 id="reset-title" tabIndex={-1} className="text-lg font-black text-red-600 dark:text-red-400 mt-2">
                 {lang === 'en' ? 'Reset All Progress' : 'Resetar Todo o Progresso'}
               </h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+              <p id="reset-warning" className="text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
                 {lang === 'en'
                   ? 'This will permanently erase your hero, inventory, and map. It cannot be undone.'
                   : 'Isso irá apagar permanentemente seu herói, inventário e mapa. Não pode ser desfeito.'}
@@ -367,18 +401,18 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
 
             {/* Confirmation input */}
             <div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-500 mb-1.5">
+              <label htmlFor="reset-confirmation" className="block text-[11px] text-slate-500 dark:text-slate-500 mb-1.5">
                 {lang === 'en'
                   ? <>Type <strong className="font-mono text-slate-700 dark:text-slate-300">RESTART</strong> to confirm:</>
                   : <>Digite <strong className="font-mono text-slate-700 dark:text-slate-300">RESTART</strong> para confirmar:</>}
-              </p>
+              </label>
               <input
+                id="reset-confirmation"
                 type="text"
                 value={resetInput}
                 onChange={e => setResetInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && canConfirmReset) handleReset() }}
+                onKeyDown={e => { if (e.key === 'Enter' && canConfirmReset) resetProgress() }}
                 placeholder="RESTART"
-                autoFocus
                 spellCheck={false}
                 className={cn(
                   'w-full px-3 py-2 rounded-lg border text-sm font-mono tracking-widest transition-colors',
@@ -393,13 +427,13 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
             {/* Buttons */}
             <div className="flex gap-2">
               <button
-                onClick={() => { setResetOpen(false); setResetInput('') }}
+                onClick={cancelReset}
                 className="flex-1 py-2 rounded-lg text-sm font-semibold bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
               >
                 {lang === 'en' ? 'Cancel' : 'Cancelar'}
               </button>
               <button
-                onClick={handleReset}
+                onClick={resetProgress}
                 disabled={!canConfirmReset}
                 className={cn(
                   'flex-[2] py-2 rounded-lg text-sm font-bold transition-colors',
@@ -412,7 +446,7 @@ export default function SettingsMenu({ authOnly = false }: { authOnly?: boolean 
               </button>
             </div>
           </div>
-        </div>
+        </DecisionDialog>
       )}
     </>
   )

@@ -1,0 +1,203 @@
+.ii-header {
+  position: sticky; top: 0; z-index: 40;
+  background: color-mix(in srgb, var(--ii-bg) 54%, var(--ii-panel));
+  color: var(--ii-text);
+  box-shadow: 0 2px 10px #0001;
+}
+.ii-mast, .ii-brand, .ii-nav, .ii-nav button, .ii-gold, .ii-resources, .ii-level, .ii-hud .ii-row,
+.ii-controls, .ii-controls button, .ii-speeds, .ii-hud-meter > div:first-child, .ii-hud-meter span {
+  display: flex; align-items: center;
+}
+.ii-mast { gap: 20px; height: 63px; font-weight: 800 }
+.ii-brand { gap: 8px; color: var(--ii-gold); font: 900 20px var(--ii-heading); white-space: nowrap; margin-right: auto }
+.ii-nav { align-items: stretch; color: var(--ii-muted) }
+.ii-top { height: 100%; flex: 1; min-width: 0; container-type: inline-size; max-width: 920px }
+.ii-top button { flex: 1 1 auto }
+.ii-nav button > *, .ii-controls button > * { pointer-events: none }
+.ii-nav button { position: relative; justify-content: center; gap: 7px; padding: 0 11px; font-size: 14px; font-weight: 800; min-width: 0 }
+.ii-nav button:hover, .ii-controls button:not(:disabled):hover, .ii-level:hover { color: var(--ii-gold); background-color: color-mix(in srgb, var(--ii-gold) 9%, transparent) }
+.ii-nav button[aria-current] {
+  color: var(--ii-gold); box-shadow: inset 0 -2px var(--ii-gold);
+  background: linear-gradient(to top, color-mix(in srgb, var(--ii-gold) 10%, transparent), transparent);
+}
+.ii-nav button[aria-current]::before {
+  content: ""; position: absolute; bottom: 1px; left: calc(50% - 3px);
+  width: 6px; height: 6px; background: var(--ii-gold); transform: rotate(45deg);
+}
+.ii-nav b { position: absolute; top: 6px; right: 0; font-size: 10px; line-height: 16px; min-width: 16px; border-radius: 9px; background: #ffd17e; color: #151c2c }
+.ii-gold { position: relative; gap: 8px; color: var(--ii-gold); font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums }
+.ii-gold i {
+  width: 16px; height: 20px; transform: rotate(40deg); border-radius: 50%;
+  background: linear-gradient(110deg,#e99416 5%,#ffdb48 25%,#ad5001 47%,#ffc01d 55%,#f48c00 90%);
+  box-shadow: inset 0 0 0 1px #ffa91e,inset 0 0 0 3px #8d4107,inset 0 0 0 4px #ffe877,0 1px 2px #000a;
+}
+.ii-settings { padding-left: 10px; border-left: 1px solid var(--ii-line) }
+.ii-settings button[aria-expanded]:first-child { color: var(--ii-muted); padding: 7px; display: grid; place-items: center }
+.ii-settings .absolute.right-0 {
+  background: var(--ii-panel); border-radius: 8px; border-color: var(--ii-line);
+  max-width: calc(100vw - 24px);
+  max-height: min(75dvh, 100dvh - var(--ii-nav-height) - 70px);
+  overscroll-behavior: contain;
+}
+.ii-settings .absolute.right-0 > * { flex-shrink: 0 }
+.ii-bottom, .ii-short-label, .ii-controls .ii-history-toggle { display: none }
+.ii-hud { background: var(--ii-panel); border-block: 1px solid var(--ii-line) }
+.ii-hud .ii-row { gap: 24px; height: 57px; justify-content: space-between; font-weight: 900 }
+.ii-resources { gap: 18px; min-width: 0; width: min(56%, 730px) }
+.ii-level { flex-shrink: 0; color: var(--ii-gold); font-size: 14px; gap: 6px; white-space: nowrap; border-radius: 5px }
+.ii-level i {
+  width: 36px; height: 36px; border: 1px solid #9e7852; border-radius: 50%;
+  background: #382e39 url('../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png') -31px -9px / 1152px 96px no-repeat;
+  box-shadow: inset 0 0 0 2px #1417286b; image-rendering: pixelated;
+}
+.ii-level b { padding: 1px 4px; font-size: 11px; background: var(--ii-surface); border: 1px solid var(--ii-line); border-radius: 4px }
+.ii-xp, .ii-resources > .ii-hud-meter { position: relative; flex: 1; min-width: 0 }
+.ii-header .anim-xp-float { position: absolute; top: 85%; right: 0; font-size: 12px; color: var(--ii-gold); background: var(--ii-panel); padding-inline: 3px; border-radius: 4px; z-index: 2 }
+.ii-xp .anim-xp-float { top: -12px; right: 45% }
+.ii-hud-meter { --bar: var(--ii-gold); --fill: #f09b31; font-size: 12px; font-variant-numeric: tabular-nums }
+.ii-hud-meter[data-mint=true] { --bar: var(--ii-mint); --fill: #26c69a }
+.ii-hud-meter > div:first-child { justify-content: space-between; gap: 4px; white-space: nowrap }
+.ii-hud-meter > div:first-child span { color: var(--bar); gap: 4px; text-transform: uppercase }
+.ii-hud-meter strong { font-weight: 800; overflow: hidden; text-overflow: ellipsis }
+.ii-hud-track, .ii-hud-track::before { clip-path: polygon(4px 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,4px 100%,0 50%) }
+.ii-hud-track { height: 10px; margin-top: 4px; position: relative; padding: 2px; background: #b69863 }
+.ii-hud-track::before, .ii-hud-track::after { content: ""; position: absolute; inset: 1px; background: #0c121f }
+.ii-hud-track::after { background: repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#13111f99 calc(20% - 1px) 20%); box-shadow: inset 0 1px 2px #0007 }
+.ii-hud-track i { display: block; position: relative; height: 100%; background: linear-gradient(#fffb, transparent 38%, #0004 90%),var(--fill); border-right: 2px solid #fff7ca; transition: width .2s }
+.ii-controls, .ii-speeds { gap: 9px; flex-shrink: 0; font-size: 14px; color: var(--ii-text); font-variant-numeric: tabular-nums }
+.ii-controls > button, .ii-speeds { border-radius: 5px; height: 40px; border: 1px solid var(--ii-line); overflow: hidden; background: var(--ii-surface) }
+.ii-controls button { justify-content: center }
+.ii-controls button:disabled { opacity: .52; cursor: not-allowed }
+.ii-speeds { gap: 0; background: var(--ii-bg) }
+.ii-speeds button { width: 32px; height: 100%; color: var(--ii-muted) }
+.ii-speeds button:first-child { width: 42px; background: var(--ii-surface); color: var(--ii-text) }
+.ii-speeds button + button { border-left: 1px solid var(--ii-line) }
+.ii-speeds .ii-speed { width: 48px; flex-direction: column; line-height: 1.15; gap: 2px; color: var(--ii-text) }
+.ii-speed small { color: var(--ii-mint); font-size: 10px; font-weight: 800 }
+.ii-speed[data-low=true] small { color: #e27642 }
+.ii-controls .ii-speed[aria-pressed=true], .ii-controls .ii-speed[aria-pressed=true]:hover {
+  background: linear-gradient(#ffe2a2,#df9e48); color: #281808;
+}
+.ii-speed[aria-pressed=true] small { color: inherit }
+.ii-speeds [data-resume=true], #mini-toggle[aria-pressed=true] { color: var(--ii-gold); box-shadow: inset 0 0 0 1px var(--ii-gold) }
+.ii-skip { position: relative; min-width: 107px; gap: 5px; color: var(--ii-gold) }
+.ii-skip b { font-size: 11px; background: var(--ii-bg); padding: 1px 4px; border-radius: 3px }
+.ii-skip i { position: absolute; bottom: 0; left: 0; background: var(--ii-gold); height: 2px }
+#mini-toggle { width: 40px; color: var(--ii-muted) }
+@media (max-width:1299px) {
+  .ii-brand { font-size: 17px }
+  .ii-nav button { font-size: 13px; gap: 4px; padding-inline: 6px }
+  .ii-mast { gap: 10px }
+  .ii-hud .ii-row, .ii-resources { gap: 12px }
+  .ii-speeds .ii-speed { width: 39px }
+}
+@container (max-width: 915px) {
+  .ii-top button { font-size: 13px; padding-inline: 4px; gap: 4px }
+}
+@container (max-width: 790px) {
+  .ii-top button { flex-direction: column; font-size: 12px; padding-inline: 1px }
+}
+@container (max-width: 650px) {
+  .ii-top button { font-size: 11px }
+}
+@media (min-width:1024px) and (max-width:1149px) {
+  :root { --ii-gutter: 16px }
+}
+@media (max-width:1023px) {
+  .ii-top { display: none }
+  .ii-bottom {
+    display: grid; position: fixed; z-index: 45; inset: auto 0 0;
+    grid-auto-flow: column; grid-auto-columns: minmax(0,1fr);
+    background: var(--ii-panel); border-top: 1px solid var(--ii-line);
+    height: var(--ii-nav-height); padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ii-bottom button { flex-direction: column; font-size: 11px; gap: 5px; padding: 0; container-type: inline-size }
+  .ii-bottom b { top: 2px; right: 10% }
+  .ii-bottom button[aria-current] { box-shadow: inset 0 2px var(--ii-gold); background: linear-gradient(to bottom, color-mix(in srgb, var(--ii-gold) 12%, transparent), transparent) }
+  .ii-bottom button[aria-current]::before { top: 0; bottom: auto }
+  .ii-mast { height: 48px }
+  .ii-gold { font-size: 14px; gap: 6px }
+  .ii-gold i { width: 13px; height: 16px }
+  .ii-crest { width: 25px; height: 31px }
+  .ii-brand { font-size: 15px; gap: 4px }
+  .ii-settings { padding-left: 4px }
+  .ii-hud .ii-row { height: 100px; flex-direction: column; gap: 6px; justify-content: center }
+  .ii-resources, .ii-controls { width: 100%; max-width: 740px }
+  .ii-controls { justify-content: center; gap: 6px }
+  .ii-speeds { flex: 1; max-width: 450px }
+  .ii-speeds .ii-speed { flex: 1 }
+  .ii-resources { gap: 10px }
+}
+@container (max-width:54px) {
+  .ii-bottom button span { font-size: 10px }
+}
+@container (max-width:46px) {
+  .ii-bottom button span { font-size: 9px }
+}
+@container (max-width:72px) {
+  .ii-bottom [data-tab=achievements] span { display: none }
+}
+@media (max-width:500px) {
+  .ii-brand { font-size: 14px }
+  .ii-mast { gap: 6px }
+  .ii-level { font-size: 12px; gap: 4px }
+  .ii-level b { font-size: 10px; padding: 1px 2px }
+  .ii-level i { width: 32px; height: 32px; background-position: -33px -10px }
+  .ii-hud-meter { font-size: 10px }
+  .ii-hud-track { height: 8px }
+  .ii-controls { font-size: 13px }
+  .ii-speeds button, .ii-speeds button:first-child { width: 27px }
+  .ii-speeds button:first-child, #mini-toggle { width: 36px }
+  .ii-skip { gap: 2px; min-width: 67px }
+  .ii-skip svg { display: none }
+  .ii-skip b { padding-inline: 2px }
+}
+@media (max-width:369px) {
+  :root { --ii-gutter: 8px; --ii-header-height: 129px }
+  .ii-mast { height: 41px }
+  .ii-brand, .ii-gold { font-size: 12px }
+  .ii-hud .ii-row { height: 86px }
+  .ii-hud-meter span svg, .ii-level i { display: none }
+  .ii-hud-meter { font-size: 9px }
+  .ii-speeds button:first-child, #mini-toggle { width: 32px }
+  .ii-speeds button { width: 25px }
+  .ii-controls > button, .ii-speeds { height: 36px }
+}
+@media (max-height:550px) and (orientation:landscape) and (max-width:1023px) {
+  .ii-bottom, .ii-brand-name, .ii-wide-label { display: none }
+  .ii-top, .ii-short-label, .ii-controls .ii-history-toggle { display: flex }
+  .ii-top button { flex-direction: row; font-size: 11px; padding-inline: 3px; gap: 4px }
+  .ii-top button svg { width: 15px; height: 15px }
+  .ii-top b { position: static; font-size: 9px; line-height: 14px; min-width: 14px }
+  .ii-mast { height: 38px; gap: 12px }
+  .ii-crest { height: 27px; width: 24px }
+  .ii-hud .ii-row { height: 74px; gap: 5px }
+  .ii-resources { max-width: none; height: 32px }
+  .ii-level i { width: 26px; height: 26px; background-position: -36px -14px }
+  .ii-hud-meter { font-size: 10px }
+  .ii-hud-track { height: 8px; margin-top: 2px }
+  .ii-controls { max-width: none; font-size: 12px }
+  .ii-controls > button, .ii-speeds { height: 34px }
+  .ii-speeds { max-width: none }
+  .ii-speeds button { width: 28px }
+  .ii-controls .ii-history-toggle { width: 36px }
+  .ii-controls .ii-speeds { min-width: 0 }
+  @media (max-width: 560px) {
+    .ii-speeds button, .ii-speeds button:first-child { width: 24px }
+    .ii-skip { min-width: 66px }
+    .ii-skip svg { display: none }
+  }
+  @container (max-width: 610px) {
+    .ii-top button { gap: 2px; padding-inline: 1px }
+    .ii-top [data-tab=achievements] span { display: none }
+  }
+  @container (max-width: 520px) {
+    .ii-top button span { display: none }
+    .ii-top button { flex: 1 }
+    .ii-top button svg { width: 18px; height: 18px }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ii-header .anim-xp-float { display: none }
+  .ii-hud-track i { transition: none }
+}

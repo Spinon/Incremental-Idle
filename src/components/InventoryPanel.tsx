@@ -1,21 +1,24 @@
+import { getTargetEquipKey } from '../modules/loot/equipment'
+import { useHeroStats } from '../lib/heroDerived'
 import { useState } from 'react'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useHeroStore } from '../store/heroStore'
 import { useSettingsStore } from '../store/settingsStore'
+import { useSpellStore } from '../store/spellStore'
 import { useUIStore } from '../store/uiStore'
-import { getEquipmentBonuses, ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
+import { ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/items'
 import { chestOpenSeconds } from '../formulas/chests'
-import { getDerivedStats } from '../formulas/derived'
 import { treasureMaxWeaponTier } from '../formulas/weapons'
 import { cn } from '../lib/utils'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
-import { useConsumableById } from '../lib/consumables'
-import type { Item, ItemRarity, EquipmentKey, EquipmentSlots, ItemStats, AutoConsumableConfig, Consumable, ConsumableEffect, TreasureChest } from '../types/item'
-import SpellbookPanel from './SpellbookPanel'
+import { consumableCooldownKey, useConsumableById } from '../lib/consumables'
+import type { Item, ItemRarity, EquipmentKey, ItemStats, AutoConsumableConfig, Consumable, ConsumableEffect, TreasureChest } from '../types/item'
 import WeaponsPanel from './WeaponsPanel'
-import {
-  HeadIcon, ShoulderIcon, ChestIcon, GlovesIcon, LegsIcon, FeetIcon, AccIcon,
-} from './icons/EquipIcons'
+import { Check, ChevronRight, Coins, Keyboard, LockKeyhole, Package, Settings2, Shirt, Swords, Timer, Trash2, UserRound } from 'lucide-react'
+import { HeroSprite } from './icons/hero/HeroComposer'
+import { useMapStore } from '../store/mapStore'
+import type { WeaponType } from '../types/weapon'
+import { GearIcon, Hands } from './InventoryGear'
+import './InventoryPanel.css'
 
 const ALL_RARITIES: ItemRarity[] = ['common', 'uncommon', 'rare', 'epic', 'set', 'unique']
 const CONSUMABLE_EFFECTS: ConsumableEffect[] = [
@@ -78,32 +81,6 @@ const RARITY_LABEL: Record<ItemRarity, [string, string]> = {
   unique:   ['Único',    'Unique'],
 }
 
-// 3-col × 6-row body grid — null means an empty ghost cell, string = EquipmentKey
-//   Row 1: _       head    _
-//   Row 2: shoulder  _     gloves
-//   Row 3: _       chest   _
-//   Row 4: _       legs    _
-//   Row 5: _       feet    _
-//   Row 6: acc1    acc2    acc3
-const EQUIP_GRID: (EquipmentKey | null)[] = [
-  null,       'head',   null,
-  'shoulder', null,     'gloves',
-  null,       'chest',  null,
-  null,       'legs',   null,
-  null,       'feet',   null,
-  'acc1',     'acc2',   'acc3',
-]
-
-const SLOT_LABEL_PT: Record<EquipmentKey, string> = {
-  head: 'CAB', shoulder: 'OMB', chest: 'PEI',
-  gloves: 'LUV', legs: 'PER', feet: 'PÉS',
-  acc1: '◆', acc2: '◆', acc3: '◆',
-}
-const SLOT_LABEL_EN: Record<EquipmentKey, string> = {
-  head: 'HEAD', shoulder: 'SHLDR', chest: 'CHEST',
-  gloves: 'GLOVE', legs: 'LEGS', feet: 'FEET',
-  acc1: '◆', acc2: '◆', acc3: '◆',
-}
 const SLOT_FULL_PT: Record<EquipmentKey, string> = {
   head: 'Cabeça', shoulder: 'Ombro', chest: 'Peitoral',
   gloves: 'Luvas', legs: 'Pernas', feet: 'Pés',
@@ -147,7 +124,7 @@ function formatStat(key: keyof ItemStats, value: number): string {
 
 function formatDelta(key: keyof ItemStats, delta: number): string {
   const sign = delta >= 0 ? '+' : ''
-  if (PERCENT_STATS.has(key)) return `${sign}${formatPercent(delta)}`
+  if (PERCENT_STATS.has(key)) return `${sign}${formatPercent(delta).replace('%', ' p.p.')}`
   return `${sign}${Math.round(delta)}`
 }
 
@@ -172,15 +149,6 @@ function itemDisplayName(item: Item, isEn: boolean): string {
 }
 
 // ─── Comparison helpers ───────────────────────────────────────────────────────
-
-const ACC_KEYS_ORDERED: EquipmentKey[] = ['acc1', 'acc2', 'acc3']
-
-/** Which equipment key would this inventory item displace? */
-function getTargetEquipKey(item: Item, equipment: EquipmentSlots): EquipmentKey {
-  if (item.slot !== 'acc') return item.slot as EquipmentKey
-  const emptyAcc = ACC_KEYS_ORDERED.find(k => !equipment[k])
-  return emptyAcc ?? 'acc1'
-}
 
 type StatRow = {
   key: keyof ItemStats
@@ -210,533 +178,105 @@ type Selection =
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function ItemCell({
-  item,
-  isSelected,
-  isEn,
-  size = 52,
-  onClick,
-}: {
-  item: Item
-  isSelected: boolean
+const RARITY_MARK: Record<ItemRarity, string> = {
+  common: '●', uncommon: '▲', rare: '◆', epic: '✦', set: '⬢', unique: '★',
+}
+const BODY: EquipmentKey[] = ['head', 'shoulder', 'chest', 'legs', 'gloves', 'feet']
+const ACCESSORIES: EquipmentKey[] = ['acc1', 'acc2', 'acc3']
+
+function ItemCell({ item, slot, selected, isEn, onClick }: {
+  item?: Item
+  slot?: EquipmentKey
+  selected: boolean
   isEn: boolean
-  size?: number
   onClick: () => void
 }) {
-  const displayName = itemDisplayName(item, isEn)
-  const shortName = displayName.split(' ').slice(-1)[0].slice(0, 6)
-  return (
-    <button
-      onClick={onClick}
-      style={{ width: size, height: size }}
-      className={cn(
-        'relative rounded-lg border-2 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0',
-        RARITY_BORDER[item.rarity],
-        RARITY_BG[item.rarity],
-        isSelected && 'ring-2 ring-offset-1 ring-white dark:ring-slate-300 shadow-lg scale-105',
-      )}
-      title={displayName}
-    >
-      <span className={cn('text-[8px] font-black uppercase leading-none', RARITY_TEXT[item.rarity])}>
-        {shortName}
-      </span>
-      <span className="text-[7px] text-slate-400 dark:text-slate-500 leading-none">
-        Lv.{item.level}
-      </span>
-    </button>
-  )
+  const slotName = slot && (isEn ? SLOT_FULL_EN : SLOT_FULL_PT)[slot]
+  const label = [slotName, item && itemDisplayName(item, isEn),
+    item ? RARITY_LABEL[item.rarity][isEn ? 1 : 0] : isEn ? 'Empty' : 'Vazio',
+    item && (isEn ? 'Lv. ' : 'Nv. ') + item.level].filter(Boolean).join(' · ')
+  return <button className="gear-cell" data-rarity={item?.rarity} onClick={onClick}
+    aria-label={label} title={label} aria-pressed={selected}>
+    {item ? <>
+      <GearIcon type={item.slot}/>
+      <span>{RARITY_MARK[item.rarity]}</span>
+      {!slot && <b>{item.level}</b>}
+    </> : slot && <GearIcon type={slot === 'acc1' || slot === 'acc2' || slot === 'acc3' ? 'acc' : slot}/>}
+    {selected && <Check size={15} strokeWidth={3}/>}
+  </button>
 }
 
-// ── Slot icon map ──────────────────────────────────────────────────────────────
-type SlotIconComp = React.ComponentType<{ size?: number; className?: string }>
-const SLOT_ICON: Partial<Record<string, SlotIconComp>> = {
-  head:     HeadIcon,
-  shoulder: ShoulderIcon,
-  chest:    ChestIcon,
-  gloves:   GlovesIcon,
-  legs:     LegsIcon,
-  feet:     FeetIcon,
-  acc:      AccIcon,
-  acc1:     AccIcon,
-  acc2:     AccIcon,
-  acc3:     AccIcon,
-}
-
-function EmptyEquipSlot({
-  slot,
-  label,
-  title,
-  onClick,
-  isTarget,
-}: {
-  slot?: string
-  label: string
-  title?: string
-  onClick: () => void
-  isTarget?: boolean
-}) {
-  const Icon = slot ? SLOT_ICON[slot] : undefined
-  return (
-    <button
-      onClick={onClick}
-      title={title ?? label}
-      style={{ width: 52, height: 52 }}
-      className={cn(
-        'rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-0.5 transition-colors shrink-0',
-        isTarget
-          ? 'border-indigo-400 dark:border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20'
-          : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50',
-      )}
-    >
-      {Icon && (
-        <Icon
-          size={22}
-          className={isTarget ? 'opacity-80' : 'opacity-30'}
-        />
-      )}
-      <span className={cn(
-        'text-[7px] font-semibold uppercase tracking-wide',
-        isTarget ? 'text-indigo-400' : 'text-slate-400 dark:text-slate-600',
-      )}>
-        {label}
-      </span>
-    </button>
-  )
-}
-
-// ─── Equipment Body ───────────────────────────────────────────────────────────
-
-function EquipmentBody({
-  equipment,
-  selected,
-  isEn,
-  onSlotClick,
-}: {
-  equipment: EquipmentSlots
-  selected: Selection
-  isEn: boolean
-  onSlotClick: (key: EquipmentKey) => void
-}) {
-  const slotLabels = isEn ? SLOT_LABEL_EN : SLOT_LABEL_PT
-  const slotFull   = isEn ? SLOT_FULL_EN  : SLOT_FULL_PT
-
-  // Determine if a selected inventory item can go in a given slot
-  const selInv = selected?.src === 'inventory' ? selected.id : null
-
-  return (
-    <div
-      className="shrink-0"
-      style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 52px)', gap: 4 }}
-    >
-      {EQUIP_GRID.map((key, i) => {
-        if (!key) {
-          // Ghost cell — shows the body silhouette background
-          return (
-            <div
-              key={i}
-              style={{ width: 52, height: 52 }}
-              className="rounded-lg bg-slate-100/40 dark:bg-slate-800/20"
-            />
-          )
-        }
-        const item  = equipment[key]
-        const isSel = selected?.src === 'equipment' && selected.key === key
-        return (
-          <div key={key}>
-            {item
-                ? <ItemCell
-                    item={item}
-                    isSelected={isSel}
-                    isEn={isEn}
-                    onClick={() => onSlotClick(key)}
-                  />
-              : <EmptyEquipSlot
-                  slot={key}
-                  label={slotLabels[key]}
-                  title={slotFull[key]}
-                  isTarget={!!selInv}
-                  onClick={() => onSlotClick(key)}
-                />
-            }
-          </div>
-        )
-      })}
+function ItemSummary({ item, isEn, equipped }: { item: Item; isEn: boolean; equipped?: boolean }) {
+  const labels = isEn ? STAT_LABEL_EN : STAT_LABEL_PT
+  const attrs = isEn ? ATTR_LABEL_EN : ATTR_LABEL_PT
+  const set = item.setBonus
+  return <div className="gear-summary" data-rarity={item.rarity}>
+    <GearIcon type={item.slot}/>
+    <div>
+      <small>{equipped ? (isEn ? 'Equipped' : 'Equipado') : (isEn ? 'In bag' : 'Na mochila')}</small>
+      {itemDisplayName(item, isEn)}
+      <small>{RARITY_MARK[item.rarity]} {RARITY_LABEL[item.rarity][isEn ? 1 : 0]} · {isEn ? 'Lv.' : 'Nv.'} {item.level}</small>
+      {set && <small>{formatStat(set.stat, set.value)} {labels[set.stat]} {isEn ? 'per set piece' : 'por peça de conjunto'}</small>}
+      {Object.entries(item.attrBonus ?? {}).map(([key, value]) =>
+        <small key={key}>{attrs[key as keyof typeof attrs]} +{value}</small>)}
     </div>
-  )
+  </div>
 }
 
-// ─── Inventory Grid ───────────────────────────────────────────────────────────
-
-function InventoryGrid({
-  inventory,
-  maxSlots,
-  selected,
-  isEn,
-  gold,
-  expandCost,
-  onItemClick,
-  onExpand,
-  sellMode,
-  sellSelected,
-}: {
-  inventory: Item[]
-  maxSlots: number
-  selected: Selection
+function ItemDetail({ item, compared, slot, equipped, isEn, full, expand, onAction, onDrop }: {
+  item: Item
+  compared: Item | null
+  slot: EquipmentKey
+  equipped: boolean
   isEn: boolean
-  gold: number
-  expandCost: number
-  onItemClick: (item: Item) => void
-  onExpand: () => void
-  sellMode?: boolean
-  sellSelected?: Set<string>
+  full: boolean
+  expand: React.ReactNode
+  onAction: () => void
+  onDrop: () => void
 }) {
-  const canExpand = gold >= expandCost
-  const cells: (Item | null)[] = [
-    ...inventory,
-    ...Array(Math.max(0, maxSlots - inventory.length)).fill(null),
-  ]
-
-  return (
-    <div className="flex-1 min-w-0">
-      <div className="flex flex-wrap gap-1">
-        {cells.map((item, i) => {
-          if (!item) {
-            return (
-              <div
-                key={`empty-${i}`}
-                style={{ width: 52, height: 52 }}
-                className="rounded-lg border-2 border-dashed border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40"
-              />
-            )
-          }
-          if (sellMode) {
-            const isChosen = sellSelected?.has(item.id) ?? false
-            return (
-              <button
-                key={item.id}
-                onClick={() => onItemClick(item)}
-                style={{ width: 52, height: 52 }}
-                className={cn(
-                  'relative rounded-lg border-2 flex flex-col items-center justify-center gap-0.5 transition-all shrink-0',
-                  isChosen
-                    ? 'border-red-400 dark:border-red-500 bg-red-50 dark:bg-red-900/25 ring-2 ring-red-400 ring-offset-1 scale-105'
-                    : cn(RARITY_BORDER[item.rarity], RARITY_BG[item.rarity], 'opacity-70 hover:opacity-100'),
-                )}
-                title={itemDisplayName(item, isEn)}
-              >
-                <span className={cn('text-[8px] font-black uppercase leading-none', isChosen ? 'text-red-500 dark:text-red-400' : RARITY_TEXT[item.rarity])}>
-                  {itemDisplayName(item, isEn).split(' ').slice(-1)[0].slice(0, 6)}
-                </span>
-                <span className="text-[7px] text-slate-400 dark:text-slate-500 leading-none">
-                  Lv.{item.level}
-                </span>
-                {isChosen && (
-                  <span className="absolute top-0.5 right-0.5 text-[9px] leading-none text-red-500 font-black">✓</span>
-                )}
-              </button>
-            )
-          }
-          const isSel = selected?.src === 'inventory' && selected.id === item.id
-          return (
-            <ItemCell
-              key={item.id}
-              item={item}
-              isSelected={isSel}
-              isEn={isEn}
-              onClick={() => onItemClick(item)}
-            />
-          )
-        })}
-      </div>
-
-      {/* Expand button */}
-      <button
-        onClick={onExpand}
-        disabled={!canExpand}
-        className={cn(
-          'mt-2 w-full py-1.5 rounded-lg text-[10px] font-semibold border transition-colors',
-          canExpand
-            ? 'bg-yellow-50 dark:bg-yellow-900/20 border-yellow-400 dark:border-yellow-700 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-100 dark:hover:bg-yellow-900/40'
-            : 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500',
-        )}
-      >
-        {isEn ? `Expand (+6 slots) — ${expandCost} ⬡` : `Expandir (+6 slots) — ${expandCost} ⬡`}
+  const [details, setDetails] = useState(false)
+  const labels = isEn ? STAT_LABEL_EN : STAT_LABEL_PT
+  const name = (isEn ? SLOT_FULL_EN : SLOT_FULL_PT)[slot]
+  const value = (key: keyof ItemStats, n: number) => formatStat(key, n).replace(/^\+/, '')
+  return <div className="gear-detail">
+    <div className="gear-compare">
+      {compared && <><ItemSummary item={compared} isEn={isEn} equipped/><ChevronRight size={16}/></>}
+      <ItemSummary item={item} isEn={isEn} equipped={equipped}/>
+      {full && equipped && <b className="gear-loss">{isEn ? 'Bag full' : 'Mochila cheia'}</b>}
+    </div>
+    <table>
+      <thead><tr>
+        <th>{isEn ? 'Attribute' : 'Atributo'}</th>
+        {compared && <th>{isEn ? 'Current' : 'Atual'}</th>}
+        <th>{equipped ? (isEn ? 'Current' : 'Atual') : isEn ? 'New' : 'Novo'}</th>
+        {compared && <th>{isEn ? 'Diff.' : 'Dif.'}</th>}
+      </tr></thead>
+      <tbody>{computeStatRows(compared, item).map(({ key, oldVal, newVal, delta }) => (
+        <tr key={key}>
+          <th scope="row">{labels[key] ?? key}</th>
+          {compared && <td>{value(key, oldVal)}</td>}
+          <td>{value(key, newVal)}</td>
+          {compared && <td className={delta > 0 ? 'gear-gain' : delta < 0 ? 'gear-loss' : ''}>
+            {delta ? formatDelta(key, delta) : '='}
+          </td>}
+        </tr>
+      ))}</tbody>
+    </table>
+    {equipped && full && <p className="gear-note">{isEn
+      ? 'Free a slot to remove this item. You can still swap it with an item in your bag.'
+      : 'Libere uma vaga para retirar a peça. Você ainda pode trocar por outra peça da mochila.'}</p>}
+    {details && <div className="gear-row">
+      {name} · {localSellPrice(item)} <Coins size={15}/>
+      <button className="gear-loss" onClick={onDrop}><Trash2 size={15}/>{isEn ? 'Drop' : 'Descartar'}</button>
+    </div>}
+    <div className="gear-actions">
+      {!equipped && <button aria-expanded={details} onClick={() => setDetails(!details)}>{isEn ? 'Details' : 'Detalhes'}</button>}
+      <button className="gear-primary" disabled={equipped && full} onClick={onAction}>
+        {equipped ? (isEn ? 'Remove' : 'Retirar') : (isEn ? 'Equip ' : 'Equipar ') + name.toLowerCase()}
       </button>
-      <p className="mt-1 text-[9px] text-slate-400 dark:text-slate-600 text-center tabular-nums">
-        {inventory.length}/{maxSlots} {isEn ? 'slots used' : 'slots usados'}
-      </p>
+      {equipped && full && expand}
     </div>
-  )
-}
-
-// ─── Item Detail Panel ────────────────────────────────────────────────────────
-
-function ItemDetail({
-  item,
-  src,
-  equipKey,
-  isEn,
-  canUnequip,
-  onEquip,
-  onUnequip,
-  onDrop,
-}: {
-  item: Item
-  src: 'inventory' | 'equipment'
-  equipKey?: EquipmentKey
-  isEn: boolean
-  canUnequip: boolean
-  onEquip: () => void
-  onUnequip: () => void
-  onDrop: () => void
-}) {
-  const statLabels = isEn ? STAT_LABEL_EN : STAT_LABEL_PT
-  const rarityLabel = RARITY_LABEL[item.rarity][isEn ? 1 : 0]
-  const slotName    = equipKey
-    ? (isEn ? SLOT_FULL_EN[equipKey] : SLOT_FULL_PT[equipKey])
-    : (isEn ? SLOT_FULL_EN[item.slot as EquipmentKey] ?? item.slot : SLOT_FULL_PT[item.slot as EquipmentKey] ?? item.slot)
-
-  return (
-    <div className={cn(
-      'mt-2 rounded-xl border-2 p-3 flex items-start gap-4',
-      RARITY_BORDER[item.rarity],
-      RARITY_BG[item.rarity],
-    )}>
-      {/* Left: name + rarity + slot */}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={cn('text-xs font-bold truncate', RARITY_TEXT[item.rarity])}>
-            {itemDisplayName(item, isEn)}
-          </span>
-          <span className={cn(
-            'text-[8px] font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded',
-            RARITY_BG[item.rarity], RARITY_TEXT[item.rarity], 'border', RARITY_BORDER[item.rarity],
-          )}>
-            {rarityLabel}
-          </span>
-          <span className="text-[9px] text-slate-500 dark:text-slate-500">
-            {isEn ? 'Lv.' : 'Nv.'}{item.level} · {slotName}
-          </span>
-        </div>
-
-        {/* Stats */}
-        <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-1.5">
-          {Object.entries(item.stats).map(([k, v]) => {
-            const label = statLabels[k as keyof ItemStats] ?? k
-            return (
-              <span key={k} className="text-[10px] text-slate-600 dark:text-slate-400">
-                <span className="font-medium text-slate-500 dark:text-slate-500">{label}</span>{' '}
-                <span className={cn('font-semibold', RARITY_TEXT[item.rarity])}>
-                  {formatStat(k as keyof ItemStats, v as number)}
-                </span>
-              </span>
-            )
-          })}
-        </div>
-
-        {/* Set bonus */}
-        {item.setBonus && (
-          <div className="mt-1 text-[9px] text-yellow-600 dark:text-yellow-400 font-semibold bg-yellow-50 dark:bg-yellow-900/20 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
-            ◆ {isEn ? 'Set bonus:' : 'Bônus de conjunto:'}{' '}
-            {formatStat(item.setBonus.stat, item.setBonus.value)}{' '}
-            {(statLabels[item.setBonus.stat] ?? item.setBonus.stat)}{' '}
-            {isEn ? 'per set item' : 'por item do conjunto'}
-          </div>
-        )}
-
-        {/* Attribute bonus (unique) */}
-        {item.attrBonus && Object.keys(item.attrBonus).length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {Object.entries(item.attrBonus).map(([k, v]) => {
-              const label = isEn ? ATTR_LABEL_EN[k as keyof typeof ATTR_LABEL_EN] : ATTR_LABEL_PT[k as keyof typeof ATTR_LABEL_PT]
-              return (
-                <span key={k} className="text-[9px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 rounded px-1.5 py-0.5">
-                  +{v} {label}
-                </span>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Right: action buttons */}
-      <div className="flex gap-1.5 shrink-0">
-        {src === 'inventory' && (
-          <>
-            <button
-              onClick={onEquip}
-              className="px-2.5 py-1 rounded text-[10px] font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
-            >
-              {isEn ? 'Equip' : 'Equipar'}
-            </button>
-            <button
-              onClick={onDrop}
-              className="px-2 py-1 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-red-100 dark:hover:bg-red-900/30 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-            >
-              {isEn ? 'Drop' : 'Descartar'}
-            </button>
-          </>
-        )}
-        {src === 'equipment' && (
-          <button
-            onClick={onUnequip}
-            disabled={!canUnequip}
-            className={cn(
-              'px-2.5 py-1 rounded text-[10px] font-semibold transition-colors',
-              canUnequip
-                ? 'bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300'
-                : 'opacity-40 cursor-not-allowed bg-slate-100 dark:bg-slate-800 text-slate-400',
-            )}
-            title={canUnequip ? undefined : (isEn ? 'Inventory full' : 'Inventário cheio')}
-          >
-            {isEn ? 'Unequip' : 'Desequipar'}
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ─── Comparison Detail (equipped vs incoming) ─────────────────────────────────
-
-function ComparisonDetail({
-  equipped,
-  incoming,
-  isEn,
-  canEquip,
-  onEquip,
-  onDrop,
-}: {
-  equipped: Item
-  incoming: Item
-  isEn: boolean
-  canEquip: boolean
-  onEquip: () => void
-  onDrop: () => void
-}) {
-  const statLabels  = isEn ? STAT_LABEL_EN : STAT_LABEL_PT
-  const rows        = computeStatRows(equipped, incoming)
-  const rarityLabelIdx = isEn ? 1 : 0
-
-  function HeaderCard({ item, dim }: { item: Item; dim?: boolean }) {
-    return (
-      <div className={cn(
-        'flex-1 min-w-0 rounded-lg border-2 px-2.5 py-2 transition-opacity',
-        RARITY_BORDER[item.rarity],
-        RARITY_BG[item.rarity],
-        dim && 'opacity-55',
-      )}>
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={cn('text-[10px] font-bold truncate', RARITY_TEXT[item.rarity])}>
-            {itemDisplayName(item, isEn)}
-          </span>
-          <span className={cn(
-            'shrink-0 text-[8px] font-semibold uppercase tracking-widest px-1 py-px rounded border',
-            RARITY_BG[item.rarity], RARITY_TEXT[item.rarity], RARITY_BORDER[item.rarity],
-          )}>
-            {RARITY_LABEL[item.rarity][rarityLabelIdx]}
-          </span>
-        </div>
-        <p className="text-[9px] text-slate-500 dark:text-slate-500 mt-0.5">
-          {isEn ? 'Lv.' : 'Nv.'}{item.level}
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className={cn(
-      'mt-2 rounded-xl border-2 p-3',
-      RARITY_BORDER[incoming.rarity],
-      RARITY_BG[incoming.rarity],
-    )}>
-      {/* Two item cards */}
-      <div className="flex items-center gap-2 mb-3">
-        <HeaderCard item={equipped} dim />
-        <span className="shrink-0 text-slate-400 dark:text-slate-500 text-sm font-bold">→</span>
-        <HeaderCard item={incoming} />
-      </div>
-
-      {/* Stat comparison rows */}
-      <div className="rounded-lg bg-white/60 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-700/50 overflow-hidden">
-        {rows.map(({ key, oldVal, newVal, delta }, i) => {
-          const label  = statLabels[key] ?? key
-          const isLast = i === rows.length - 1
-          const up   = delta > 0
-          const down = delta < 0
-
-          return (
-            <div
-              key={key}
-              className={cn(
-                'flex items-center gap-2 px-2.5 py-1 text-[10px]',
-                !isLast && 'border-b border-slate-100 dark:border-slate-800',
-                i % 2 === 0 ? 'bg-transparent' : 'bg-slate-50/60 dark:bg-slate-800/30',
-              )}
-            >
-              {/* Stat name */}
-              <span className="w-24 shrink-0 text-slate-500 dark:text-slate-500 font-medium truncate">
-                {label}
-              </span>
-
-              {/* Old value */}
-              <span className="w-16 text-right tabular-nums text-slate-400 dark:text-slate-600 line-through">
-                {oldVal !== 0 ? formatStat(key, oldVal) : '—'}
-              </span>
-
-              {/* Arrow */}
-              <span className="text-slate-300 dark:text-slate-700">›</span>
-
-              {/* New value */}
-              <span className={cn(
-                'w-16 text-right tabular-nums font-semibold',
-                up   ? 'text-green-600 dark:text-green-400'  :
-                down ? 'text-red-500   dark:text-red-400'    :
-                       'text-slate-500 dark:text-slate-400',
-              )}>
-                {newVal !== 0 ? formatStat(key, newVal) : '—'}
-              </span>
-
-              {/* Delta badge */}
-              <span className={cn(
-                'ml-auto shrink-0 font-bold tabular-nums',
-                up   ? 'text-green-600 dark:text-green-400'  :
-                down ? 'text-red-500   dark:text-red-400'    :
-                       'text-slate-400 dark:text-slate-600',
-              )}>
-                {up   && `▲ ${formatDelta(key, delta)}`}
-                {down && `▼ ${formatDelta(key, delta)}`}
-                {!up && !down && '='}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center gap-2 mt-3 justify-end">
-        <button
-          onClick={onDrop}
-          className="px-2 py-1 rounded text-[10px] font-semibold bg-slate-200 dark:bg-slate-700 hover:bg-red-100 dark:hover:bg-red-900/30 text-slate-600 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-        >
-          {isEn ? 'Drop new' : 'Descartar'}
-        </button>
-        <button
-          onClick={onEquip}
-          disabled={!canEquip}
-          className={cn(
-            'px-3 py-1 rounded text-[10px] font-semibold transition-colors',
-            canEquip
-              ? 'bg-indigo-600 hover:bg-indigo-500 text-white'
-              : 'opacity-40 cursor-not-allowed bg-slate-300 dark:bg-slate-700 text-slate-500',
-          )}
-          title={!canEquip ? (isEn ? 'Inventory full — cannot return equipped item' : 'Inventário cheio — não é possível devolver item equipado') : undefined}
-        >
-          {isEn ? 'Equip (replace)' : 'Equipar (substituir)'}
-        </button>
-      </div>
-    </div>
-  )
+  </div>
 }
 
 // ─── Auto-sell config panel ───────────────────────────────────────────────────
@@ -762,7 +302,7 @@ function AutoSellPanel({ isEn }: { isEn: boolean }) {
   }
 
   return (
-    <div className="mb-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 flex flex-col gap-2">
+    <div className="gear-config flex flex-col gap-2">
       {/* Master toggle row */}
       <div className="flex items-center justify-between gap-3">
         <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-widest">
@@ -777,6 +317,7 @@ function AutoSellPanel({ isEn }: { isEn: boolean }) {
               : 'border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-700',
           )}
           aria-label={isEn ? 'Toggle auto-sell' : 'Ativar/desativar auto-venda'}
+          aria-pressed={autoSell.enabled}
         >
           <span className={cn(
             'block h-2.5 w-2.5 rounded-full bg-white shadow transition-transform mt-px',
@@ -795,6 +336,7 @@ function AutoSellPanel({ isEn }: { isEn: boolean }) {
           return (
             <button
               key={r}
+              aria-pressed={active}
               onClick={() => toggleRarity(r)}
               className={cn(
                 'px-1.5 py-0.5 rounded text-[8px] font-semibold border transition-colors',
@@ -815,6 +357,7 @@ function AutoSellPanel({ isEn }: { isEn: boolean }) {
           {isEn ? 'Max level:' : 'Nível máx.:'}
         </span>
         <input
+          aria-label={isEn ? 'Max level' : 'Nível máximo'}
           type="number"
           min={0}
           step={1}
@@ -826,6 +369,24 @@ function AutoSellPanel({ isEn }: { isEn: boolean }) {
           {autoSell.maxLevel === 0 ? (isEn ? '(any)' : '(qualquer)') : ''}
         </span>
       </div>
+
+      <label className="flex items-start gap-2 text-[10px] text-slate-600 dark:text-slate-300">
+        <input
+          type="checkbox"
+          className="mt-0.5 shrink-0 accent-indigo-500"
+          checked={autoSell.overflow === true}
+          disabled={!autoSell.enabled}
+          onChange={e => setAutoSell({ overflow: e.target.checked })}
+        />
+        <span>
+          <strong>{isEn ? 'Sell when the bag is full' : 'Vender com a mochila cheia'}</strong>
+          <span className="block">
+            {isEn
+              ? 'Sell one stored item that matches the filters to make room for new equipment. Keep upgrades and items selected for manual sale.'
+              : 'Vender uma peça guardada que passe pelos filtros para receber um novo equipamento. Preservar melhorias e itens selecionados para venda manual.'}
+          </span>
+        </span>
+      </label>
     </div>
   )
 }
@@ -857,10 +418,11 @@ function ChestOpeningPanel({
   const remaining = openingChest ? Math.max(0, Math.ceil(openSeconds - progressMs / 1000)) : 0
 
   return (
-    <div className="mt-3 rounded-xl border border-yellow-300/40 dark:border-yellow-700/50 bg-yellow-50/60 dark:bg-yellow-950/15 p-3">
-      <div className="flex items-center gap-2 mb-2">
+    <div className="gear-chests">
+      <div className="flex flex-wrap items-center gap-2 mb-2">
         <button
           type="button"
+          aria-pressed={autoOpenNextChest}
           onClick={() => onAutoOpenChange(!autoOpenNextChest)}
           className={cn(
             'order-last ml-auto rounded-md border px-2 py-1 text-[9px] font-black transition-colors',
@@ -896,7 +458,7 @@ function ChestOpeningPanel({
       >
         {openingChest ? (
           <div className="flex items-center gap-3">
-            <span className="text-2xl">🎁</span>
+            <Package size={23}/>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <span className={cn('text-[11px] font-black', RARITY_TEXT[openingChest.rarity])}>
@@ -923,7 +485,7 @@ function ChestOpeningPanel({
       </div>
 
       {chests.length > 0 && (
-        <div className="mt-2 grid grid-cols-2 min-[460px]:grid-cols-3 gap-2">
+        <div className="gear-chest-grid">
           {chests.map(chest => (
             <button
               key={chest.id}
@@ -938,7 +500,7 @@ function ChestOpeningPanel({
               )}
             >
               <div className="flex items-center gap-2">
-                <span className="text-lg">🎁</span>
+                <Package size={23}/>
                 <div className="min-w-0">
                   <p className={cn('text-[10px] font-black truncate', RARITY_TEXT[chest.rarity])}>
                     {isEn ? 'Chest' : 'Baú'} Lv.{chest.level}
@@ -964,7 +526,7 @@ function ChestOpeningPanel({
   )
 }
 
-export default function InventoryPanel({ section }: { section?: 'equips' | 'consumables' } = {}) {
+export default function InventoryPanel({ section }: { section: 'equips' | 'consumables' }) {
   const inventory          = useInventoryStore(s => s.inventory)
   const equipment          = useInventoryStore(s => s.equipment)
   const maxSlots           = useInventoryStore(s => s.maxSlots)
@@ -976,6 +538,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   const optimizeEquipment  = useInventoryStore(s => s.optimizeEquipment)
   const autoSell           = useInventoryStore(s => s.autoSell)
   const consumables        = useInventoryStore(s => s.consumables)
+  const cooldowns          = useSpellStore(s => section === 'consumables' ? s.cooldowns : undefined)
   const chests             = useInventoryStore(s => s.chests)
   const openingChest       = useInventoryStore(s => s.openingChest)
   const chestProgressMs    = useInventoryStore(s => s.chestProgressMs)
@@ -998,11 +561,15 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   const toggleSellSelection = useInventoryStore(s => s.toggleSellSelection)
   const confirmSale        = useInventoryStore(s => s.confirmSale)
 
-  const attrs          = useHeroStore(s => s.attributes)
+  const heroName = useHeroStore(s => s.name)
+  const level = useHeroStore(s => s.level)
+  const inMarket = useMapStore(s => s.scene === 'market')
+  const page = useUIStore(s => s.inventoryPage)
+  const setPage = useUIStore(s => s.setInventoryPage)
+  const [initialWeapon, setInitialWeapon] = useState<WeaponType>()
   const gold           = useHeroStore(s => s.gold)
   const spendGold      = useHeroStore(s => s.spendGold)
   const earnGold       = useHeroStore(s => s.earnGold)
-  const heroLevel      = useHeroStore(s => s.level)
   const setActiveTab   = useUIStore(s => s.setActiveTab)
   const lang           = useSettingsStore(s => s.lang)
   const isEn           = lang === 'en'
@@ -1014,6 +581,9 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   const [consumableEffectFilter, setConsumableEffectFilter] = useState<'all' | ConsumableEffect>('all')
   const [consumableRarityFilter, setConsumableRarityFilter] = useState<'all' | ItemRarity>('all')
   const [consumableAutoOpen, setConsumableAutoOpen] = useState(false)
+
+  // The mini player and auto-use can consume the item while the picker is open.
+  if (selectedCon !== null && !consumables.some(c => c.id === selectedCon)) setSelectedCon(null)
 
   const expandCost = getExpandCost()
 
@@ -1040,7 +610,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   }
 
   // ── Equipment stat totals ──
-  const equipBonuses    = getEquipmentBonuses(equipment)
+  const { equipBonuses, derived: derivedForChest } = useHeroStats()
   const hasEquipBonuses =
     Object.entries(equipBonuses).some(([k, v]) => k !== 'attrBonus' && (v as number) !== 0) ||
     Object.keys(equipBonuses.attrBonus).length > 0
@@ -1061,8 +631,6 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   })
 
   // ── Handlers ──
-  const partyAttributesForChest = usePartyEffectiveAttributes(attrs, heroLevel)
-  const derivedForChest = getDerivedStats(partyAttributesForChest, equipBonuses, heroLevel)
   const openSeconds = openingChest
     ? chestOpenSeconds(openingChest, derivedForChest.goldEfficiency, derivedForChest.dropChance)
     : 0
@@ -1088,7 +656,8 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
 
   function handleConfirmSale() {
     const earned = confirmSale()
-    if (earned > 0) earnGold(earned)
+    if (earned <= 0) return
+    earnGold(earned)
     returnToMarket()
   }
 
@@ -1185,10 +754,10 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
     if (!c) return ''
     const pct = Math.round(cfg.threshold * 100)
     switch (c.effect) {
-      case 'stamina': return `Stamina < ${pct}%`
-      case 'mana': return `Mana < ${pct}%`
-      case 'shield': return `HP < ${Math.max(pct, 65)}%`
-      case 'physicalDamage': return `${isEn ? 'Enemy HP' : 'HP inimigo'} < ${pct}%`
+      case 'stamina': return `Stamina ≤ ${pct}%`
+      case 'mana': return `Mana ≤ ${pct}%`
+      case 'shield': return `HP ≤ ${Math.max(pct, 65)}%`
+      case 'physicalDamage': return `${isEn ? 'Enemy HP' : 'HP inimigo'} ≤ ${pct}%`
       case 'statBuff': return isEn ? 'Start of fight' : 'Inicio da luta'
       case 'enemyDebuff': return isEn ? 'Start of fight' : 'Inicio da luta'
       case 'skip':
@@ -1200,7 +769,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
   }
 
   const equipmentBonusesSummary = hasEquipBonuses && (
-    <div className="mt-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 px-3 py-2">
+    <div className="gear-totals">
       <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-1.5 font-semibold">
         {isEn ? 'Total Equipment Bonuses' : 'Bônus de Equipamento'}
       </p>
@@ -1233,204 +802,142 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
     </div>
   )
 
+  function openWeapons(type: WeaponType) {
+    setInitialWeapon(type)
+    setPage('weapons')
+  }
+
+  const target = selectedItem && (selectedEquipKey ?? getTargetEquipKey(selectedItem, equipment))
+  function bodyCell(slot: EquipmentKey) {
+    return <ItemCell key={slot} slot={slot} item={equipment[slot]} selected={target === slot}
+      isEn={isEn} onClick={() => {
+        handleEquipSlotClick(slot)
+        if (equipment[slot] && target !== slot) setPage('bag')
+      }}/>
+  }
+
+  const buySlots = <button className="gear-primary" onClick={handleExpand} disabled={gold < expandCost}>
+    {isEn ? 'Buy 6 slots' : 'Comprar 6 vagas'} · <Coins size={15}/>{expandCost}
+  </button>
+  const weaponsLabel = isEn ? 'Weapons & forge' : 'Armas e forja'
+  const bagLabel = isEn ? 'Bag' : 'Mochila'
+  const sellLabel = isEn ? 'Sell' : 'Vender'
+  const autoLabel = isEn ? 'Auto-sell' : 'Auto-venda'
+  const inBag = page === 'bag' || page === 'hero'
   return (
-    <div id="inventory-panel" className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 p-4">
-      {/* Header + Equipment+Inventory body — hidden when showing consumables only */}
-      {(!section || section === 'equips') && <>
-      <div className="flex items-center gap-3 mb-4">
-        <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold">
-          {isEn ? 'Equipment & Inventory' : 'Equipamento & Inventário'}
-        </p>
-        {hasEquipBonuses && (
-          <span className="text-[10px] text-indigo-500 dark:text-indigo-400 italic">
-            {isEn ? '— bonuses applied to stats' : '— bônus aplicados aos atributos'}
-          </span>
-        )}
-      </div>
-
-      <WeaponsPanel
-        progress={weaponProgress}
-        equipped={equippedWeapons}
-        materials={weaponMaterials}
-        isEn={isEn}
-        onEquip={equipWeapon}
-        onForge={forgeWeapon}
-      />
-
-      {/* Main two-column layout (stacks on mobile) */}
-      <div className="flex flex-col sm:flex-row gap-4 sm:gap-5 items-start">
-        {/* Left: Equipment silhouette */}
-        <div className="w-full sm:w-auto flex flex-col items-center sm:items-start">
-          <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest mb-2 font-semibold self-start">
-            {isEn ? 'Equipment' : 'Equipamento'}
-          </p>
-          <EquipmentBody
-            equipment={equipment}
-            selected={selected}
-            isEn={isEn}
-            onSlotClick={handleEquipSlotClick}
-          />
+    <div id="inventory-panel" className="ii-gear">
+      {section === 'equips' && <>
+        <div className="gear-nav" role="group" aria-label={isEn ? 'Equipment' : 'Equipamentos'}>
+          <button className="gear-mobile" aria-pressed={page === 'hero'} onClick={() => setPage('hero')}>
+            <UserRound/>{isEn ? 'Hero' : 'Herói'}
+          </button>
+          <button aria-pressed={page === 'bag'} data-active={inBag} onClick={() => setPage('bag')}>
+            <Shirt/><span className="gear-mobile">{bagLabel}</span>
+            <span className="gear-wide">{isEn ? 'Inventory' : 'Inventário'}</span>
+          </button>
+          <button aria-pressed={page === 'weapons'} onClick={() => openWeapons(equippedWeapons.mainHand)}>
+            <Swords/><span className="gear-mobile">{isEn ? 'Weapons' : 'Armas'}</span>
+            <span className="gear-wide">{weaponsLabel}</span>
+          </button>
+          <button aria-pressed={page === 'chests'} onClick={() => setPage('chests')}>
+            <Package/>{isEn ? 'Chests' : 'Baús'}
+            {openingChest && <Timer size={14}/>}
+          </button>
         </div>
-
-        {/* Right: Inventory grid */}
-        <div className="flex-1 min-w-0">
-          {/* Inventory section header with action buttons */}
-          <div className="flex items-center gap-2 mb-2">
-            <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold">
-              {isEn ? 'Inventory' : 'Inventário'}
-            </p>
-            <div className="ml-auto flex items-center gap-1.5">
-              {/* Optimize button */}
-              <button
-                onClick={optimizeEquipment}
-                className="px-2 py-0.5 rounded text-[9px] font-semibold border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
-                title={isEn ? 'Auto-equip best items per slot' : 'Equipa automaticamente os melhores itens por slot'}
-              >
-                ⚡ {isEn ? 'Optimize' : 'Otimizar'}
-              </button>
-              {/* Auto-sell toggle button */}
-              <button
-                onClick={() => setAutoSellOpen(o => !o)}
-                className={cn(
-                  'px-2 py-0.5 rounded text-[9px] font-semibold border transition-colors',
-                  autoSellOpen || autoSell.enabled
-                    ? 'border-yellow-400 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
-                    : 'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700',
-                )}
-              >
-                🏷 {isEn ? 'Auto-sell' : 'Auto-venda'} {autoSellOpen ? '▲' : '▼'}
-              </button>
+        {page === 'weapons' && <WeaponsPanel
+          initialWeapon={initialWeapon}
+          progress={weaponProgress}
+          equipped={equippedWeapons}
+          materials={weaponMaterials}
+          isEn={isEn}
+          onEquip={equipWeapon}
+          onForge={forgeWeapon}
+        />}
+        {inBag && <div className="gear-layout" data-page={page}>
+          <div className="gear-side">
+            <div className="gear-heading"><h3>{heroName}</h3>{isEn ? 'Lv.' : 'Nv.'} {level}</div>
+            <div className="gear-scene">
+              <div className="gear-hero" aria-hidden="true"><HeroSprite size={200}/></div>
+              {BODY.map(bodyCell)}
             </div>
+            <div className="gear-accessories">{ACCESSORIES.map(bodyCell)}</div>
+            <Hands loadout={equippedWeapons} isEn={isEn} onSelect={openWeapons}/>
+            <button className="gear-shortcut" onClick={() => openWeapons(equippedWeapons.mainHand)}>
+              <Swords size={16}/>{weaponsLabel}
+            </button>
           </div>
-
-          {/* Auto-sell config panel (collapsible) */}
-          {autoSellOpen && <AutoSellPanel isEn={isEn} />}
-
-          {/* Sell mode banner */}
-          {sellMode && (
-            <div className="mb-2 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-300 dark:border-red-700 px-3 py-2 flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-semibold text-red-600 dark:text-red-400 flex-1">
-                🏷 {isEn
-                  ? `Select items to sell — ${selectedForSale.length} selected`
-                  : `Selecione itens para vender — ${selectedForSale.length} selecionado${selectedForSale.length !== 1 ? 's' : ''}`}
-              </span>
-              <span className="text-[10px] text-red-500 dark:text-red-400 font-bold tabular-nums">
-                {sellTotal} ⬡
-              </span>
+          <div className="gear-main">
+            <div className="gear-pack">
+              <div className="gear-heading">
+                <h3>{bagLabel}</h3>
+                <small className={!canUnequip ? 'gear-loss' : ''}>{inventory.length} / {maxSlots}</small>
+                <button onClick={handleExpand} disabled={gold < expandCost}>
+                  {isEn ? 'Expand' : 'Expandir'} +6 · <Coins size={14}/>{expandCost}
+                </button>
+              </div>
+              <div className="gear-grid" data-sell={sellMode}>
+                {inventory.map(item => <ItemCell key={item.id} item={item} isEn={isEn}
+                  selected={sellMode ? sellSelectedSet.has(item.id) : selected?.src === 'inventory' && selected.id === item.id}
+                  onClick={() => handleInventoryClick(item)}/>)}
+                {Array.from({ length: Math.max(0, maxSlots - inventory.length) }, (_, i) =>
+                  <div className="gear-cell" aria-hidden="true" key={i}/>)}
+              </div>
+              <div className="gear-tools">
+                <button onClick={optimizeEquipment} title={isEn ? 'Auto-equip best items per slot' : 'Equipa automaticamente os melhores itens por slot'}>
+                  {isEn ? 'Optimize' : 'Otimizar'}
+                </button>
+                <button onClick={() => setAutoSellOpen(o => !o)} aria-expanded={autoSellOpen}
+                  data-active={autoSell.enabled}>{autoLabel}</button>
+                {!sellMode && <button disabled={!inMarket} onClick={() => {
+                  useUIStore.getState().pauseSceneAuto()
+                  setSelected(null)
+                  setSellMode(true)
+                }}
+                  title={!inMarket ? (isEn ? 'Only at the market' : 'Somente no mercado') : undefined}>
+                  {!inMarket && <LockKeyhole size={13}/>} {sellLabel}
+                </button>}
+              </div>
+              {autoSellOpen && <AutoSellPanel isEn={isEn}/>}
             </div>
-          )}
-
-          <InventoryGrid
-            inventory={inventory}
-            maxSlots={maxSlots}
-            selected={selected}
-            isEn={isEn}
-            gold={gold}
-            expandCost={expandCost}
-            onItemClick={handleInventoryClick}
-            onExpand={handleExpand}
-            sellMode={sellMode}
-            sellSelected={sellSelectedSet}
-          />
-
-          {/* Sell mode confirm/cancel footer */}
-          {sellMode && (
-            <div className="mt-2 flex items-center gap-2">
-              <button
-                onClick={handleCancelSell}
-                className="flex-1 py-2 rounded-xl text-[11px] font-semibold border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-              >
-                {isEn ? 'Cancel' : 'Cancelar'}
-              </button>
-              <button
-                onClick={handleConfirmSale}
-                disabled={selectedForSale.length === 0}
-                className={cn(
-                  'flex-[2] py-2 rounded-xl text-[11px] font-semibold border transition-colors',
-                  selectedForSale.length > 0
-                    ? 'bg-red-600 hover:bg-red-500 border-red-500 text-white'
-                    : 'opacity-40 cursor-not-allowed bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-400',
-                )}
-              >
-                {isEn
-                  ? `Sell ${selectedForSale.length} item${selectedForSale.length !== 1 ? 's' : ''} — ${sellTotal} ⬡`
-                  : `Vender ${selectedForSale.length} item${selectedForSale.length !== 1 ? 'ns' : ''} — ${sellTotal} ⬡`}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {equipmentBonusesSummary}
-
-      <ChestOpeningPanel
-        chests={chests}
-        openingChest={openingChest}
-        progressMs={chestProgressMs}
-        openSeconds={openSeconds}
-        autoOpenNextChest={autoOpenNextChest}
-        isEn={isEn}
-        onStart={startOpeningChest}
-        onCancel={cancelOpeningChest}
-        onAutoOpenChange={setAutoOpenNextChest}
-      />
-
-      {/* Detail area — fixed min-height so the layout above never jumps */}
-      <div className="mt-2 min-h-[160px]">
-        {selectedItem && selected?.src === 'inventory' && comparedEquipped && (
-          <ComparisonDetail
-            equipped={comparedEquipped}
-            incoming={selectedItem}
-            isEn={isEn}
-            canEquip={true}
-            onEquip={handleEquip}
-            onDrop={handleDrop}
-          />
-        )}
-        {selectedItem && !(selected?.src === 'inventory' && comparedEquipped) && (
-          <ItemDetail
-            item={selectedItem}
-            src={selected!.src}
-            equipKey={selectedEquipKey}
-            isEn={isEn}
-            canUnequip={canUnequip}
-            onEquip={handleEquip}
-            onUnequip={handleUnequip}
-            onDrop={handleDrop}
-          />
-        )}
-
-        {/* Empty state hint — only shown when absolutely no items and nothing selected */}
-        {!selectedItem && inventory.length === 0 && Object.keys(equipment).length === 0 && (
-          <p className="pt-6 text-center text-[10px] text-slate-400 dark:text-slate-600 italic">
-            {isEn
-              ? 'No items yet — defeat monsters to find loot!'
-              : 'Nenhum item ainda — derrote monstros para encontrar equipamentos!'}
-          </p>
-        )}
-      </div>
-
+            {sellMode ? <div className="gear-detail">
+              <p role="status">{isEn ? 'Selected for sale' : 'Selecionados para venda'}: {selectedForSale.length}</p>
+              <div className="gear-actions">
+                <button onClick={handleCancelSell}>{isEn ? 'Cancel' : 'Cancelar'}</button>
+                <button className="gear-primary" onClick={handleConfirmSale} disabled={sellTotal <= 0}>
+                  {sellLabel} · <Coins size={15}/>{sellTotal}
+                </button>
+              </div>
+            </div> : selectedItem && target ? <ItemDetail key={selectedItem.id}
+              item={selectedItem} slot={target} compared={comparedEquipped}
+              equipped={!!selectedEquipKey} isEn={isEn} full={!canUnequip} expand={buySlots}
+              onAction={selectedEquipKey ? handleUnequip : handleEquip} onDrop={handleDrop}/>
+              : hasEquipBonuses ? equipmentBonusesSummary
+              : <p className="gear-empty">{inventory.length ? (isEn ? 'No item selected' : 'Nenhum item selecionado')
+                : (isEn ? 'No items yet' : 'Nenhum item ainda')}</p>}
+          </div>
+        </div>}
+        {page === 'chests' && <ChestOpeningPanel
+          chests={chests}
+          openingChest={openingChest}
+          progressMs={chestProgressMs}
+          openSeconds={openSeconds}
+          autoOpenNextChest={autoOpenNextChest}
+          isEn={isEn}
+          onStart={startOpeningChest}
+          onCancel={cancelOpeningChest}
+          onAutoOpenChange={setAutoOpenNextChest}
+        />}
       </>}
 
-      {/* ─── Spellbook section ───────────────────────────────────────────── */}
-      {!section && (
-        <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
-          <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold mb-3">
-            {isEn ? 'Spellbook' : 'Grimório'}
-          </p>
-          <SpellbookPanel />
-        </div>
-      )}
-
       {/* ─── Consumables section ─────────────────────────────────────────── */}
-      {(!section || section === 'consumables') && <div className="mt-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+      {section === 'consumables' && <div className="gear-consumables">
         {/* Header: label + quickslots */}
         <div className="flex items-center gap-3 mb-3 flex-wrap">
           <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold shrink-0">
             {isEn ? `Consumables (${consumables.length}/${MAX_CONSUMABLES})` : `Consumíveis (${consumables.length}/${MAX_CONSUMABLES})`}
           </p>
           {/* Quickslot strip */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[8px] text-slate-400 dark:text-slate-600 uppercase tracking-widest shrink-0">
               {isEn ? 'Slots:' : 'Atalhos:'}
             </span>
@@ -1448,7 +955,8 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                     }
                   }}
                   title={qcon ? (isEn ? qcon.nameEn : qcon.name) : (isEn ? `Quickslot ${slot + 1}` : `Atalho ${slot + 1}`)}
-                  style={{ width: 36, height: 36 }}
+                  aria-label={(isEn ? 'Quickslot ' : 'Atalho ') + (slot + 1) + (qcon ? ': ' + (isEn ? qcon.nameEn : qcon.name) : '')}
+                  style={{ width: 40, height: 40, position: 'relative' }}
                   className={cn(
                     'rounded-lg border-2 flex flex-col items-center justify-center text-[8px] font-bold transition-all shrink-0',
                     qcon
@@ -1475,10 +983,11 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
 
         <div className="mb-3 flex items-center justify-between gap-2">
           <span className="text-[9px] text-slate-400 dark:text-slate-600">
-            {isEn ? 'Filters and automation' : 'Filtros e automacao'}
+            {isEn ? 'Filters and automation' : 'Filtros e automação'}
           </span>
           <button
             type="button"
+            aria-expanded={consumableAutoOpen}
             onClick={() => setConsumableAutoOpen(v => !v)}
             title={isEn ? 'Configure consumable auto-use' : 'Configurar auto-uso de consumiveis'}
             className={cn(
@@ -1488,7 +997,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                 : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700',
             )}
           >
-            <span>⚙</span>
+            <Settings2 size={15}/>
             <span>Auto</span>
           </button>
         </div>
@@ -1496,9 +1005,9 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
         {consumableAutoOpen && (
           <div className="mb-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
             <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
-              {isEn ? 'Consumable Auto-use' : 'Auto-uso de Consumiveis'}
+              {isEn ? 'Consumable Auto-use' : 'Auto-uso de consumíveis'}
             </p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="gear-auto-grid">
               {quickslots.map((qid, slot) => {
                 const c = qid ? consumables.find(x => x.id === qid) ?? null : null
                 const cfg = consumableAutoSlots[slot] ?? { enabled: false, threshold: 0.35 }
@@ -1514,6 +1023,8 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                       <button
                         type="button"
                         disabled={!canAuto}
+                        aria-pressed={cfg.enabled && canAuto}
+                        aria-label={`Auto · ${slot + 1}`}
                         onClick={() => setConsumableAutoSlot(slot, { ...cfg, enabled: !cfg.enabled })}
                         className={cn(
                           'rounded-full px-2 py-0.5 text-[9px] font-black transition-colors',
@@ -1533,6 +1044,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                       </span>
                       {(c?.effect === 'stamina' || c?.effect === 'mana' || c?.effect === 'physicalDamage') && (
                         <select
+                          aria-label={(isEn ? 'Threshold ' : 'Limite ') + (slot + 1)}
                           value={cfg.threshold}
                           disabled={!canAuto || !cfg.enabled}
                           onChange={e => setConsumableAutoSlot(slot, { ...cfg, threshold: Number(e.target.value) })}
@@ -1552,8 +1064,9 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
           </div>
         )}
 
-        <div className="mb-3 flex flex-col sm:flex-row gap-2">
+        <div className="gear-filters">
           <input
+            aria-label={isEn ? 'Search consumables' : 'Buscar consumíveis'}
             value={consumableQuery}
             onChange={e => setConsumableQuery(e.target.value)}
             placeholder={isEn ? 'Search consumables' : 'Buscar consumiveis'}
@@ -1561,6 +1074,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
           />
           <div className="flex gap-2">
             <select
+              aria-label={isEn ? 'Effect' : 'Efeito'}
               value={consumableEffectFilter}
               onChange={e => setConsumableEffectFilter(e.target.value as 'all' | ConsumableEffect)}
               className="h-8 min-w-0 flex-1 sm:w-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-[10px] text-slate-600 dark:text-slate-300 outline-none"
@@ -1571,6 +1085,7 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
               ))}
             </select>
             <select
+              aria-label={isEn ? 'Rarity' : 'Raridade'}
               value={consumableRarityFilter}
               onChange={e => setConsumableRarityFilter(e.target.value as 'all' | ItemRarity)}
               className="h-8 min-w-0 flex-1 sm:w-36 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-[10px] text-slate-600 dark:text-slate-300 outline-none"
@@ -1593,10 +1108,13 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
             {isEn ? 'No consumables match the filters.' : 'Nenhum consumivel bate com os filtros.'}
           </p>
         ) : (
-          <div className="flex flex-col gap-1.5">
+          <div className="gear-drinks">
             {filteredConsumables.map(c => {
               const isSel     = selectedCon === c.id
               const qslot     = quickslots.indexOf(c.id)
+              const remaining = c.effect !== 'normalizeTile' && (c.cooldownTurns ?? 0) > 0
+                ? cooldowns?.[consumableCooldownKey(c.effect)] ?? 0 : 0
+              const cooldownId = `inventory-cooldown-${c.id}`
               return (
                 <div
                   key={c.id}
@@ -1627,12 +1145,19 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                     <p className="text-[9px] text-slate-500 dark:text-slate-500 mt-0.5">
                       {consumableEffectDesc(c)}
                     </p>
+                    {remaining > 0 && <p id={cooldownId} className="gear-consumable-cooldown">
+                      <Timer size={14} aria-hidden="true"/>
+                      {isEn ? `Cooldown: ${remaining} ${remaining === 1 ? 'turn' : 'turns'} left`
+                        : `Recarga: ${remaining} ${remaining === 1 ? 'turno restante' : 'turnos restantes'}`}
+                    </p>}
                   </div>
 
                   {/* Actions */}
                   <div className="flex items-center gap-1.5 shrink-0">
                     {/* Assign quickslot */}
                     <button
+                      aria-pressed={isSel}
+                      aria-label={isEn ? 'Assign to quickslot' : 'Atribuir atalho'}
                       onClick={() => setSelectedCon(isSel ? null : c.id)}
                       className={cn(
                         'px-1.5 py-1 rounded text-[9px] font-semibold border transition-colors',
@@ -1642,11 +1167,14 @@ export default function InventoryPanel({ section }: { section?: 'equips' | 'cons
                       )}
                       title={isEn ? 'Assign to quickslot' : 'Atribuir atalho'}
                     >
-                      {qslot !== -1 ? `⌨ ${isEn ? `Q${qslot + 1}` : `A${qslot + 1}`}` : '⌨'}
+                      <Keyboard size={17}/>
                     </button>
                     {/* Use */}
                     <button
                       onClick={() => handleUseConsumable(c.id)}
+                      disabled={remaining > 0}
+                      aria-label={isEn ? `Use ${c.nameEn}` : `Usar ${c.name}`}
+                      aria-describedby={remaining > 0 ? cooldownId : undefined}
                       className="px-2 py-1 rounded text-[9px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 transition-colors"
                     >
                       {isEn ? 'Use' : 'Usar'}

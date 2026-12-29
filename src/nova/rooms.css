@@ -1,0 +1,74 @@
+/* Home, markets and towers on the table. Their pictures are on the stage. */
+.nr { --loss: #a32a1c; display: flex; flex-direction: column; min-height: 100cqh }
+.dark .nr { --loss: #ff9c8f }
+.nr :is(ol, ul) { margin: 0; padding: 0; list-style: none }
+.nr-loss { color: var(--loss) }
+.nr small { font-size: 18px; line-height: 1.1 }
+.nr section > h3 { margin-bottom: 6px }
+.nr .nr-badge { padding: 6px 12px 8px; font: 400 22px/1 var(--nv-pixel); background: var(--ii-surface); clip-path: var(--nv-corners) }
+.nr .nr-badge[data-danger=true] { color: #fff3d6; background: #8e1c2b }
+.nr-lead { font-size: 22px; line-height: 1.3 }
+.nr .nr-lead b { font: 700 1em/1 var(--nv-text) !important }
+.nr :is(.nr-fact, .nr-deck, .nr-sold) { font: 20px/1.2 var(--nv-pixel) }
+.nr-sold { color: var(--ii-gold) }
+.nr-box { padding: 12px 16px; background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003 }
+.nr-box b { color: var(--ii-gold) }
+.nr-box b.nr-loss { color: var(--loss) }
+.nr :is(.nr-journey, .nr-route) { display: flex; flex-wrap: wrap; gap: 4px 22px; font: 21px/1.3 var(--nv-pixel) }
+.nr-box li { display: flex; justify-content: space-between; gap: 10px }
+.nr-box em { color: var(--ii-gold) }
+.nr-deck { display: flex; justify-content: space-between; gap: 10px }
+.nr-deck span { color: var(--ii-muted) }
+
+.nr-offers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.nr-offer { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 6px 10px; align-items: start; padding: 10px 10px 10px 14px; background: var(--ii-surface); box-shadow: inset 4px 0 0 var(--r, var(--ii-line)) }
+.nr-offer b { display: block; font-size: 21px; line-height: 1.05; overflow-wrap: anywhere }
+.nr-offer > div > span { font-size: 16px; line-height: 1.25 }
+.nr-offer > div > span:not(.ng-kind) { display: block; color: var(--ii-muted) }
+.nr-offer > p { grid-column: 1 / -1; font-size: 16px; line-height: 1.25; color: var(--ii-muted) }
+.nr-offer > footer { grid-column: 1 / -1; grid-row: 3; display: grid; gap: 4px; text-align: center }
+.nr-offer .ng-button { width: 100%; padding-inline: 8px }
+.nr-offer s { margin-right: 4px; opacity: .65 }
+.nr-tile { position: relative; width: 64px; height: 64px; container-type: inline-size }
+.nr .nr-exits { display: flex; flex-wrap: wrap; gap: 4px 10px; font: 20px/1 var(--nv-pixel); color: var(--ii-text) }
+.nr-exits span { display: flex; align-items: center; gap: 2px }
+
+.nr-prizes li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 60px; padding: 6px 0; border-bottom: 3px solid var(--ii-line) }
+.nr-prizes b { font-size: 22px }
+.nr-prizes strong { font: 400 26px/1 var(--nv-pixel) }
+.nr-prizes .ng-sand { margin: 0 6px }
+
+.nr-actions { position: sticky; bottom: -24px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -20px -24px -28px; padding: 12px 20px 22px 28px }
+.nr-actions .ng-button { flex: 1 1 auto; min-height: 50px; font-size: 22px }
+.nr:is([data-scene=market], [data-scene=tileMarket], [data-scene=redTowerVictory]) .nr-actions { margin-top: auto; background: var(--ii-bg) var(--nv-floor) 0 0 / 192px; box-shadow: 0 -3px 0 var(--ii-line) }
+
+@container party-view (max-width: 480px) {
+  .nr { gap: 10px }
+  .nr h2 { font-size: 31px }
+  .nr h3 { font-size: 22px }
+  .nr .nr-badge { font-size: 19px; padding: 4px 10px 6px }
+  .nr-lead { font-size: 19px }
+  .nr-offers { gap: 6px }
+  .nr-offer { padding: 8px 8px 8px 11px; gap: 5px 7px }
+  .nr-offer b { font-size: 19px }
+  .nr-offer s { display: block; margin: 0; font-size: 17px }
+  .nr-offer .nv-item { --t: 1.5 }
+  .nr-tile { width: 52px; height: 52px }
+}
+@container party-view (max-width: 350px) {
+  .nr-offer { column-gap: 6px; padding-right: 6px }
+  .nr .nr-offer b { font-size: 17px }
+  .nr-offer > div > span { font-size: 15px; letter-spacing: -.01em }
+  .nr-offer .nv-item { --t: 1.25 }
+}
+/* The same breaks as the padding of the sheet in nova.css */
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
+  .nr .nr-actions { bottom: -26px; margin: auto -12px -26px; padding: 10px 12px 18px }
+}
+@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+  .nr .nr-actions { bottom: -14px; margin: auto -12px -14px -18px; padding: 8px 12px 10px 18px }
+}
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1), (max-height: 550px) {
+  .nr .nr-actions { background: var(--ii-bg) var(--nv-floor) 0 0 / 192px; box-shadow: 0 -3px 0 var(--ii-line) }
+  .nr-actions .ng-button { min-height: 46px }
+}

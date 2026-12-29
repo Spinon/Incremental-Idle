@@ -1,21 +1,20 @@
+import { useHeroStats } from '../lib/heroDerived'
 import { useBattleStore } from '../store/battleStore'
+import { useMapStore } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
-import { getDerivedStats, staminaDrainAt, getBaseSpeed } from '../formulas/derived'
-import { usePartyEffectiveAttributes } from '../lib/partyBonuses'
+import { getBaseSpeed } from '../formulas/derived'
+import { staminaRate } from '../modules/hero/resources'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 
 export default function SpeedControls() {
-  const { speed, skipAnim, phase, setSpeed, setSkipAnim, skipBattle } = useBattleStore()
+  const { speed, skipAnim, skipSpent, phase, encounterId, setSpeed, setSkipAnim, skipBattle } = useBattleStore()
   const stamina           = useHeroStore((s) => s.stamina)
-  const attrs             = useHeroStore((s) => s.attributes)
-  const heroLevel         = useHeroStore((s) => s.level)
   const skipCharges       = useHeroStore((s) => s.skipCharges)
   const maxSkipCharges    = useHeroStore((s) => s.maxSkipCharges)
-  const consumeSkipCharge = useHeroStore((s) => s.consumeSkipCharge)
+  const inMap = useMapStore(s => s.scene === 'map')
 
-  const partyAttributes = usePartyEffectiveAttributes(attrs, heroLevel)
-  const derived       = getDerivedStats(partyAttributes, undefined, heroLevel)
+  const { derived } = useHeroStats()
   const t             = useT()
   const baseSpeed     = getBaseSpeed(derived)
   const SPEEDS        = [baseSpeed, baseSpeed + 1, baseSpeed + 2, baseSpeed + 3]
@@ -23,16 +22,16 @@ export default function SpeedControls() {
 
   const isOver       = phase === 'over' || phase === 'empty'
   const hasCharge    = skipCharges >= 1
-  const skipDisabled = isOver || !hasCharge
+  const skipDisabled = isOver || !hasCharge || !inMap || skipSpent
   const wholeCharges = Math.floor(skipCharges)
   const chargeFill   = skipCharges < maxSkipCharges ? (skipCharges % 1) * 100 : 100
   const staminaPct   = Math.max(0, (stamina / derived.maxStamina) * 100)
 
-  function handleSkip()          { consumeSkipCharge(); setSkipAnim(true); skipBattle() }
+  function handleSkip()          { skipBattle(encounterId) }
   function handleSpeed(s: number){ setSkipAnim(false); setSpeed(s) }
 
   function timeAt(s: number) {
-    const d = s > baseSpeed ? staminaDrainAt(s) / derived.staminaEfficiency : 0
+    const d = -staminaRate(s, derived)
     return d > 0 ? stamina / d : null
   }
   function isLow(s: number) { const tt = timeAt(s); return tt !== null && tt < 8 }

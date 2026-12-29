@@ -1,16 +1,14 @@
 import type { Word } from '../types/spell'
+import { indexContent } from '../core/content.ts'
 
-// ─── All 22 words ─────────────────────────────────────────────────────────────
-// Elements (12): what the spell is made of
-// Forms (10): how the spell manifests
-// Rarity distribution: common(8), uncommon(5), rare(4), epic(3), unique(2)
+// Keep the order stable: seeded word rolls use the array index.
 
 export const ALL_WORDS: Word[] = [
   // ── Common elements ──────────────────────────────────────────────────────
   { id: 'ignis',   nameEn: 'Ignis',   namePt: 'Fogo',      rarity: 'common',   category: 'element', description: 'O elemento primordial da destruição' },
   { id: 'glacies', nameEn: 'Glacies', namePt: 'Gelo',      rarity: 'common',   category: 'element', description: 'O frio que paralisa e retarda' },
   { id: 'vitae',   nameEn: 'Vitae',   namePt: 'Vida',      rarity: 'common',   category: 'element', description: 'A essência que restaura e sustenta' },
-  { id: 'fulgur',  nameEn: 'Fulgur',  namePt: 'Relâmpago', rarity: 'common',   category: 'element', description: 'Energia que rasga o ar e acelera' },
+  { id: 'fulgur',  nameEn: 'Fulgur',  namePt: 'Raio', rarity: 'common',   category: 'element', description: 'Energia que rasga o ar e acelera' },
   // ── Common forms ─────────────────────────────────────────────────────────
   { id: 'sagitta', nameEn: 'Sagitta', namePt: 'Flecha',    rarity: 'common',   category: 'form',    description: 'Projétil certeiro e veloz' },
   { id: 'manus',   nameEn: 'Manus',   namePt: 'Mão',       rarity: 'common',   category: 'form',    description: 'Toque direto com o poder concentrado' },
@@ -42,7 +40,20 @@ export const ALL_WORDS: Word[] = [
   { id: 'mutare',  nameEn: 'Mutare',  namePt: 'Mutar',     rarity: 'unique',   category: 'form',    description: 'Transforma a natureza do golpe' },
 ]
 
-export const WORD_MAP = new Map(ALL_WORDS.map(w => [w.id, w]))
+export const WORD_MAP = indexContent(ALL_WORDS)
+
+const WORD_EN: Record<string, string> = {
+  ignis: 'Fire', glacies: 'Ice', vitae: 'Life', fulgur: 'Lightning', umbra: 'Shadow',
+  lux: 'Light', toxicum: 'Poison', tempus: 'Time', mortis: 'Death', caelum: 'Sky',
+  abyssus: 'Abyss', eternum: 'Eternity', sagitta: 'Arrow', manus: 'Hand', scutum: 'Shield',
+  unda: 'Wave', aura: 'Aura', pluvia: 'Rain', vortex: 'Vortex', arcanum: 'Arcane',
+  fortis: 'Strength', reformare: 'Reshape', chaos: 'Chaos', mutare: 'Transform',
+}
+
+export function wordMeaning(element: string, isEn: boolean): string {
+  const word = WORD_MAP.get(element)
+  return (isEn ? WORD_EN[element] : word?.namePt) ?? word?.nameEn ?? element
+}
 
 // Words that can be auto-unlocked by leveling / attributes (common + uncommon only)
 // Ordered as they unlock: interleaved elements and forms so combos unlock early

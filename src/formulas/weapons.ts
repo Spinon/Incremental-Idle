@@ -132,12 +132,12 @@ export function treasureMaxWeaponTier(tileLevel: number): number {
  * the old internal ~2 % gate stacked with the loot-table gate and made the
  * effective rate ~0.36 % per chest.
  */
-export function pickWeaponMaterialDrop(level: number): WeaponMaterialDrop {
+export function pickWeaponMaterialDrop(level: number, random = Math.random): WeaponMaterialDrop {
   const maxTier = treasureMaxWeaponTier(level)
   const tiers = Array.from({ length: maxTier }, (_, i) => i + 1)
   const weights = tiers.map(t => Math.max(1, 6 - (maxTier - t)))
   const total = weights.reduce((a, b) => a + b, 0)
-  let r = Math.random() * total
+  let r = random() * total
   for (let i = 0; i < tiers.length; i++) {
     r -= weights[i]
     if (r <= 0) return { tier: tiers[i], count: 1 }

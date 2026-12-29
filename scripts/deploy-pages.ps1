@@ -97,6 +97,13 @@ if ($DryRun) {
   }
 }
 
+Run-Step $git @('fetch', '--no-tags', $Remote, $PagesBranch)
+if (-not $DryRun) {
+  $pagesSource = (git rev-parse FETCH_HEAD).Trim()
+  if ($LASTEXITCODE -ne 0 -or $pagesSource -notmatch '^[a-f0-9]{40}$') { throw 'Missing Pages source' }
+  $env:II_PAGES_SOURCE = $pagesSource
+  $env:VITE_UI = 'nova'
+}
 Run-Step $npm @('version', $VersionType, '--no-git-tag-version')
 
 $packageJson = Get-Content -Raw (Join-Path $repoRoot 'package.json') | ConvertFrom-Json
@@ -105,6 +112,13 @@ $releaseMessage = if ($Message) { $Message } else { "Release v$version" }
 $deployMessage = "Deploy v$version to GitHub Pages"
 
 Run-Step $npm @('run', 'build:pages')
+if (-not $DryRun) {
+  foreach ($file in 'editor/index.html', 'autorizar-ia/index.html') {
+    $expected = git rev-parse "${pagesSource}:$file"
+    $actual = git hash-object --no-filters "dist/$file"
+    if (-not $expected -or $actual -ne $expected) { throw "Editor page mismatch: $file" }
+  }
+}
 
 $tsBuildInfo = Join-Path $repoRoot 'tsconfig.tsbuildinfo'
 if ((Test-Path -LiteralPath $tsBuildInfo) -and -not $DryRun) {
@@ -142,10 +156,10 @@ if (-not $DryRun) {
 
 Run-Step $git @('init', $deployPath)
 Run-Step $git @('-C', $deployPath, 'checkout', '-b', $PagesBranch)
-Run-Step $git @('-C', $deployPath, 'add', '-A')
+Run-Step $git @('-C', $deployPath, '-c', 'core.autocrlf=false', 'add', '-A')
 Run-Step $git @('-C', $deployPath, 'commit', '-m', $deployMessage)
 Run-Step $git @('-C', $deployPath, 'remote', 'add', $Remote, $remoteUrl)
-Run-Step $git @('-C', $deployPath, 'push', '-f', $Remote, $PagesBranch)
+Run-Step $git @('-C', $deployPath, 'push', "--force-with-lease=refs/heads/${PagesBranch}:$pagesSource", $Remote, $PagesBranch)
 
 if ($DryRun) {
   Write-Host "Dry run completed for v$version. No deploy was published." -ForegroundColor Yellow

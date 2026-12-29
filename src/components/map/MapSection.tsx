@@ -1,22 +1,30 @@
+import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints, X } from 'lucide-react'
+import './map-controls.css'
+import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
+import { useHeroStats } from '../../lib/heroDerived'
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { liveFight } from '../../modules/fight/combat'
+import { MAX_AUTO_GAP, autoTileLimit } from '../../modules/world/exploration'
 import { useMapStore, gridKey, getVisionRadius } from '../../store/mapStore'
+import { useBattleStore } from '../../store/battleStore'
 import { useHeroStore } from '../../store/heroStore'
 import { useInventoryStore } from '../../store/inventoryStore'
-import { useSpellStore } from '../../store/spellStore'
 import { useQuestStore } from '../../store/questStore'
 import { useUIStore } from '../../store/uiStore'
 import { usePartyStore } from '../../store/partyStore'
-import { getDerivedStats, getMaxDeck } from '../../formulas/derived'
-import { getEquipmentBonuses } from '../../formulas/items'
-import { applySpellBuffs } from '../../formulas/spells'
+import { getMaxDeck } from '../../formulas/derived'
 import { estimateMonster, MONSTER_RARITY_LABEL, MONSTER_RARITY_LABEL_EN, MONSTER_RARITY_COLOR } from '../../formulas/monsters'
-import { FOREST_MONSTER_MAP, FOREST_MONSTERS, FOREST_RANDOM_MONSTERS, monsterName, monstersForBiome } from '../../data/monsters'
+import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
+import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
+import DragGhost from './DragGhost'
+import { NOVA } from '../../lib/nova'
+import FarPlace from '../../nova/FarPlace'
+import { mapLink } from '../../nova/mapLink'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
-import { getPartyEffectiveAttributes } from '../../lib/partyBonuses'
 import { partySlotColor } from '../../lib/partySlots'
 import type { PlacedTile, TileContent } from '../../types/map'
 import type { MonsterRarity } from '../../types/monster'
@@ -45,25 +53,17 @@ function levelColor(tileLv: number, heroLv: number): string {
   return 'text-red-400'
 }
 
-function stableMonsterForTile(tile: PlacedTile) {
-  const hash = Math.abs((tile.x * 73856093) ^ (tile.y * 19349663) ^ (tile.level * 83492791))
-  const candidates = monstersForBiome(tile.biome)
-  const pool = candidates.length > 0 ? candidates : FOREST_RANDOM_MONSTERS
-  return pool[hash % pool.length]
-}
-
-function previewEnragedLevel(baseLevel: number, tilesPlaced: number): number {
-  const maxBonus = Math.max(2, Math.ceil(tilesPlaced / 100 + 1))
-  return baseLevel + Math.ceil(maxBonus / 2)
-}
-
 export default function MapSection() {
+  const mapRef = useRef<HTMLDivElement>(null)
   const [draggingId,  setDraggingId]  = useState<string | null>(null)
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
-  const [cameraPos,   setCameraPos]   = useState({ x: 0, y: 0 })
-  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(null)
-  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>('follow')
+  // The journal opens the map on the place of a quest.
+  const asked = __UI_NOVA__ && NOVA ? mapLink.at : null
+  const [cameraPos,   setCameraPos]   = useState(asked ?? { x: 0, y: 0 })
+  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(asked)
+  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>(asked ? 'free' : 'follow')
+  useEffect(() => { if (__UI_NOVA__) mapLink.at = null }, [])
   const [followInterrupted, setFollowInterrupted] = useState(false)
   const [followResumeStartedAt, setFollowResumeStartedAt] = useState<number | null>(null)
   const [followResumeProgress, setFollowResumeProgress] = useState(0)
@@ -95,15 +95,17 @@ export default function MapSection() {
   const deckAccum      = useMapStore(s => s.deckAccum)
   const sightedCells   = useMapStore(s => s.sightedCells)
   const autoExplore    = useMapStore(s => s.autoExplore)
-  const riskMode       = useMapStore(s => s.riskMode)
+  const autoGap        = useMapStore(s => s.autoLevelGap)
   const tilesPlaced    = useMapStore(s => s.tilesPlaced)
   const placeTile      = useMapStore(s => s.placeTile)
   const normalizePlacedTileLevel = useMapStore(s => s.normalizePlacedTileLevel)
   const normalizeDeckTileLevel = useMapStore(s => s.normalizeDeckTileLevel)
   const setDestination = useMapStore(s => s.setDestination)
   const teleportToBlueTower = useMapStore(s => s.teleportToBlueTower)
+  const inBlueTower = useMapStore(s => s.scene === 'tower')
+  const inLiveFight = useBattleStore(liveFight)
   const setAutoExplore = useMapStore(s => s.setAutoExplore)
-  const toggleRiskMode = useMapStore(s => s.toggleRiskMode)
+  const setAutoGap     = useMapStore(s => s.setAutoLevelGap)
   const goHome         = useMapStore(s => s.goHome)
   const teleportSelecting = useUIStore(s => s.blueTowerTeleportSelecting)
   const teleportOrigin = useUIStore(s => s.blueTowerTeleportOrigin)
@@ -175,6 +177,12 @@ export default function MapSection() {
     setFollowResumeProgress(0)
   }
 
+  useEffect(() => {
+    if (!__UI_NOVA__) return
+    mapLink.holding = !!(draggingId || selectedDeckId || pendingNormalizeId)
+    return () => { mapLink.holding = false }
+  }, [draggingId, selectedDeckId, pendingNormalizeId])
+
   function handleCameraModeToggle() {
     if (isFollowActive) switchToFreeCamera()
     else resumeFollowNow()
@@ -204,17 +212,19 @@ export default function MapSection() {
     }
   }, [draggingId])
 
-  const attrs     = useHeroStore(s => s.attributes)
   const heroLevel = useHeroStore(s => s.level)
-  const equipment = useInventoryStore(s => s.equipment)
-  const activeBuffs = useSpellStore(s => s.activeBuffs)
+  const lang = useSettingsStore(s => s.lang)
+  const tileLimit = autoTileLimit(heroLevel, autoGap)
+  const limitText = tileLimit === undefined
+    ? (lang === 'en' ? 'No limit' : 'Sem limite')
+    : `+${autoGap} · ${lang === 'en' ? 'Lv.' : 'Nv.'} ${tileLimit}`
   const partySlots = usePartyStore(s => s.slots)
   const knownPartyNpcs = usePartyStore(s => s.knownNpcs)
   const partyMarkers = partySlots
     .filter(slot => slot.mode === 'explore' && slot.memberId)
     .flatMap(slot => {
       const npc = knownPartyNpcs.find(n => n.id === slot.memberId)
-      if (!npc) return []
+      if (!npc?.explorerPos) return []
       return [{
         id: npc.id,
         name: npc.name,
@@ -226,21 +236,19 @@ export default function MapSection() {
         y: npc.explorerPos.y,
       }]
     })
-  const partyAttributes = getPartyEffectiveAttributes(attrs, heroLevel)
-  const derived   = applySpellBuffs(
-    getDerivedStats(partyAttributes, getEquipmentBonuses(equipment), heroLevel),
-    activeBuffs,
-  )
+  const { derived } = useHeroStats()
   const t       = useT()
-  const lang    = useSettingsStore(s => s.lang)
 
   const maxDeck = getMaxDeck(derived.vision)
 
+  const inDungeon = useMapStore(s => !!s.dungeonRun)
+  const biome = useMapStore(s => s.biome)
   const allQuests    = useQuestStore(s => s.quests)
   const questMarkers = useMemo<QuestMapMarker[]>(() => {
     const markers: QuestMapMarker[] = []
+    if (inDungeon) return markers
     for (const q of allQuests) {
-      if (q.status !== 'active') continue
+      if (q.status !== 'active' || (q.biome ?? 'forest') !== biome) continue
       const obj = q.objective
       if (obj.type === 'escort') {
         if (!obj.reached)
@@ -265,14 +273,27 @@ export default function MapSection() {
       }
     }
     return markers
-  }, [allQuests])
+  }, [allQuests, biome, inDungeon])
 
   const selectedTile = selectedPos ? (grid[gridKey(selectedPos.x, selectedPos.y)] ?? null) : null
   const selectedSight = selectedPos && !selectedTile
     ? (sightedCells[gridKey(selectedPos.x, selectedPos.y)] ?? null)
     : null
-  const playerTile = grid[gridKey(playerPos.x, playerPos.y)] ?? null
+  const playerKey = gridKey(playerPos.x, playerPos.y)
+  const playerTile = grid[playerKey]
   const playerIsOnBlueTower = playerTile?.content.type === 'blueTower' && playerTile.explored
+  const teleportOriginKey = teleportSelecting && teleportOrigin ? gridKey(teleportOrigin.x, teleportOrigin.y) : null
+  const teleportDestinationKeys = useMemo(() => {
+    if (!inBlueTower || inLiveFight) return
+    const keys = new Set<string>()
+    for (const [key, tile] of Object.entries(grid)) {
+      if (tile.content.type === 'blueTower' && tile.explored && key !== teleportOriginKey && key !== playerKey) {
+        keys.add(key)
+      }
+    }
+    return keys
+  }, [grid, playerKey, teleportOriginKey, inBlueTower, inLiveFight])
+  const teleportDestinationCount = teleportDestinationKeys?.size ?? 0
 
   useEffect(() => {
     if (!teleportSelecting || !teleportOrigin) return
@@ -294,18 +315,12 @@ export default function MapSection() {
     }
 
     if (teleportSelecting) {
-      const tile = grid[gridKey(x, y)]
-      const isOrigin = teleportOrigin?.x === x && teleportOrigin.y === y
-      if (tile?.content.type === 'blueTower' && tile.explored && !isOrigin && !(playerPos.x === x && playerPos.y === y)) {
-        if (teleportToBlueTower(x, y)) {
-          setSelectedPos({ x, y })
-          setCameraPos({ x, y })
-          setTeleportSelecting(false)
-          setTeleportOrigin(null)
-        }
-        return
+      if (teleportDestinationKeys?.has(gridKey(x, y)) && teleportToBlueTower(x, y)) {
+        setSelectedPos({ x, y })
+        setCameraPos({ x, y })
+        setTeleportSelecting(false)
+        setTeleportOrigin(null)
       }
-      setSelectedPos({ x, y })
       return
     }
 
@@ -338,6 +353,8 @@ export default function MapSection() {
     useMapStore.getState().holdBlueTower()
     setTeleportSelecting(false)
     setTeleportOrigin(null)
+    // The choice started in the tower, so giving up leads back there.
+    if (__UI_NOVA__ && NOVA) useUIStore.getState().setActiveTab('battle')
     const origin = teleportOrigin ?? { x: playerPos.x, y: playerPos.y }
     setSelectedPos(origin)
     setCameraPos(origin)
@@ -351,146 +368,73 @@ export default function MapSection() {
     setCameraPos({ x, y })
   }
 
+  const en = lang === 'en'
+  const teleportCountLabel = en
+    ? `${teleportDestinationCount} ${teleportDestinationCount === 1 ? 'tower available' : 'towers available'}`
+    : `${teleportDestinationCount} ${teleportDestinationCount === 1 ? 'torre disponível' : 'torres disponíveis'}`
+  const modes = {
+    manual: { next: 'move', label: 'Manual', icon: Hand },
+    move: { next: 'full', label: en ? 'Auto move' : 'Mover', icon: Footprints },
+    full: { next: 'manual', label: en ? 'Full auto' : 'Automático', icon: Waypoints },
+  } as const
+  const mode = modes[autoExplore]
+  const cameraLabel = isFollowActive
+    ? (en ? 'Following the player' : 'Seguindo o jogador')
+    : (en ? 'Free camera' : 'Câmera livre')
+
+  function adjustZoom(direction: number) {
+    handleManualMapInput()
+    setZoom(z => clampZoom(z + direction * ZOOM_STEP))
+  }
+
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/40 p-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-3">
-        <p className="text-[10px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold">
-          {t.map}
-        </p>
-        <span className="hidden md:inline text-[10px] text-slate-500 dark:text-slate-600 italic">
-          {t.mapHint}
-        </span>
-        <span className="text-[10px] text-slate-400 dark:text-slate-600 tabular-nums font-medium">
-          ⬛ {tilesPlaced}
-        </span>
-
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
-          {/* Auto-explore toggle — cycles Manual → Auto Move → Full Auto */}
-          {(() => {
-            const cycle: Record<typeof autoExplore, typeof autoExplore> = {
-              manual: 'move',
-              move:   'full',
-              full:   'manual',
-            }
-            const labels = {
-              manual: '☞ Manual',
-              move:   '⟳ Auto Move',
-              full:   '⚙ Full Auto',
-            }
-            const styles = {
-              manual: 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700',
-              move:   'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500',
-              full:   'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-500',
-            }
-            const titles = {
-              manual: 'Clique para Auto Move',
-              move:   'Clique para Full Auto',
-              full:   'Clique para Manual',
-            }
-            return (
-              <button
-                onClick={() => setAutoExplore(cycle[autoExplore])}
-                title={titles[autoExplore]}
-                className={cn('h-6 px-2 rounded text-[10px] font-semibold border transition-colors', styles[autoExplore])}
-              >
-                {labels[autoExplore]}
-              </button>
-            )
-          })()}
-
-          {/* Risk mode toggle — only relevant when auto-exploring */}
-          {autoExplore !== 'manual' && (
-            <button
-              onClick={toggleRiskMode}
-              title={riskMode
-                ? 'Arriscado: explora tiles acima do nível. Clique para Seguro'
-                : 'Seguro: respeita limite de nível. Clique para Arriscado'}
-              className={cn(
-                'h-6 px-2 rounded text-[10px] font-semibold border transition-colors',
-                riskMode
-                  ? 'bg-orange-600 border-orange-500 text-white hover:bg-orange-500'
-                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700',
-              )}
-            >
-              {riskMode ? '⚔ Arriscado' : '🛡 Seguro'}
-            </button>
+    <div ref={mapRef} className="ii-map" data-selecting={teleportSelecting}>
+      <div className="ii-map-tools ii-map-heading">
+        <h2><MapIcon size={19} />{t.map}</h2>
+        <span title={en ? 'Tiles placed' : 'Peças colocadas'}><Layers size={16} />{tilesPlaced}</span>
+        <button onClick={goHome} aria-label={t.goHome} title={t.goHome}><House size={17} /></button>
+        <button onClick={handleCameraModeToggle} title={cameraLabel} aria-label={cameraLabel} aria-pressed={isFollowActive}>
+          {isFollowActive ? <LocateFixed size={18} /> : <Scan size={18} />}
+          {cameraMode === 'follow' && followInterrupted && (
+            <span className="absolute left-0 bottom-0 h-0.5 bg-sky-400" style={{ width: `${Math.round(followResumeProgress * 100)}%` }} />
           )}
-
-          <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
-
-          {/* Home button — goes to home scene */}
-          <button
-            onClick={goHome}
-            title={t.goHome}
-            className="w-6 h-6 rounded text-xs border transition-colors bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-          >⌂</button>
-
-          {/* Camera mode toggle */}
-          <button
-            onClick={handleCameraModeToggle}
-            title={isFollowActive
-              ? (lang === 'en' ? 'Following the player' : 'Seguindo o player')
-              : (lang === 'en' ? 'Free camera' : 'Camera livre')}
-            className={cn(
-              'relative h-6 px-2 rounded text-[10px] font-semibold border transition-colors overflow-hidden',
-              isFollowActive
-                ? 'bg-sky-600 border-sky-500 text-white hover:bg-sky-500'
-                : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
-            )}
-          >
-            <span className="relative z-10">
-              {isFollowActive ? (lang === 'en' ? 'Follow' : 'Seguir') : (lang === 'en' ? 'Free Camera' : 'Camera Livre')}
-            </span>
-            {cameraMode === 'follow' && followInterrupted && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-400/25">
-                <span
-                  className="block h-full bg-sky-400"
-                  style={{ width: `${Math.round(followResumeProgress * 100)}%` }}
-                />
-              </span>
-            )}
-          </button>
-
-          <div className="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-0.5" />
-
-          {/* Zoom controls */}
-          <div className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap">
-            <button
-              onClick={() => {
-                handleManualMapInput()
-                setZoom(z => clampZoom(z - ZOOM_STEP))
-              }}
-              disabled={zoom <= ZOOM_MIN}
-              className={cn(
-                'w-6 h-6 rounded text-xs font-bold border transition-colors',
-                zoom <= ZOOM_MIN
-                  ? 'opacity-30 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
-              )}
-            >−</button>
-            <span className="text-[10px] text-slate-400 tabular-nums w-8 text-center">
-              {Math.round(zoom * 100)}%
-            </span>
-            <button
-              onClick={() => {
-                handleManualMapInput()
-                setZoom(z => clampZoom(z + ZOOM_STEP))
-              }}
-              disabled={zoom >= ZOOM_MAX}
-              className={cn(
-                'w-6 h-6 rounded text-xs font-bold border transition-colors',
-                zoom >= ZOOM_MAX
-                  ? 'opacity-30 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400'
-                  : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700',
-              )}
-            >+</button>
-          </div>
+        </button>
+        <div className="ii-map-zoom">
+          <button onClick={() => adjustZoom(-1)} disabled={zoom <= ZOOM_MIN} title={en ? 'Zoom out' : 'Afastar'}><Minus size={16} /></button>
+          <span>{Math.round(zoom * 100)}%</span>
+          <button onClick={() => adjustZoom(1)} disabled={zoom >= ZOOM_MAX} title={en ? 'Zoom in' : 'Aproximar'}><Plus size={16} /></button>
         </div>
+      </div>
+      <div className="ii-map-tools ii-map-explore">
+        {NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
+          {(['manual', 'move', 'full'] as const).map(id => {
+            const { icon: Icon, label } = modes[id]
+            return <button key={id} type="button" aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
+          })}
+        </div> : <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
+          title={`${en ? 'Switch to' : 'Mudar para'} ${modes[mode.next].label}`}>
+          <mode.icon size={16} />{mode.label}
+        </button>}
+        {autoExplore !== 'manual' && (
+          <label className="ii-map-risk" data-risk={autoGap !== 0}>
+            {en ? 'Tile limit' : 'Limite da peça'}
+            <input
+              type="range" min={0} max={MAX_AUTO_GAP + 1} step={1}
+              value={autoGap ?? MAX_AUTO_GAP + 1}
+              aria-label={en ? 'Auto-explore level difference' : 'Diferença de nível na exploração automática'}
+              aria-valuetext={limitText}
+              onChange={e => {
+                const value = e.currentTarget.valueAsNumber
+                setAutoGap(value > MAX_AUTO_GAP ? null : value)
+              }}
+            />
+            <span>{limitText}</span>
+          </label>
+        )}
       </div>
 
       {/* ── Main: viewport + sidebar ── */}
-      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-start">
+      <div className="ii-map-layout">
         {/* Left: map viewport + tile info + deck */}
         <div className="flex-1 min-w-0 flex flex-col gap-2">
           <MapViewport
@@ -498,9 +442,10 @@ export default function MapSection() {
             sightedCells={sightedCells}
             playerPos={playerPos}
             destination={destination}
-            selectedPos={selectedPos}
+            selectedPos={teleportSelecting ? null : selectedPos}
+            teleportOriginKey={teleportOriginKey}
+            teleportDestinationKeys={teleportSelecting ? teleportDestinationKeys : undefined}
             vision={derived.vision}
-            heroLevel={heroLevel}
             zoom={zoom}
             cameraPos={cameraPos}
             draggingId={draggingId}
@@ -530,8 +475,28 @@ export default function MapSection() {
           />
 
           {/* Tile info panel — shows below viewport when a tile is selected */}
-          {selectedPos && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+          {teleportSelecting ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-400/30 bg-sky-50 p-2 dark:bg-sky-950/25">
+              <div role="status" className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-sky-800 dark:text-sky-300">
+                  {en ? 'Choose another Blue Tower' : 'Escolha outra Torre Azul'}
+                </p>
+                <p className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
+                  {teleportOrigin && `${en ? 'Origin' : 'Origem'} (${teleportOrigin.x}, ${teleportOrigin.y}) · `}
+                  {teleportCountLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={cancelBlueTowerTeleportSelection}
+                className="shrink-0 rounded-md border border-amber-600/60 px-2 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-500/10 dark:text-amber-200"
+              >
+                {en ? 'Cancel' : 'Cancelar'}
+              </button>
+            </div>
+          ) : selectedPos && (
+            <div className="ii-map-place rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+              {NOVA && <button type="button" className="ii-map-place-close" aria-label={en ? 'Close' : 'Fechar'} onClick={() => setSelectedPos(null)}><X size={18} /></button>}
               <ActiveTileInfoPanel
                 pos={selectedPos}
                 tile={selectedTile}
@@ -539,29 +504,13 @@ export default function MapSection() {
                 heroLevel={heroLevel}
                 tilesPlaced={tilesPlaced}
                 isDestination={!!(destination?.x === selectedPos.x && destination?.y === selectedPos.y)}
-                canUseBlueTowerTeleport={playerIsOnBlueTower && selectedPos.x === playerPos.x && selectedPos.y === playerPos.y}
+                canUseBlueTowerTeleport={teleportDestinationCount > 0 && playerIsOnBlueTower && selectedPos.x === playerPos.x && selectedPos.y === playerPos.y}
                 onGo={handleGoToSelected}
-                teleportSelecting={teleportSelecting}
                 onTeleport={() => {
                   if (!playerIsOnBlueTower || selectedPos.x !== playerPos.x || selectedPos.y !== playerPos.y) return
                   startBlueTowerTeleportSelection()
                 }}
-                onCancelTeleport={cancelBlueTowerTeleportSelection}
               />
-            </div>
-          )}
-
-          {teleportSelecting && !selectedPos && (
-            <div className="rounded-xl border border-sky-400/30 bg-sky-950/10 dark:bg-sky-950/25 p-3 flex items-center gap-3">
-              <p className="text-xs font-semibold text-sky-600 dark:text-sky-300">
-                {lang === 'en' ? 'Select another Blue Tower.' : 'Selecione outra torre Azul.'}
-              </p>
-              <button
-                onClick={cancelBlueTowerTeleportSelection}
-                className="ml-auto rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider border border-slate-300/60 dark:border-slate-600 text-slate-500 hover:bg-slate-500/10 transition-colors"
-              >
-                {lang === 'en' ? 'Cancel' : 'Cancelar'}
-              </button>
             </div>
           )}
 
@@ -579,7 +528,10 @@ export default function MapSection() {
             </div>
           )}
 
+          {draggingId && <DragGhost tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
+            onEdge={(dx, dy) => setCameraPos(at => ({ x: at.x + dx / (52 * zoom), y: at.y + dy / (52 * zoom) }))} />}
           <TileDeck
+            dungeon={inDungeon}
             deck={deck}
             deckAccum={deckAccum}
             moveSpeed={derived.moveSpeed}
@@ -603,7 +555,7 @@ export default function MapSection() {
         </div>
 
         {/* Right: enemy list sidebar */}
-        <div className="w-full lg:w-64 lg:flex-none min-w-0">
+        <div className="min-w-0">
           <NearbyPanel
             grid={grid}
             playerPos={playerPos}
@@ -650,7 +602,8 @@ interface NearbyPanelProps {
 function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selectedPos, onSelect }: NearbyPanelProps) {
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
-  const [collapsed, setCollapsed] = useState(false)
+  // Beside the new stage the list opens over the map.
+  const [collapsed, setCollapsed] = useState(NOVA)
 
   const entries = useMemo<NearbyEntry[]>(() => {
     const result: NearbyEntry[] = []
@@ -659,7 +612,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
     // Collect from placed grid tiles. Every non-service tile can lead to a
     // battle; monster lairs that are still unexplored are the enraged variant.
     for (const [, tile] of Object.entries(grid)) {
-      if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'quest' || tile.content.type === 'blueTower' || tile.content.type === 'redTower' || tile.content.type === 'dungeonObstacle') continue
+      if (tile.content.type === 'market' || tile.content.type === 'tileMarket' || tile.content.type === 'quest' || tile.content.type === 'blueTower' || tile.content.type === 'redTower' || tile.content.type === 'whiteTower' || tile.content.type === 'dungeonObstacle') continue
       const dist = Math.max(Math.abs(tile.x - playerPos.x), Math.abs(tile.y - playerPos.y))
       if (dist > revealRange) continue
       const isBounty = tile.content.type === 'monster' && !!tile.content.bountyQuestId
@@ -669,7 +622,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       const fallback  = stableMonsterForTile(tile)
       const mType     = tile.content.monsterType ?? fallback.id
       const mRarity  = (tile.content.monsterRarity ?? 'normal') as MonsterRarity
-      const template = FOREST_MONSTER_MAP.get(mType) ?? FOREST_MONSTERS[0]
+      const template = MONSTER_MAP.get(mType) ?? MONSTERS[0]
       // estimateMonster: jitter-free preview — buildMonster rolls random
       // attribute jitter, making displayed stats shift on every recompute
       const monster  = estimateMonster(template, lvl, mRarity, tilesPlaced)
@@ -700,31 +653,29 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
 
   return (
     <div
-      className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/30 flex flex-col min-w-0 overflow-hidden"
+      className={cn('ii-nearby flex flex-col min-w-0 overflow-hidden', NOVA && 'dark nv-night')}
       style={{ maxHeight: MAP_VIEWPORT_HEIGHT }}
     >
       <button
+        aria-expanded={!collapsed}
         onClick={() => setCollapsed(v => !v)}
         className="h-9 px-3 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700/70 text-left hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors"
         title={collapsed ? (isEn ? 'Show nearby enemies' : 'Mostrar inimigos próximos') : (isEn ? 'Hide nearby enemies' : 'Ocultar inimigos próximos')}
       >
-        <span className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold">
+        <span className="text-xs font-bold">
           {isEn ? 'Nearby enemies' : 'Inimigos próximos'}
         </span>
-        <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-500 tabular-nums">
+        <span className="ml-auto text-xs tabular-nums">
           {unexploredCount}/{entries.length}
         </span>
         <span className="w-4 text-center text-xs text-slate-500 dark:text-slate-400">
-          {collapsed ? '+' : '-'}
+          {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </span>
       </button>
-      <p className="hidden">
-        {isEn ? 'Nearby enemies' : 'Inimigos próximos'}
-      </p>
       {!collapsed && entries.length === 0 && (
         <div className="p-3 flex items-center justify-center min-h-[120px]">
-          <p className="text-[10px] text-slate-400 dark:text-slate-600 italic text-center">
-            {isEn ? 'No enemies in sight' : 'Nenhum inimigo a vista'}
+          <p className="text-xs italic text-center">
+            {isEn ? 'No enemies in sight' : 'Nenhum inimigo à vista'}
           </p>
         </div>
       )}
@@ -732,7 +683,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
       {!collapsed && entries.length > 0 && (
         <div className="p-2 flex flex-col gap-1 overflow-y-auto min-h-0">
           {entries.map(e => {
-        const template    = FOREST_MONSTER_MAP.get(e.monsterType) ?? FOREST_MONSTERS[0]
+        const template    = MONSTER_MAP.get(e.monsterType) ?? MONSTERS[0]
         const rarityLabel = isEn ? MONSTER_RARITY_LABEL_EN[e.monsterRarity] : MONSTER_RARITY_LABEL[e.monsterRarity]
         const rarityColor = MONSTER_RARITY_COLOR[e.monsterRarity]
         const isSelected  = selectedPos?.x === e.x && selectedPos?.y === e.y
@@ -753,7 +704,6 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
                 : isPlayer
                   ? 'border-indigo-400/50 bg-indigo-50 dark:bg-indigo-950/20'
                   : 'border-transparent hover:border-slate-300 dark:hover:border-slate-600/40 hover:bg-slate-100 dark:hover:bg-slate-800/40',
-              e.explored && 'opacity-50',
             )}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -773,15 +723,15 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
                 </span>
               )}
               <span className={cn(e.enraged || e.bounty ? 'ml-1' : 'ml-auto', 'text-[10px] font-black tabular-nums shrink-0', levelColor(e.level, heroLevel))}>
-                Nv.{e.enraged ? `${e.baseLevel}+` : e.level}
+                {isEn ? 'Lv.' : 'Nv.'}{e.enraged ? `${e.baseLevel}+` : e.level}
               </span>
             </div>
-            <div className="flex gap-2 mt-0.5 text-[9px] text-slate-500 tabular-nums">
-              <span className="text-red-500/80">❤ {e.stats.hp}</span>
-              <span className="text-orange-500/80">⚔ {e.stats.atk}</span>
-              <span className="text-blue-500/70">🛡 {e.stats.def}</span>
-              <span className="text-slate-400">({e.x},{e.y})</span>
-              <span className={cn('font-semibold', e.explored ? 'text-green-600' : 'text-sky-500')}>
+            <div className="ii-nearby-stats">
+              <span title={isEn ? 'Health' : 'Vida'}><Heart size={12} /> {e.stats.hp}</span>
+              <span title={isEn ? 'Attack' : 'Ataque'}><Sword size={12} /> {e.stats.atk}</span>
+              <span title={isEn ? 'Defense' : 'Defesa'}><Shield size={12} /> {e.stats.def}</span>
+              <span>({e.x},{e.y})</span>
+              <span className={cn('font-semibold', e.explored ? 'text-emerald-700 dark:text-emerald-300' : 'text-sky-700 dark:text-sky-300')}>
                 {statusLabel}
               </span>
             </div>
@@ -805,9 +755,7 @@ function ActiveTileInfoPanel({
   isDestination,
   canUseBlueTowerTeleport,
   onGo,
-  teleportSelecting,
   onTeleport,
-  onCancelTeleport,
 }: {
   pos: { x: number; y: number }
   tile: PlacedTile | null
@@ -817,9 +765,7 @@ function ActiveTileInfoPanel({
   isDestination: boolean
   canUseBlueTowerTeleport: boolean
   onGo(): void
-  teleportSelecting: boolean
   onTeleport(): void
-  onCancelTeleport(): void
 }) {
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
@@ -848,6 +794,7 @@ function ActiveTileInfoPanel({
     content.type === 'monster' ? (isEn ? 'Monster Lair' : 'Covil') :
     content.type === 'treasure'? (isEn ? 'Treasure' : 'Tesouro') :
     content.type === 'blueTower'? (isEn ? 'Blue Tower' : 'Torre Azul') :
+    content.type === 'whiteTower' ? (isEn ? 'White Tower' : 'Torre Branca') :
     content.type === 'quest'   ? 'Quest' :
                                   (isEn ? 'Wild Path' : 'Caminho selvagem')
 
@@ -860,9 +807,10 @@ function ActiveTileInfoPanel({
     content?.type === 'monster'? 'text-red-400' :
     content?.type === 'treasure'? 'text-yellow-400' :
     content?.type === 'blueTower'? 'text-sky-400' :
+    content?.type === 'whiteTower' ? 'text-slate-200' :
     content?.type === 'quest'  ? 'text-emerald-400' : 'text-slate-400'
 
-  const enemyInfo = tile && content && content.type !== 'market' && content.type !== 'tileMarket' && content.type !== 'quest' && content.type !== 'blueTower' && content.type !== 'redTower' && content.type !== 'dungeonObstacle'
+  const enemyInfo = tile && content && content.type !== 'market' && content.type !== 'tileMarket' && content.type !== 'quest' && content.type !== 'blueTower' && content.type !== 'redTower' && content.type !== 'whiteTower' && content.type !== 'dungeonObstacle'
     ? (() => {
         const baseLevel = content.monsterLevel ?? tile.level
         const bounty = content.type === 'monster' && !!content.bountyQuestId
@@ -871,7 +819,7 @@ function ActiveTileInfoPanel({
         const lvl = enraged ? previewEnragedLevel(baseLevel, tilesPlaced) : baseLevel
         const rarity = (content.monsterRarity ?? 'normal') as MonsterRarity
         const template = content.monsterType
-          ? (FOREST_MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
+          ? (MONSTER_MAP.get(content.monsterType) ?? stableMonsterForTile(tile))
           : stableMonsterForTile(tile)
         return {
           template,
@@ -891,13 +839,18 @@ function ActiveTileInfoPanel({
   const levelDelta = level == null ? null : level - heroLevel
   const canGo = !!tile && !isDestination
   const canTeleport = !!tile && isBlueTower && explored && canUseBlueTowerTeleport
-  const blueTowerDescription = teleportSelecting
-    ? (isEn ? 'Select another Blue Tower.' : 'Selecione outra torre Azul.')
-    : isBlocked
-      ? (isEn ? 'This tower connects to the other blue towers.' : 'Esta torre se conecta com as outras torres azuis.')
-      : isUnexplored
-        ? (isEn ? 'This tower connects to the others, but this one is still dormant.' : 'Esta torre se conecta com as outras, esta ainda está adormecida.')
-        : (isEn ? 'This tower connects to the others. Its windows glow.' : 'Esta torre se conecta com as outras, Suas janelas brilham.')
+  const blueTowerDescription = isBlocked
+    ? (isEn ? 'This tower connects to the other blue towers.' : 'Esta torre se conecta com as outras torres azuis.')
+    : isUnexplored
+      ? (isEn ? 'This tower connects to the others, but this one is still dormant.' : 'Esta torre se conecta com as outras, esta ainda está adormecida.')
+      : (isEn ? 'This tower connects to the others. Its windows glow.' : 'Esta torre se conecta com as outras, Suas janelas brilham.')
+
+  if (__UI_NOVA__ && NOVA && isBlocked) {
+    const note = isBlueTower ? blueTowerDescription
+      : content?.type === 'redTower' ? (isEn ? 'A red tower in the distance.' : 'Uma torre vermelha à distância.')
+      : content?.type === 'whiteTower' ? (isEn ? 'A white tower. It leads to another land.' : 'Uma torre branca. Ela leva a outra terra.') : ''
+    return <FarPlace pos={pos} name={content ? contentLabel : null} note={note} en={isEn} />
+  }
 
   return (
     <div>
@@ -913,30 +866,22 @@ function ActiveTileInfoPanel({
         </span>
         <button
           onClick={onGo}
-          disabled={!canGo || teleportSelecting}
+          disabled={!canGo}
           className={cn(
             'ml-auto rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider border transition-colors',
-            canGo && !teleportSelecting
+            canGo
               ? 'border-sky-400/50 text-sky-500 hover:bg-sky-500/10'
               : 'border-slate-300/50 dark:border-slate-700 text-slate-400 cursor-default',
           )}
         >
           {isDestination ? (isEn ? 'Target' : 'Alvo') : (isEn ? 'Go' : 'Ir')}
         </button>
-        {canTeleport && !teleportSelecting && (
+        {canTeleport && (
           <button
             onClick={onTeleport}
             className="rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider border border-sky-400/50 text-sky-500 hover:bg-sky-500/10 transition-colors"
           >
-            Teleport
-          </button>
-        )}
-        {teleportSelecting && (
-          <button
-            onClick={onCancelTeleport}
-            className="rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider border border-slate-300/60 dark:border-slate-600 text-slate-500 hover:bg-slate-500/10 transition-colors"
-          >
-            {isEn ? 'Cancel' : 'Cancelar'}
+            {isEn ? 'Teleport' : 'Teleportar'}
           </button>
         )}
       </div>
@@ -959,7 +904,7 @@ function ActiveTileInfoPanel({
         )}
         {enemyInfo?.predator && (
           <span className="rounded border border-purple-400/20 px-1.5 py-0.5 font-semibold text-purple-400">
-            Predator +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
+            {isEn ? 'Predator' : 'Predador'} +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
           </span>
         )}
         {enemyInfo && enemyInfo.rarity !== 'normal' && (
@@ -979,7 +924,15 @@ function ActiveTileInfoPanel({
 
       {isBlueTower && !isBlocked && (
         <div className="text-[11px] text-sky-400/80">
-          {blueTowerDescription}
+          {canTeleport
+            ? (isEn ? 'Choosing a tower clears your route.' : 'Abrir a seleção cancela a rota atual.')
+            : blueTowerDescription}
+        </div>
+      )}
+
+      {content?.type === 'whiteTower' && (
+        <div className="text-[11px] text-slate-300">
+          {isEn ? 'A white tower. It leads to another land.' : 'Uma torre branca. Ela leva a outra terra.'}
         </div>
       )}
 
@@ -995,7 +948,7 @@ function ActiveTileInfoPanel({
 
       {enemyInfo && (
         <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
-          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">Nv.{enemyInfo.level}</span></span>
+          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">{isEn ? 'Lv.' : 'Nv.'}{enemyInfo.level}</span></span>
           <span>HP <span className="text-slate-300">{enemyInfo.stats.maxHp}</span></span>
           <span>ATK <span className="text-slate-300">{enemyInfo.stats.atk}</span></span>
           <span>DEF <span className="text-slate-300">{enemyInfo.stats.def}</span></span>
@@ -1003,23 +956,33 @@ function ActiveTileInfoPanel({
         </div>
       )}
 
+      {enemyInfo?.template.trait && (
+        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-200">
+          {TRAIT_INFO[enemyInfo.template.trait][lang]}
+        </p>
+      )}
+
       {content?.type === 'treasure' && (
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
 
+      {__UI_NOVA__ && NOVA && content?.type === 'npcRescue' && !explored && (
+        <p className="text-[11px]">{isEn ? 'Defeat the predator to free its captive.' : 'Vença o predador para resgatar quem ele prendeu.'}</p>
+      )}
+
       {content?.type === 'market' && (
         <div className="text-[11px] text-indigo-400/80">
-          {isEn ? 'Walk here to enter the shop.' : 'Va ate aqui para entrar na loja.'}
+          {isEn ? 'Walk here to enter the shop.' : 'Vá até aqui para entrar na loja.'}
         </div>
       )}
       {content?.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>
@@ -1043,6 +1006,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
     content.type === 'monster'  ? (isEn ? 'Monster Lair' : 'Covil') :
     content.type === 'treasure' ? (isEn ? 'Treasure' : 'Tesouro') :
     content.type === 'blueTower'? (isEn ? 'Blue Tower' : 'Torre Azul') :
+    content.type === 'whiteTower' ? (isEn ? 'White Tower' : 'Torre Branca') :
                                    (isEn ? 'Explored' : 'Explorado')
 
   const headerColor =
@@ -1051,7 +1015,8 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
     content.type === 'redTower' || content.type === 'dungeonEvent' ? 'text-red-400' :
     content.type === 'monster'  ? 'text-red-400' :
     content.type === 'treasure' ? 'text-yellow-400' :
-    content.type === 'blueTower'? 'text-sky-400' : 'text-slate-400'
+    content.type === 'blueTower'? 'text-sky-400' :
+    content.type === 'whiteTower' ? 'text-slate-200' : 'text-slate-400'
 
   return (
     <div>
@@ -1070,7 +1035,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
 
       {content.type === 'monster' && (() => {
         const lvl      = content.monsterLevel ?? level
-        const template = FOREST_MONSTER_MAP.get(content.monsterType ?? '') ?? FOREST_MONSTERS[0]
+        const template = MONSTER_MAP.get(content.monsterType ?? '') ?? MONSTERS[0]
         const g        = estimateMonster(template, lvl, (content.monsterRarity ?? 'normal') as MonsterRarity, tilesPlaced)
         return (
           <div className="flex gap-4 text-[11px] text-slate-400">
@@ -1087,7 +1052,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
@@ -1112,7 +1077,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
       )}
       {content.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>

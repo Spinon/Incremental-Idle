@@ -1,5 +1,6 @@
 import type { Spell } from '../types/spell'
-import { WORD_MAP } from './words'
+import { indexContent } from '../core/content.ts'
+import { WORD_MAP } from './words.ts'
 
 // ─── Element / form icons (keyed by spell ID) ─────────────────────────────────
 export const SPELL_ICONS: Record<string, string> = {
@@ -1180,7 +1181,7 @@ for (const spell of ALL_SPELLS) {
   spell.name = arcaneSpellName(spell.word1Id, spell.word2Id)
 }
 
-export const SPELL_MAP = new Map(ALL_SPELLS.map(s => [s.id, s]))
+export const SPELL_MAP = indexContent(ALL_SPELLS)
 
 // ─── Per-word icons (used as icon fallback for generated spells) ──────────────
 export const WORD_ICONS: Record<string, string> = {

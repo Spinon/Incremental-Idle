@@ -1,0 +1,127 @@
+.ac-panel {
+  container: achievements / inline-size;
+  padding: 14px clamp(9px, 2%, 18px);
+  border: 1px solid var(--ii-line);
+  border-radius: 8px;
+  color: var(--ii-text);
+  background: var(--ii-panel);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+
+  svg { flex: none }
+  header, .ac-row, .ac-progress div, .ac-switch, .ac-filters, button, .ac-price,
+  .ac-lock, .ac-reward, .ac-balance strong, .ac-stats div, .ac-secret {
+    display: flex; align-items: center; gap: 9px;
+  }
+  header { justify-content: space-between; margin-bottom: 15px }
+  header > .ac-row { flex: 1; max-width: 340px; color: var(--ii-gold) }
+  h2 { font: 800 21px/1.4 var(--ii-heading); color: var(--ii-text) }
+  h3 { font-size: 16px; font-weight: 800; line-height: 1.25 }
+  .ac-balance { text-align: right }
+  .ac-balance strong { justify-content: end; color: var(--ii-gold); font-size: 17px; gap: 5px }
+  small, p { color: var(--ii-muted) }
+  small, b { font-size: 12px; font-weight: 700 }
+  b { white-space: nowrap }
+  button, select {
+    background: var(--ii-surface); color: var(--ii-text); border: 1px solid var(--ii-line);
+    font-weight: 700; border-radius: 6px; min-height: 40px; padding: 5px 10px;
+    justify-content: center; min-width: 0;
+  }
+  button:not(:disabled):hover, select:hover { border-color: var(--ii-gold) }
+  button:disabled { color: var(--ii-muted) }
+  button[aria-pressed=true], .ac-confirm {
+    color: #261c11; background: linear-gradient(#ffe4a5, #eabd69); border-color: #cd9f52;
+  }
+  .ac-switch {
+    gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--ii-line); padding-bottom: 12px;
+  }
+  .ac-switch button, dialog button { flex: 1 }
+  .ac-filters { margin-bottom: 12px }
+  select { cursor: pointer }
+  .ac-grid, .ac-stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 272px), 1fr)) }
+  article {
+    display: flex; flex-direction: column; gap: 10px;
+    border-radius: 7px; padding: 14px; border: 1px solid var(--ii-line);
+    background: linear-gradient(120deg, var(--ii-surface), var(--ii-panel));
+  }
+  article[data-done=true] {
+    border-color: color-mix(in srgb, var(--ii-gold) 65%, var(--ii-line));
+    background: linear-gradient(115deg, color-mix(in srgb, var(--ii-gold) 10%, var(--ii-panel)), var(--ii-panel));
+  }
+  article > button { margin-top: auto }
+  .ac-name { flex: 1; min-width: 0 }
+  .ac-price, .ac-reward { color: var(--ii-gold); gap: 4px; font-weight: 800 }
+  .ac-reward { font-size: 13px }
+  .ac-progress, .ac-lock { margin-top: auto }
+  .ac-progress div + div { margin-top: 4px }
+  .ac-progress small { max-width: 40% }
+  progress {
+    flex: 1; width: 0; min-width: 12px; height: 7px; background: var(--ii-line);
+    appearance: none; border: 0; border-radius: 4px; overflow: hidden; color: var(--ii-gold);
+  }
+  progress::-webkit-progress-bar { background: var(--ii-line) }
+  progress::-webkit-progress-value { background: currentColor }
+  progress::-moz-progress-bar { background: currentColor }
+  [data-done=true] progress { color: var(--ii-mint) }
+  .ac-badge {
+    position: relative; display: grid; place-items: center; flex: none;
+    width: 44px; height: 46px; border-radius: 6px 6px 46% 46%; border: 1px solid currentColor;
+    color: #ffab98; background: #332332; box-shadow: inset 0 0 0 3px #121928;
+  }
+  [data-category=exploration] { color: #85eac7; background: #16333b }
+  [data-category=party] { color: #a8cdff; background: #1e3251 }
+  [data-category=magic] { color: #d7b7ff; background: #312549 }
+  [data-category=treasure] { color: #ffcf78; background: #422f22 }
+  [data-category=tower] { color: #ff839e; background: #442032 }
+  .ac-badge svg + svg {
+    position: absolute; bottom: -1px; right: -3px; background: #79e3b4;
+    color: #112731; border-radius: 50%; stroke-width: 3px; padding: 1px;
+  }
+  .ac-secret, .ac-empty { justify-content: center; text-align: center; padding: 28px; color: var(--ii-muted) }
+  .ac-secret { background: transparent; border-style: dashed; font-weight: 700 }
+  .ac-stats { column-gap: 24px; row-gap: 0 }
+  .ac-stats div { justify-content: space-between; padding: 12px 2px; border-bottom: 1px solid var(--ii-line) }
+  dd { color: var(--ii-gold); font-weight: 800 }
+  .ac-shop { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)) }
+  .ac-shop article, dialog { text-align: center }
+  .ac-shop article[data-done=true] button { color: var(--ii-mint) }
+  .ac-preview {
+    height: 144px; display: grid; place-items: end center; overflow: hidden;
+    background: linear-gradient(180deg, #172039, #384b63 89%, #182135 90%);
+    border: 1px solid var(--ii-line); border-radius: 5px;
+  }
+  dialog {
+    margin: auto; padding: 20px; width: min(360px, 94%); max-height: 95dvh;
+    border: 1px solid var(--ii-gold); border-radius: 8px; background: var(--ii-panel); color: var(--ii-text);
+  }
+  dialog::backdrop { background: #060914ba }
+  dialog h3 { font: 800 18px var(--ii-heading); margin: 12px 0 6px }
+  dialog p { margin-bottom: 18px }
+}
+@container achievements (max-width: 565px) {
+  .ac-panel {
+    h2 { font-size: 17px }
+    header > .ac-row { gap: 6px }
+    header > .ac-row > svg { width: 23px }
+    .ac-switch button { font-size: 12px; flex-direction: column; gap: 3px; padding: 6px 0 }
+    .ac-balance strong { font-size: 15px }
+    .ac-filters select { flex: 1; font-size: 13px; padding-inline: 5px }
+    .ac-filters select:first-child { flex: 1.5 }
+    .ac-shop { grid-template-columns: 1fr 1fr; gap: 6px }
+    .ac-shop article { padding: 7px }
+    .ac-shop button { gap: 4px; padding-inline: 2px; font-size: 13px }
+    .ac-switch button:first-child { flex: 1.45 }
+    .ac-switch button:nth-child(2) { flex: 1.2 }
+  }
+}
+@container achievements (max-width: 345px) {
+  .ac-panel {
+    header > .ac-row > svg { display: none }
+    h2 { font-size: 15px }
+    .ac-switch button { font-size: 11px }
+    .ac-filters select { font-size: 12px }
+    .ac-shop button { font-size: 12px }
+  }
+}

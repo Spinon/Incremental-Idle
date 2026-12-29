@@ -1,0 +1,72 @@
+/* The party around the campfire. Shares the buttons of the grimoire. */
+.np { isolation: isolate }
+.np-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
+.np-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.np section > h3 { margin: 0 0 6px }
+.np h3 small { font-size: inherit; opacity: .7 }
+.np :is(b, .np-row small, .np-line span) { display: block }
+.np :is(ol, dl, dd) { margin: 0; padding: 0; list-style: none }
+.np b { font-size: 22px; line-height: 1.1 }
+.np small { font-size: 18px; line-height: 1.15; color: var(--ii-muted) }
+.np .np-portrait { width: 64px; height: 64px; overflow: hidden }
+.np-portrait > .nv-person { margin: -8px 0 0 -30px }
+
+.np-rescued { padding: 12px 14px; box-shadow: inset 0 0 0 4px var(--ii-gold) }
+.np-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 0 }
+.np-row + .np-row { border-top: 3px solid var(--ii-line) }
+.np-answer { display: grid; grid-auto-flow: column; gap: 8px }
+.np-bonus { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; font: 20px/1.2 var(--nv-pixel) }
+.np-bonus b { font-size: 20px; color: var(--ii-muted) }
+
+.np-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center }
+.np-slots article { position: relative; display: grid; align-content: end; border-top: 5px solid var(--r); background: linear-gradient(#0000 40%, #1a0f0c2e) }
+.np-slots article[data-picked=true] { background: var(--ii-surface) }
+.np-slots article[data-target=true] { outline: 4px solid var(--ii-gold); outline-offset: -1px; animation: nv-target .6s steps(2) infinite alternate }
+.np-face { display: grid; justify-items: center; overflow: hidden; padding: 4px 0 6px }
+.np-face .nv-person { margin: 0 -20px }
+.np-face:focus-visible, .np :is(.np-pick, .np-more button, .np-modes button):focus-visible { outline: 3px solid var(--ii-gold); outline-offset: -3px }
+.np-open { display: grid; place-items: center; width: 72px; height: 72px; margin: 34px 0 22px; box-shadow: inset 0 0 0 4px var(--ii-line) }
+.np-open::after { content: '+'; font: 40px/1 var(--nv-pixel); color: var(--ii-muted) }
+.np-more { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; pointer-events: none }
+.np-more button { min-width: 40px; min-height: 40px; padding: 0 8px; pointer-events: auto; font-size: 18px; line-height: 1; color: var(--ii-muted) }
+.np-more button:hover { color: var(--ii-text) }
+.np-more [data-remove] { font-size: 28px }
+.np-modes { display: grid; grid-template-columns: 1fr 1fr }
+.np-modes button { min-width: 0; height: 44px; font-size: 18px; line-height: 1; color: var(--ii-muted); border-bottom: 4px solid var(--ii-line) }
+.np-modes button[aria-pressed=true] { color: var(--ii-text); border-color: var(--ii-gold) }
+.np-fire { position: relative; width: 144px; height: 120px; margin: 0 auto -4px; background: url(art/fogueira.png) 0 0 / 100% 100%; image-rendering: pixelated }
+.np-fire::before { content: ''; position: absolute; inset: -120px -160px -30px; z-index: -1; background: radial-gradient(closest-side, #ff9a3c4d, #ff9a3c00); animation: np-glow 1.2s steps(3) infinite alternate }
+@keyframes np-glow { to { opacity: .7 } }
+.np-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font: 20px/1.15 var(--nv-pixel) }
+
+.np-row:has(.np-pick) { grid-template-columns: minmax(0, 1fr) auto }
+.np-row[data-picked=true] { padding-left: 12px; box-shadow: inset 6px 0 0 var(--ii-gold) }
+.np-pick { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; text-align: left }
+.np small[data-gain] { color: var(--ii-text) }
+.np-reserve { min-height: 90px }
+.np-line { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 0; border-bottom: 3px solid var(--ii-line) }
+.np-line > i { width: 14px; height: 14px; background: var(--r); box-shadow: 0 0 0 2px var(--nv-ink) }
+.np-line b { font-size: 21px }
+.np-line span { color: var(--ii-muted) }
+.np ol + .ng-button { margin-top: 10px }
+.np .np-record { display: flex; flex-wrap: wrap; gap: 0 14px; font: 19px/1.2 var(--nv-pixel) }
+.np-soon { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 24px; color: var(--ii-muted) }
+.np-soon input { width: 100%; height: 44px; margin-top: 8px; padding: 0 14px; border: 0; border-radius: 0; font: 20px/1 var(--nv-text); background: var(--ii-surface); opacity: .7 }
+
+.np-who { display: grid; grid-template-columns: 128px 1fr; gap: 12px; align-items: center }
+.np-who b { font-size: 26px }
+.np dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 24px }
+.np dl > div { display: flex; justify-content: space-between; font: 21px/1.3 var(--nv-pixel); border-bottom: 2px solid var(--ii-line) }
+.np :is(dt, .np-soft) { color: var(--ii-muted) }
+.np-soft { margin-top: 8px }
+.np-spell { grid-template-columns: 64px minmax(0, 1fr) }
+
+@container party-view (max-width: 480px) {
+  .np-face .nv-person { margin-top: 22px }
+  .np-modes { grid-template-columns: auto auto }
+  .np-modes button { padding: 0 1px; font-size: 16px }
+  .np-fire::before { inset: -90px -80px -20px }
+  .np-rescued .np-row { grid-template-columns: 64px minmax(0, 1fr) }
+  .np-answer { grid-column: 1 / -1; grid-template-columns: 1fr 1fr }
+}
+@media (prefers-reduced-motion: reduce) { .np-fire::before, .np-slots article { animation: none !important } }

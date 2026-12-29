@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { useNotifStore, type GameNotif } from '../store/notifStore'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useSettingsStore } from '../store/settingsStore'
@@ -122,8 +123,8 @@ function ToastCard({ notif }: ToastCardProps) {
   return (
     <div
       onClick={handleCardClick}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') handleMouseEnter() }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') handleMouseLeave() }}
       className={cn(
         'relative w-72 rounded-2xl border-2 shadow-xl cursor-pointer select-none overflow-hidden',
         'bg-white dark:bg-slate-900',
@@ -151,7 +152,7 @@ function ToastCard({ notif }: ToastCardProps) {
       </div>
 
       {/* Content */}
-      <div className="px-3.5 pt-4 pb-3">
+      <div className="ii-notice-content px-3.5 pt-4 pb-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex-1 min-w-0">
             <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest leading-none mb-1">
@@ -163,16 +164,17 @@ function ToastCard({ notif }: ToastCardProps) {
           </div>
           <button
             onClick={(e) => { e.stopPropagation(); close() }}
-            className="mt-0.5 shrink-0 text-slate-300 dark:text-slate-600 hover:text-slate-500 dark:hover:text-slate-400 transition-colors text-lg leading-none"
+            className="ii-notice-close inline-grid size-8 place-items-center shrink-0 -mt-2 -mr-2 text-slate-600 dark:text-slate-300"
+            aria-label={isEn ? 'Dismiss notification' : 'Fechar notificação'}
             title={isEn ? 'Dismiss' : 'Ignorar'}
           >
-            ×
+            <X aria-hidden size={17} />
           </button>
         </div>
 
         {/* Action buttons */}
         {notif.actions.length > 0 && (
-          <div className="mt-2.5 flex gap-1.5 flex-wrap">
+          <div className="ii-notice-actions mt-2.5 flex gap-1.5 flex-wrap">
             {notif.actions.map((action, i) => (
               <button
                 key={i}
@@ -211,7 +213,7 @@ export default function NotifToast() {
   const current = queue[0]
 
   return (
-    <div className="fixed bottom-5 right-5 z-[60] flex flex-col-reverse gap-2 pointer-events-none">
+    <div className="ii-notifications fixed right-5 flex flex-col-reverse gap-2 pointer-events-none">
       <div className="pointer-events-auto">
         <ToastCard key={current.id} notif={current} />
       </div>

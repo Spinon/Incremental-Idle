@@ -60,35 +60,6 @@ export function TileMarketIcon({ size = 24, className }: IconProps) {
   )
 }
 
-/** Marcador do jogador — losango dourado com dois anéis */
-export function PlayerMarker({ size = 24 }: { size?: number }) {
-  const half = size / 2
-  const ring1 = half * 0.9
-  const ring2 = half * 0.68
-  const outer = half * 0.52
-  const inner = half * 0.34
-  const shine = half * 0.12
-
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} xmlns="http://www.w3.org/2000/svg" aria-label="Jogador">
-      {/* anéis */}
-      <circle cx={half} cy={half} r={ring1} fill="none" stroke="#c9a227" strokeWidth="1.5" opacity="0.3" />
-      <circle cx={half} cy={half} r={ring2} fill="none" stroke="#c9a227" strokeWidth="1.5" opacity="0.6" />
-      {/* losango */}
-      <polygon
-        points={`${half},${half - outer} ${half + outer},${half} ${half},${half + outer} ${half - outer},${half}`}
-        fill="#c9a227"
-      />
-      <polygon
-        points={`${half},${half - inner} ${half + inner},${half} ${half},${half + inner} ${half - inner},${half}`}
-        fill="#f0d060"
-      />
-      {/* brilho */}
-      <circle cx={half - shine} cy={half - shine} r={shine} fill="#fff8d0" opacity="0.8" />
-    </svg>
-  )
-}
-
 export function QuestIcon({ size = 24, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">

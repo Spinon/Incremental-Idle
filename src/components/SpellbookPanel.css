@@ -1,0 +1,307 @@
+.ii-spellbook {
+  container: spellbook / inline-size;
+  --sb-mint: #006858;
+  --sb-blue: #006689;
+  --sb-danger: #a22a1d;
+  --sb-base: var(--ii-panel);
+  --sb-edge: color-mix(in srgb, var(--ii-line), var(--ii-gold) 48%);
+  --sb-pad: 9px;
+  min-width: 0;
+  border: 1px solid var(--ii-line);
+  border-radius: 8px;
+  background: var(--ii-panel);
+  color: var(--ii-text);
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+
+  .dark & {
+    --sb-mint: #57e7ba;
+    --sb-blue: #70dfff;
+    --sb-danger: #ff998f;
+    --sb-base: #101828;
+  }
+
+  & button:not(:disabled) { cursor: pointer }
+  & button:disabled { cursor: default }
+  & button:not(:disabled):hover { border-color: var(--ii-gold); filter: brightness(1.08) }
+  & :is(button, input, select):focus-visible { outline: 2px solid var(--sb-blue); outline-offset: -2px }
+  & :is(.sb-tabs, .sb-resources, .sb-combo, .sb-catalog, .sb-spells) small {
+    display: block; font-size: 11px; font-weight: 750; color: var(--ii-muted);
+  }
+  & :is(.sb-combo, .sb-bar) h2 {
+    display: flex; align-items: center; justify-content: space-between;
+    color: var(--ii-gold); font: 900 17px var(--ii-heading);
+  }
+  & .sb-tabs {
+    display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); background: var(--sb-base);
+    border-radius: 8px 8px 0 0; border-bottom: 1px solid var(--ii-line);
+  }
+  & .sb-tabs button {
+    min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 4px;
+    color: var(--ii-muted); font-size: 12px; font-weight: 900;
+  }
+  & .sb-tabs button[aria-pressed=true] {
+    color: var(--ii-gold); box-shadow: inset 0 -2px;
+    background: linear-gradient(transparent, color-mix(in srgb, currentColor 10%, transparent));
+  }
+  & .sb-tabs b { background: var(--ii-surface); padding: 1px 3px; border-radius: 4px; font-size: 11px }
+  & .sb-tabs svg, & .sb-resources > [role=img]:nth-of-type(2) { display: none !important }
+  & .sb-resources {
+    display: flex; gap: 6px; align-items: center; padding: 6px var(--sb-pad);
+    border-bottom: 1px solid var(--ii-line);
+  }
+  & .sb-resources > div { flex: 1; min-width: 0; overflow-wrap: anywhere }
+  & .sb-resources strong { font-size: 16px; font-weight: 1000 }
+  & .sb-resources b { font-size: 11px; color: var(--sb-mint) }
+  & .sb-resources button {
+    border: 1px solid var(--sb-edge); background: var(--ii-surface); color: var(--ii-gold);
+    border-radius: 6px; min-height: 38px; padding: 2px 10px; font-size: 12px; font-weight: 950;
+    max-width: 50%;
+  }
+  & .sb-resources button:disabled { border-color: var(--ii-line); color: var(--ii-muted) }
+  & .sb-resources button > span, & .sb-actions :is(strong,b), & .sb-bar h2 span,
+  & .sb-slots button > span:not(.sb-spell-icon), & .sb-stats span, & .sb-gold {
+    display: flex; align-items: center; gap: 4px;
+  }
+  & .sb-resources button > span { justify-content: center; flex-wrap: wrap }
+  & .sb-guarantee { padding: 4px 10px; color: var(--sb-mint); font-size: 12px }
+  & .sb-workspace { display: grid; grid-template-columns: minmax(0,1fr) }
+  & .sb-catalog {
+    display: flex; flex-direction: column; padding: 6px var(--sb-pad) 4px; min-width: 0;
+    height: clamp(164px, calc(100dvh - 590px), 330px);
+  }
+  & .sb-jumps { display: grid; grid-template-columns: 1fr 1.2fr 1.2fr; gap: 4px }
+  & .sb-jumps button, & .sb-word, & .sb-pair button, & .sb-slots button {
+    background: var(--ii-surface); border: 1px solid var(--ii-line); border-radius: 6px;
+  }
+  & .sb-jumps button { min-height: 35px; font-size: 11px; font-weight: 900 }
+  & .sb-jumps button:disabled { color: var(--ii-muted) }
+  & .sb-jumps [aria-current], & .sb-word[aria-pressed=true], & .sb-slots [data-assigning=true] {
+    border-color: var(--sb-edge); box-shadow: inset 0 -1px var(--sb-edge);
+  }
+  & .sb-jumps b, & .sb-scroll h3 { color: var(--sb-mint) }
+  & .sb-jumps button:nth-child(2) b, & .sb-scroll section:nth-child(2) :is(h3,button) { color: var(--sb-blue) }
+  & .sb-jumps button:last-child b, & .sb-scroll section:last-child :is(h3,button) { color: var(--ii-muted) }
+  & .sb-scroll {
+    position: relative; overflow-y: auto; margin-top: 4px; flex: 1; padding-right: 6px;
+    scrollbar-width: thin; scrollbar-color: var(--sb-edge) var(--ii-line); scrollbar-gutter: stable;
+  }
+  & .sb-scroll section { outline: none; padding-block: 6px }
+  & .sb-scroll section:focus-visible h3 { text-decoration: underline }
+  & .sb-scroll h3 {
+    display: flex; gap: 7px; align-items: center; margin-bottom: 6px;
+    font-size: 11px; font-weight: 950; text-transform: uppercase;
+  }
+  & .sb-scroll h3::after { content: ''; height: 1px; flex: 1; background: var(--ii-line) }
+  & .sb-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px }
+  & .sb-word, & .sb-pair button {
+    position: relative; display: flex; align-items: center; gap: 7px; text-align: left;
+    min-height: 50px; padding: 6px 8px; font-weight: 900; overflow-wrap: anywhere;
+  }
+  & .sb-word > :first-child, & .sb-pair button > :first-child { flex-shrink: 0 }
+  & .sb-word:disabled { background: var(--sb-base); border-style: dashed }
+  & .sb-word[aria-pressed=true] { background: color-mix(in srgb, var(--ii-gold) 7%, var(--sb-base)); color: var(--ii-gold) }
+  & .sb-word[data-recent] { outline: 2px solid var(--sb-blue); outline-offset: -2px }
+  & .sb-word :is(i,b) { margin-left: auto; font-size: 10px; font-style: normal }
+  & .sb-word b {
+    flex: none; display: grid; place-items: center; width: 18px; height: 18px;
+    background: #ffda8d; color: #261805; border-radius: 50%;
+  }
+  & .sb-progress { position: absolute; inset: auto 7px 3px; height: 2px; background: var(--ii-line) }
+  & .sb-progress span { display: block; height: 100%; background: var(--sb-blue) }
+
+  & .sb-form {
+    display: grid; place-items: center; width: 19px; height: 19px; margin: 3.5px;
+    transform: rotate(45deg); color: #92f3ff; border: 1px solid #a8cfee;
+    box-shadow: 1px 1px 3px #03071e; background: linear-gradient(140deg,#3c5994,#111633 60%);
+  }
+  & .sb-form svg { transform: rotate(-45deg) }
+  & .sb-combo {
+    display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px var(--sb-pad) 9px;
+    background: var(--sb-base); border-top: 1px solid var(--ii-line); border-radius: 0 0 8px 8px;
+  }
+  & .sb-combo h2 { display: none }
+  & .sb-combo h2 small, & .sb-bar h2 span { font: 850 13px 'Nunito Sans Variable', sans-serif }
+  & .sb-pair { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 5px; align-items: center }
+  & .sb-pair > svg { grid-area: 1 / 2; color: var(--ii-gold) }
+  & .sb-pair button { min-height: 42px; padding: 5px 7px; background: var(--ii-panel) }
+  & .sb-pair button:disabled { color: var(--ii-muted); border-style: dashed; justify-content: center }
+  & .sb-pair small, & .sb-stats small { text-transform: uppercase; font-size: 10px }
+  & .sb-pair button > svg:last-child { margin-left: auto; color: var(--ii-muted); flex: none }
+  & .sb-result { flex: 1; display: flex; flex-direction: column; gap: 6px }
+  & .sb-scene {
+    display: flex; flex: 1; align-items: center; gap: 12px; min-height: 90px; padding: 8px;
+    background: linear-gradient(#112038be, #090d1cf5), url('../assets/backgrounds/forest/background.png') center / cover;
+    color: #f6f7ff; border-radius: 7px; border: 1px solid #524d50; overflow-wrap: anywhere;
+    font-size: 12px; text-shadow: 0 1px 2px #020617;
+  }
+  & .sb-scene strong { color: #ffda91; font: 900 16px var(--ii-heading) }
+  & .sb-scene small { color: #d5ddf2 }
+  & .sb-scene p { margin-top: 3px }
+  & .sb-seal {
+    flex: none; position: relative; display: grid; place-items: center; width: 58px; aspect-ratio: 1;
+    border-radius: 50%; border: 1px dashed #f5bf6073; color: #ffdc94;
+    background: radial-gradient(#e8b56222, transparent);
+  }
+  & .sb-seal::before, & .sb-seal::after {
+    content: ''; position: absolute; width: 68%; height: 68%; border: 1px solid #f5bf604d; transform: rotate(22.5deg);
+  }
+  & .sb-seal::after { transform: rotate(-22.5deg) }
+  & .sb-seal > svg { width: 55%; height: 55%; stroke-width: 1.5 }
+  & .sb-seal b {
+    position: absolute; bottom: 6%; right: 10%; border: 1px solid #d5ae72;
+    background: #131f36; border-radius: 50%; width: 1.3em; text-align: center;
+  }
+  & .sb-seal .sb-spell-icon { z-index: 1; width: 76% }
+  & .sb-actions {
+    display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4px;
+    border-top: 1px solid var(--ii-line); padding-top: 6px;
+  }
+  & .sb-actions b, & .sb-assigned { color: var(--sb-mint) }
+  & .sb-gold {
+    justify-content: center; min-height: 40px; padding: 4px 8px; font-weight: 950;
+    color: #271706; background: linear-gradient(#ffe8a9, #e6b359); border: 1px solid #b38644; border-radius: 6px;
+  }
+  & .sb-gold:disabled { background: var(--ii-surface); color: var(--ii-muted); border-color: var(--ii-line) }
+  & .sb-actions small.sb-short, & .sb-slots span.sb-short { color: var(--sb-danger) }
+  & .sb-details { color: var(--ii-muted); font-size: 12px; overflow-wrap: anywhere }
+  & .sb-details strong { color: var(--ii-text) }
+  & .sb-stats > div { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 3px; font-size: 12px }
+  & .sb-stats span { gap: 3px }
+  & .sb-stats svg { color: #61bfff }
+  & .sb-stats span:last-child svg { color: #dca742 }
+
+  & .sb-spells { padding: 0 var(--sb-pad) 12px }
+  & .sb-bar {
+    position: sticky; top: 0; z-index: 3; background: var(--ii-panel);
+    padding-block: 9px;
+  }
+  .ii-main & .sb-bar { top: var(--ii-header-height, 0px) }
+  & .sb-bar h2 span { color: var(--ii-text) }
+  & .sb-slots { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; margin-top: 8px }
+  & .sb-slots button {
+    position: relative; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  & .sb-slots [data-empty=true] { border-style: dashed; color: var(--ii-muted); background: transparent }
+  & .sb-slots button:last-child { color: var(--ii-gold); border-color: transparent; background: transparent }
+  & .sb-slots .sb-spell-icon { width: 26px }
+  & .sb-slots button > span:not(.sb-spell-icon) { font-size: 11px; gap: 1px }
+  & .sb-slots b {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    border-radius: inherit; background: #080e1cbf; color: white;
+  }
+  & .sb-slots small {
+    position: absolute; right: -2px; top: -3px; padding: 0 2px; border-radius: 4px; background: #005844;
+    color: white; border: 1px solid #43ffd0; font-size: 10px;
+  }
+  & .sb-auto {
+    position: absolute; top: 100%; right: 0; width: min(100%,320px); padding: 10px;
+    max-height: calc(var(--sb-space) - 6px);
+    overflow-y: auto; background: var(--ii-panel); border: 1px solid var(--ii-line); border-radius: 6px;
+    box-shadow: 0 4px 18px #0004;
+  }
+  & .sb-bar[data-inline-auto] { position: static }
+  & .sb-bar[data-inline-auto] .sb-auto { position: static; max-height: none; margin: 6px 0 0 auto }
+  & .sb-auto:focus-visible { outline: 2px solid var(--sb-blue); outline-offset: -2px }
+  & .sb-auto .sb-spell-icon { flex: none; width: 20px }
+  & .sb-auto :is(button,select) { min-height: 32px }
+  & .sb-filters {
+    display: grid; grid-template-columns: minmax(0,1fr) 74px 84px; gap: 4px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--ii-line);
+  }
+  & .sb-filters :is(input,select) {
+    min-width: 0; padding: 3px; font-size: 11px; min-height: 38px;
+    background: var(--sb-base); color: var(--ii-text); border: 1px solid var(--ii-line); border-radius: 5px;
+  }
+  & .sb-filters button { grid-column: 1/-1; display: flex; align-items: center; gap: 6px; min-height: 32px }
+  & .sb-entry {
+    display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+    gap: 5px 10px; padding-block: 10px; border-bottom: 1px solid var(--ii-line);
+  }
+  & .sb-entry .sb-details { grid-column: 1/-1 }
+  & .sb-entry button { min-height: 40px; font-size: 12px }
+  & .sb-assigned span { white-space: nowrap }
+  & .sb-assigned { max-width: 96px }
+  & .sb-entry .sb-stats strong { font-size: 14px; overflow-wrap: anywhere }
+
+  @container spellbook (max-width: 338px) {
+    & .sb-tabs button { font-size: 11px; gap: 1px }
+    & .sb-tabs b, & .sb-jumps button, & .sb-word small, & .sb-pair small { font-size: 10px }
+    & .sb-resources > [role=img] { display: none !important }
+    & .sb-word, & .sb-pair button { gap: 4px; padding: 5px 4px; font-size: 12px }
+    & .sb-word :is(i,b) { font-size: 9px }
+    & .sb-word b { width: 14px; height: 14px }
+    & .sb-scene { padding: 6px; gap: 8px; font-size: 11px }
+    & .sb-seal { width: 46px }
+    & .sb-scene strong { font-size: 14px }
+    & .sb-slots { gap: 3px }
+  }
+  @container spellbook (min-width: 530px) {
+    & .sb-tabs button { font-size: 14px; gap: 7px; min-height: 45px }
+    & .sb-tabs svg, & .sb-resources > [role=img]:nth-of-type(2) { display: inline-block !important }
+    & .sb-resources { padding: 9px 14px }
+    & .sb-resources strong { font-size: 19px }
+    & .sb-workspace { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr) }
+    & .sb-catalog { contain: size; height: auto; min-height: clamp(320px, calc(100dvh - 277px), 680px); padding: 10px }
+    & .sb-combo {
+      border: none; border-left: 1px solid var(--ii-line); border-radius: 0 0 8px;
+      padding: 10px; gap: 10px;
+    }
+    & .sb-combo h2 { display: flex }
+    & .sb-scene { flex-direction: column; justify-content: center; text-align: center; padding: 12px }
+    & .sb-seal { width: 86px; font-size: 17px }
+    & .sb-scene strong { font-size: 19px }
+    & .sb-stats > div { gap: 12px }
+    & .sb-scene .sb-stats > div { justify-content: center }
+    & .sb-bar h2 { max-width: 560px }
+    & .sb-slots { grid-template-columns: repeat(7, minmax(0,72px)); gap: 8px }
+    & .sb-auto { left: min(240px, 100% - 320px) }
+    & .sb-filters { grid-template-columns: minmax(0,1fr) 120px 120px }
+    & .sb-filters :is(input,select) { font-size: 13px; padding: 6px }
+    & .sb-entry .sb-details { grid-column: 2/-1 }
+    & .sb-entry button { min-width: 92px }
+  }
+  @container spellbook (min-width: 530px) and (max-width: 659px) {
+    & .sb-jumps button, & .sb-word small { font-size: 10px }
+    & .sb-word, & .sb-pair button { font-size: 12px; gap: 4px; padding-inline: 4px }
+    & .sb-pair button > :first-child:not(svg) { display: none }
+    & .sb-actions { font-size: 12px }
+  }
+  @container spellbook (min-width: 760px) {
+    & .sb-catalog, & .sb-combo { padding: 15px }
+    & .sb-combo { gap: 12px }
+    & .sb-tabs button { min-height: 49px; font-size: 15px }
+    & .sb-resources { padding: 12px 18px; gap: 10px }
+    & .sb-word { font-size: 15px; gap: 12px; min-height: 57px; padding: 8px 12px }
+    & .sb-word small, & .sb-resources small { font-size: 12px }
+    & .sb-jumps button { min-height: 39px; font-size: 13px }
+    & .sb-pair button { min-height: 52px; font-size: 14px }
+    & .sb-scroll { padding-right: 12px }
+    & .sb-scroll h3 { margin-block: 5px 8px; font-size: 12px }
+    & .sb-seal { width: 120px; font-size: 21px }
+    & .sb-scene { font-size: 14px; gap: 20px; padding: 18px }
+    & .sb-scene strong { font-size: 22px }
+    & .sb-actions { padding-top: 10px; font-size: 14px }
+    & .sb-gold { min-height: 44px }
+  }
+  @media (max-height: 500px) {
+    @container spellbook (min-width: 530px) {
+      & .sb-tabs button { min-height: 32px; font-size: 12px }
+      & .sb-resources { padding: 3px 7px }
+      & .sb-resources button { min-height: 32px; display: flex; align-items: center; gap: 6px }
+      & .sb-resources strong { font-size: 14px }
+      & .sb-catalog { min-height: 182px; padding: 4px }
+      & .sb-combo { padding: 5px; gap: 5px }
+      & .sb-combo h2 { display: none }
+      & .sb-scene { flex-direction: row; gap: 7px; min-height: 70px; padding: 5px; font-size: 11px; text-align: left }
+      & .sb-seal { width: 48px }
+      & .sb-scene strong { font-size: 14px }
+      & .sb-jumps button, & .sb-gold { min-height: 32px }
+      & .sb-word, & .sb-pair button { min-height: 39px; padding-block: 3px }
+    }
+    & .sb-bar { position: static }
+    & .sb-auto { position: static; max-height: none; margin: 6px 0 0 auto }
+  }
+}
