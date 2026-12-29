@@ -1,4 +1,4 @@
-import { segmentDuration } from './clock.ts'
+import { segmentDuration, VICTORY_MS } from './clock.ts'
 
 type Swing = Parameters<typeof segmentDuration>[0]
 export interface Timeline {
@@ -18,7 +18,7 @@ export function syncStage(clock: Timeline, battle: Swing) {
   const stage = battle.phase + (battle.hitLanded ? ':hit' : '')
   if (clock.stage === stage) return
   clock.stage = stage
-  clock.remaining = battle.phase === 'over' ? 1800 : segmentDuration(battle)
+  clock.remaining = battle.phase === 'over' ? VICTORY_MS : segmentDuration(battle)
 }
 
 // Several contacts can fit in one world tick at high speed. Keep the unused

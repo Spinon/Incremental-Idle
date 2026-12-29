@@ -85,7 +85,7 @@
   font: 400 clamp(56px, 7vw, 104px)/.8 var(--ii-heading); text-align: center; text-transform: none; color: #ffe9a8; text-shadow: 4px 0 var(--nv-ink), -4px 0 var(--nv-ink), 0 4px var(--nv-ink), 0 -4px var(--nv-ink), 0 9px var(--nv-ink);
 }
 .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::after, .nova .ii-auth::after, .nova body:has(> div > main[lang])::after {
-  content: ''; position: fixed; left: 21%; bottom: calc(35px * var(--e)); width: 384px; height: 384px; margin-left: -192px; background: url(art/heroi.png) 0 0 / 100%; image-rendering: pixelated; pointer-events: none;
+  content: ''; position: fixed; left: 21%; bottom: calc(35px * var(--e)); width: 384px; height: 384px; margin-left: -192px; background: url(../assets/hero/batedora/guard.webp) 0 0 / 100% no-repeat; pointer-events: none;
 }
 
 /* The login keeps its own markup */

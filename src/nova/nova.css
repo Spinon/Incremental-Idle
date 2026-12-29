@@ -36,6 +36,7 @@
 
 /* ---------- Scenery ---------- */
 .nv-scenery {
+  --walked: 0px;
   --size: calc(256px * var(--scenery)) calc(256px * var(--scenery));
   position: absolute; inset: 0; image-rendering: pixelated;
   background: var(--nv-front) calc(50% - var(--walked)) 100% / var(--size) repeat-x;
@@ -48,7 +49,6 @@
     var(--nv-back) calc(50% - var(--walked) * .25) 100% / var(--size) repeat-x,
     var(--nv-heaven) 50% 100% / var(--size) repeat-x;
 }
-.nv-scenery[data-walking=true] { transition: background-position var(--walk-ms) linear }
 .nv-motes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated }
 [data-ui-biome] .nv-stage[data-dungeon=true] .nv-scenery { --size: calc(256px * var(--scenery)) calc(256px * var(--scenery)); background: url(./art/masmorra.png) calc(50% - var(--walked)) 100% / var(--size) repeat-x }
 .nv-room { position: absolute; inset: 0 }
@@ -115,8 +115,6 @@
 .nv-hero { left: calc(180px * var(--unit)) }
 .nv-enemy { left: calc(392px * var(--unit)) }
 .nv-enemy[data-gone=true] { opacity: 0; pointer-events: none }
-.nv-hero[data-walking=true] .ii-unit { animation: nv-step calc(var(--walk-ms) / 6) steps(2) infinite !important }
-@keyframes nv-step { 50% { margin-bottom: 7px } }
 .nv-above { position: absolute; z-index: 3; left: 50%; bottom: calc(118px * var(--unit)); width: max-content; max-width: calc(170px * max(1, var(--unit))); translate: -50% 0; display: grid; gap: 5px; justify-items: center }
 .nv-above .ii-effects { position: static; width: auto; flex-wrap: wrap; justify-content: center; overflow: visible }
 .nv-above .ii-effects > span { min-height: 26px; padding: 0 7px; border-radius: 0; font: 17px/1 var(--nv-pixel); background: #1a0f0ce6; text-shadow: none }
@@ -147,6 +145,8 @@
 .nv-ground .ii-enemy-float { left: calc(452px * var(--unit)); right: auto }
 .nv-result { position: absolute; z-index: 4; left: calc(345px * var(--unit)); bottom: calc(80px * var(--unit)); translate: -50% 0; text-align: center; pointer-events: none }
 .nv-result strong { font: 400 clamp(40px, calc(56px * var(--unit)), 76px)/1 var(--ii-heading); color: #ffe08a }
+.nv-result[data-winner=player] { left: calc(307px * var(--unit)); bottom: calc(151px * var(--unit)) }
+.nv-result[data-winner=player] strong { font-size: clamp(23px, calc(37px * var(--unit)), 62px) }
 .nv-result[data-winner=enemy] strong { color: #ff8a7a }
 .nv-result > i { display: block; height: 8px; padding: 2px; background: var(--nv-ink) }
 .nv-result b { display: block; height: 100%; background: var(--nv-paper) }
@@ -177,8 +177,8 @@
 .nv-icon { display: block; flex: none; --t: 2; width: calc(24px * var(--t)); height: calc(24px * var(--t)); background: url(art/icones.png) calc(var(--i) * -24px * var(--t)) 0 / auto 100%; image-rendering: pixelated }
 .nv-face {
   --d: 48px; display: block; flex: none; width: var(--d); height: var(--d); border-radius: 50%; border: 3px solid var(--nv-ink);
-  background: url(../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png) calc(var(--d) * -1.13) calc(var(--d) * -.38) / calc(var(--d) * 32) auto no-repeat var(--nv-button);
-  image-rendering: pixelated; filter: var(--ii-hero-dye);
+  background: url(../assets/hero/batedora/face.webp) center / cover no-repeat var(--nv-button);
+  filter: var(--ii-hero-dye);
 }
 .nv-post button { text-shadow: inherit; position: relative; height: 88px; margin-right: -10px; padding-right: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #fff3d6; font: 18px/1 var(--nv-pixel) }
 .nv-post button:hover > i { translate: 0 -4px }
@@ -422,7 +422,7 @@
   .nv-ground .anim-dmg-float { font-size: 30px }
   .nv-belt { grid-template-columns: 76px minmax(0, 1fr) auto; gap: 6px 12px; padding: 8px 10px 14px }
   .nv-portrait { width: 76px; height: 76px; margin: -14px 0 4px }
-  .nv-portrait .nv-face { --d: 76px; border-width: 4px }
+  .nv-portrait .nv-face { --d: 76px; border-width: 4px; background-position: center -5px; background-size: 94% }
   .nv-vitals { gap: 2px }
   .nv-vitals [data-kind=mana] > span { right: 40px }
   .nv-vitals .nv-bar small { font-size: 15px }
@@ -485,7 +485,7 @@
   .nv-plate { font-size: 18px; width: 110px }
   .nv-belt { grid-template-columns: 56px minmax(110px, 170px) minmax(0, 1fr) auto; gap: 0 10px; padding: 2px 10px 8px }
   .nv-portrait { width: 56px; height: 56px; margin-top: -8px }
-  .nv-portrait .nv-face { --d: 56px; border-width: 3px }
+  .nv-portrait .nv-face { --d: 56px; border-width: 3px; background-position: center -4px }
   .nv-portrait span, .nv-portrait b { font-size: 16px; line-height: 18px; padding: 0 4px }
   .nv-vitals { gap: 1px }
   .nv-vitals .nv-bar { height: 16px; font-size: 16px; line-height: 16px; padding: 2px }

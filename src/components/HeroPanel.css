@@ -111,7 +111,7 @@
     aspect-ratio: 1;
     border-radius: 6px;
     border: 1px solid #b39264;
-    background: url('../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png') 2.5% 17.6% / 2844.44% auto no-repeat,
+    background: url('../assets/hero/batedora/face.webp') center / cover no-repeat,
       linear-gradient(#30273c, #926f52);
     image-rendering: pixelated;
   }

@@ -1,7 +1,8 @@
 import type { Fight } from './combat.ts'
 
 export const ATTACK_MS = 2000
-const CONTACT_MS = ATTACK_MS * 0.4
+export const VICTORY_MS = 1800
+export const CONTACT_MS = ATTACK_MS * 0.4
 const IDLE_MS = 1600
 const COMBO_MS = 350
 

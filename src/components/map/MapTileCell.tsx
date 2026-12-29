@@ -1,4 +1,4 @@
-import heroMarker from '../../assets/hero/map-chibi.png'
+import heroMarker from '../../assets/hero/batedora/map.webp'
 import type { PlacedTile } from '../../types/map'
 import { estimateMonster } from '../../formulas/monsters'
 import { MONSTER_MAP, MONSTERS } from '../../data/monsters'

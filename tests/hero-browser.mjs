@@ -6,7 +6,7 @@ async function checkGround(page, mini = false) {
     const arena = document.querySelector(mini ? '.mini-arena' : '.ii-arena')
     const bounds = arena.getBoundingClientRect()
     const floor = bounds.top + arena.clientTop + arena.clientHeight * 220 / 256
-    const hero = arena.querySelector('[aria-label="Hero"] > span')
+    const hero = arena.querySelector('[aria-label="Hero"] > :first-child')
     const enemy = arena.querySelector(mini ? '.mini-enemy [aria-label] > :first-child'
       : '.ii-enemy .ii-unit [aria-label] > :first-child')
     const canvas = document.createElement('canvas')
@@ -15,12 +15,17 @@ async function checkGround(page, mini = false) {
     const errors = []
     for (const sprite of [hero, enemy]) {
       const style = getComputedStyle(sprite)
-      const image = new Image()
-      image.src = sprite.src || style.backgroundImage.slice(5, -2)
-      await image.decode()
-      const row = Math.round((image.height - 128) * parseFloat(style.backgroundPositionY) / 100)
       ctx.clearRect(0, 0, 128, 128)
-      ctx.drawImage(image, 0, row, 128, 128, 0, 0, 128, 128)
+      if (sprite instanceof HTMLCanvasElement && sprite.dataset.pose) {
+        ctx.drawImage(sprite, 0, 0, 128, 128)
+      } else {
+        const image = new Image()
+        image.src = sprite.src || style.backgroundImage.slice(5, -2)
+        await image.decode()
+        const cell = sprite === hero ? image.width : 128
+        const row = Math.round((image.height - cell) * parseFloat(style.backgroundPositionY) / 100)
+        ctx.drawImage(image, 0, row, cell, cell, 0, 0, 128, 128)
+      }
       const pixels = ctx.getImageData(0, 0, 128, 128).data
       const r = sprite.getBoundingClientRect()
       for (let y = 127; y >= 0; y--) {

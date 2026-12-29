@@ -1,3 +1,4 @@
+import type { HeroMotion } from '../components/icons/hero/batedora'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useBattleStore } from '../store/battleStore'
@@ -59,7 +60,14 @@ export function useBattleView() {
 
   const motion = useSyncExternalStore(subscribeMotion, allowMotion)
   const attacking = motion && store.speed > 0 && store.phase === 'attacking'
-  return { store, mana, derivedStats, items, spells, autoSlots, motion,
+  const sword = store.attacker === 'player'
+  const heroMotion: HeroMotion | undefined = motion && store.speed && !store.skipAnim ? {
+    speed: store.speed, encounter: store.encounterId,
+    action: attacking && sword ? (store.hitLanded ? 'recover' : 'swing')
+      : store.phase === 'over' && store.winner === 'player' ? (sword && store.hitLanded ? 'finish' : 'walk')
+      : 'idle',
+  } : undefined
+  return { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion,
     isPlayerAttacking: attacking && store.attacker === 'player',
     isEnemyAttacking: attacking && store.attacker === 'enemy' }
 }

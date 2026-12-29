@@ -87,7 +87,7 @@ const PARTY_SPRITE_SIZE = 68
 
 export default function BattleArena() {
   const compactHistory = useMediaQuery('(orientation: landscape) and (max-height: 550px) and (max-width: 1023px)')
-  const { store, mana, derivedStats, items, spells, autoSlots, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const biome      = useMapStore(s => s.biome)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
@@ -129,6 +129,7 @@ export default function BattleArena() {
   const partyFollowers = usePartyFollowers()
 
   const animationSpeed = Math.max(0.1, store.speed)
+  const lunging = isPlayerAttacking || heroMotion?.action === 'finish'
   const attackDur = `${ATTACK_MS / animationSpeed}ms`
   const hitDur    = `${(ATTACK_MS / animationSpeed) * 0.22}ms`
 
@@ -197,10 +198,10 @@ export default function BattleArena() {
           <HeroEffects store={store} isEn={isEn} />
           <div
             key={`player-${store.turn}`}
-            className={cn('ii-unit', isPlayerAttacking && 'anim-attack-right')}
-            style={isPlayerAttacking ? { animationDuration: attackDur } : undefined}
+            className={cn('ii-unit', lunging && 'anim-attack-right')}
+            style={lunging ? { animationDuration: attackDur } : undefined}
           >
-            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDur} attacking={isPlayerAttacking} attackDurationMs={ATTACK_MS / animationSpeed} />
+            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDur} heroMotion={heroMotion} />
           </div>
         </div>
 

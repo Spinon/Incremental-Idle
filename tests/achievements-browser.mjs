@@ -60,7 +60,7 @@ export async function testAchievements(page, url) {
   assert.match(await panel.innerText(), /Total ganho: 35/)
   await item('ember').click()
   const dyed = async selector => {
-    const sprite = page.locator(selector + ' [aria-label=Hero] > span').first()
+    const sprite = page.locator(selector + ' [aria-label=Hero] > :first-child').first()
     await sprite.waitFor({ state: 'attached' })
     assert.match(await sprite.evaluate(el => getComputedStyle(el).filter), /dye-ember/)
   }

@@ -1,5 +1,6 @@
 import { MONSTER_MAP } from '../data/monsters'
 import { cn } from '../lib/utils'
+import type { HeroMotion } from './icons/hero/batedora'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { useHeroStore } from '../store/heroStore'
 import SpriteSlot from './SpriteSlot'
@@ -18,15 +19,17 @@ interface Props {
   monsterRarity?: MonsterRarity
   enraged?: boolean
   monsterVariant?: 'golden' | 'predator' | 'boss'
+  heroMotion?: HeroMotion
+  onTravel?: (encounter: number, distance: number) => void
   attacking?: boolean
   attackDurationMs?: number
 }
 
 // ─── Player sprite — reads heroConfig from store ──────────────────────────────
 
-function HeroSvg({ attacking, attackDurationMs }: { attacking?: boolean; attackDurationMs?: number }) {
+function HeroSvg({ heroMotion, onTravel }: Pick<Props, 'heroMotion' | 'onTravel'>) {
   const config = useHeroStore(s => s.heroConfig)
-  return <HeroSprite config={config} size={72} attacking={attacking} attackDurationMs={attackDurationMs} />
+  return <HeroSprite config={config} size={72} motion={heroMotion} onTravel={onTravel} />
 }
 
 // ─── Emoji fallback ───────────────────────────────────────────────────────────
@@ -44,9 +47,9 @@ function EnemyEmoji({ emoji }: { emoji: string }) {
   )
 }
 
-export default function UnitSprite({ side, isHit, hitDuration, monsterType, monsterRarity, enraged, monsterVariant, attacking, attackDurationMs }: Props) {
+export default function UnitSprite({ side, isHit, hitDuration, monsterType, monsterRarity, enraged, monsterVariant, attacking, attackDurationMs, heroMotion, onTravel }: Props) {
   function renderSprite() {
-    if (side === 'player') return <HeroSvg attacking={attacking} attackDurationMs={attackDurationMs} />
+    if (side === 'player') return <HeroSvg heroMotion={heroMotion} onTravel={onTravel} />
 
     const template = monsterType ? MONSTER_MAP.get(monsterType) : null
     if (!template) return <MonsterSprite monsterId="goblin" size={MONSTER_SPRITE_SIZE} />

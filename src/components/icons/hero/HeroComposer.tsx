@@ -1,121 +1,98 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { HeroConfig } from '../../../types/hero'
 import { DEFAULT_HERO_CONFIG } from '../../../types/hero'
-import heroAttackSheet from '../../../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png'
+import { ATTACK_MS, CONTACT_MS, VICTORY_MS } from '../../../modules/fight/clock'
+import { useBattleStore } from '../../../store/battleStore'
+import { FRAME_SCALE, FRAME_SIZE, heroPose, sheets, type HeroMotion, type Sheet } from './batedora'
+import guard from '../../../assets/hero/batedora/guard.webp'
+import idle from '../../../assets/hero/batedora/idle.webp'
+import attack from '../../../assets/hero/batedora/attack.webp'
+import walk from '../../../assets/hero/batedora/walk.webp'
+import bridge from '../../../assets/hero/batedora/bridge.webp'
 
 export type { HeroConfig }
 export { DEFAULT_HERO_CONFIG }
 
-// Horizontal spritesheet: 12 frames of 128x128.
-// Frame 0 is the idle/standing pose; frames 1..11 are the attack swing.
-const FRAME_COUNT = 12
-const IDLE_FRAME = 0
-// Frame order played on attack. The idle frame is held one extra beat at the
-// start so the swing stays in sync with the forward lunge — the sprite is still
-// translating into position on the first beat, so the strike shouldn't fire yet.
-const ATTACK_SEQUENCE = [IDLE_FRAME, ...Array.from({ length: FRAME_COUNT }, (_, k) => k)]
-// The character sits inside a 128 frame with some empty margin; this zoom makes
-// the hero read at roughly the same on-screen size as the old cropped sprite
-// without clipping the raised sword on the attack frames (overflow stays visible).
-const FRAME_ZOOM = 1.9425
+const urls = { idle, attack, walk, bridge }
+const images: Partial<Record<Sheet, HTMLImageElement>> = {}
+function load(sheet: Sheet) {
+  const image = new Image()
+  image.src = urls[sheet]
+  images[sheet] = image
+}
 
 interface HeroSpriteProps {
   config?: HeroConfig
   size?: number
   className?: string
-  /** When true, plays the attack swing once, then holds until released. */
-  attacking?: boolean
-  /** Total attack window in ms — frames are spread across it. */
-  attackDurationMs?: number
+  motion?: HeroMotion
+  onTravel?: (encounter: number, distance: number) => void
 }
 
-export function HeroSprite({
-  config: _config = DEFAULT_HERO_CONFIG,
-  size = 40,
-  className,
-  attacking = false,
-  attackDurationMs,
-}: HeroSpriteProps) {
-  const [frame, setFrame] = useState(IDLE_FRAME)
-  const prevAttacking = useRef(false)
-  const timerRef = useRef<number | null>(null)
-  const delayRef = useRef<number | null>(null)
+export function HeroSprite({ size = 40, className, motion, onTravel }: HeroSpriteProps) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const { speed, encounter } = motion ?? {}
+  // The classic arena and the mini player have no scrolling scenery.
+  const action = motion?.action
+  const zoom = size / 72
+  const extent = FRAME_SIZE * zoom
+  useLayoutEffect(() => {
+    const el = canvas.current
+    if (!el || !action || !speed || encounter === undefined) return
+    const context = el.getContext('2d')
+    if (!context) return
+    if (!images.idle) load('idle')
+    if (!images.attack) load('attack')
+    if (onTravel && !images.walk) { load('walk'); load('bridge') }
 
-  // Play the full swing once on the RISING EDGE of `attacking`, then return to
-  // idle. A one-shot (rather than tracking the boolean) keeps the whole swing
-  // visible even when the attack phase is very short or skipped at high game
-  // speeds — the animation always plays start-to-finish.
-  useEffect(() => {
-    const rising = attacking && !prevAttacking.current
-    prevAttacking.current = attacking
-    if (!rising) return
+    // Start at the fraction already consumed by the combat tick. Interpolate
+    // between ticks without subscribing React to the persisted clock.
+    const clock = useBattleStore.getState().timeline
+    const victory = action === 'finish' || action === 'walk'
+    const clip = victory && !onTravel ? (action === 'finish' ? 'recover' : 'idle') : action
+    const duration = victory ? VICTORY_MS : action === 'swing' ? CONTACT_MS : ATTACK_MS - CONTACT_MS
+    const elapsed = action === 'idle' || !clock.remaining ? 0 : Math.max(0, duration - clock.remaining)
+    const start = performance.now()
+    let raf = 0
+    let last = ''
+    const draw = (now: number) => {
+      const ms = elapsed + Math.max(0, now - start) * speed
+      const { sheet, frame, offset, scale, travel } = heroPose(clip, ms)
+      if (victory && onTravel) {
+        el.style.transform = `translateX(${offset}px) scale(${scale})`
+        onTravel(encounter, travel)
+      }
+      const image = images[sheet]
+      if (image?.naturalWidth && last !== sheet + frame) {
+        const { pivot, columns } = sheets[sheet]
+        const cell = image.naturalWidth / columns
+        context.clearRect(0, 0, el.width, el.height)
+        context.drawImage(image, frame % columns * cell, Math.floor(frame / columns) * cell, cell, cell,
+          0, 0, el.width, el.height)
+        el.style.left = `${size / 2 - pivot * FRAME_SCALE * zoom}px`
+        el.style.transformOrigin = `${pivot / 512 * 100}% ${477 / 512 * 100}%`
+        el.style.backgroundImage = 'none'
+        el.dataset.pose = sheet
+        last = sheet + frame
+      }
+      if (action === 'idle' || ms < duration) raf = requestAnimationFrame(draw)
+    }
+    draw(start)
+    return () => { cancelAnimationFrame(raf); el.style.transform = '' }
+  }, [action, encounter, speed, size, zoom, onTravel])
 
-    if (timerRef.current !== null) window.clearInterval(timerRef.current)
-    if (delayRef.current !== null) window.clearTimeout(delayRef.current)
-    timerRef.current = null
-    delayRef.current = null
-
-    let idx = 0
-    setFrame(ATTACK_SEQUENCE[0])
-    const totalMs = attackDurationMs ?? 480
-    const frameMs = Math.min(50, Math.max(22, Math.round(totalMs / ATTACK_SEQUENCE.length)))
-    const midpointDelayMs = Math.max(0, Math.round(totalMs * 0.5))
-    const frameOffset = Math.floor(FRAME_COUNT / 2) + 2
-    const startDelayMs = Math.max(0, midpointDelayMs - frameMs * frameOffset)
-
-    delayRef.current = window.setTimeout(() => {
-      timerRef.current = window.setInterval(() => {
-        idx += 1
-        if (idx >= ATTACK_SEQUENCE.length) {
-          if (timerRef.current !== null) { window.clearInterval(timerRef.current); timerRef.current = null }
-          setFrame(IDLE_FRAME)
-          return
-        }
-        setFrame(ATTACK_SEQUENCE[idx])
-      }, frameMs)
-    }, startDelayMs)
-  }, [attacking, attackDurationMs])
-
-  useEffect(() => () => {
-    if (timerRef.current !== null) window.clearInterval(timerRef.current)
-    if (delayRef.current !== null) window.clearTimeout(delayRef.current)
-  }, [])
-
-  const frameSize = Math.round(size * FRAME_ZOOM)
-
-  // Show one frame of the horizontal sheet. With backgroundSize at 1200% the
-  // position percentage maps linearly: frame/(FRAME_COUNT-1) → 0%..100%.
-  const spriteStyle: CSSProperties = {
-    width: frameSize,
-    height: frameSize,
-    position: 'absolute',
-    bottom: 0,
-    translate: '0 var(--hero-foot-inset, 0%)',
-    left: Math.round((size - frameSize) / 2),
-    backgroundImage: `url(${heroAttackSheet})`,
-    backgroundSize: `${FRAME_COUNT * 100}% 100%`,
-    backgroundPosition: `${(frame / (FRAME_COUNT - 1)) * 100}% 0%`,
-    backgroundRepeat: 'no-repeat',
-    imageRendering: 'pixelated',
+  const style = {
+    width: extent, height: extent, position: 'absolute' as const,
+    bottom: -35 * FRAME_SCALE * zoom, left: (size - extent) / 2,
+    backgroundImage: `url(${guard})`, backgroundSize: 'contain',
     filter: 'var(--ii-hero-dye, brightness(1)) drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
   }
-
   return (
-    <span
-      className={className}
-      style={{
-        width: size,
-        height: Math.round(size * 1.5),
-        display: 'inline-flex',
-        verticalAlign: 'bottom',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
-        overflow: 'visible',
-        position: 'relative',
-      }}
-      aria-label="Hero"
-    >
-      <span style={spriteStyle} />
+    <span className={className} aria-label="Hero" style={{
+      width: size, height: Math.round(size * 1.5), display: 'inline-flex',
+      verticalAlign: 'bottom', position: 'relative', overflow: 'visible',
+    }}>
+      {motion ? <canvas ref={canvas} width={288} height={288} style={style} /> : <span style={style} />}
     </span>
   )
 }

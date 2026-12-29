@@ -200,7 +200,6 @@
 
 /* The center of the grass strip is at row 220 of the 256px forest frames. */
 .ii-unit, .mini-hero, .mini-enemy {
-  --hero-foot-inset: 4.6875%; /* 6 transparent rows per 128px frame */
   line-height: 0;
 }
 .ii-unit, .ii-followers {

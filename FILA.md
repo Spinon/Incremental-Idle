@@ -181,6 +181,7 @@ As fichas de integração e referências a prévias locais ficam em `docs/fila/<
 
 - **UI-ART-01 · Continuação:** aguardar aprovação das animações ART-018. Antes de alterar a memória da névoa, confirmar a regra da seleção. Preservar a integração já validada e repetir UX-01 nos fluxos alterados.
 - TOOL-ART-01 · Editor de sprites e animação 2D. Arquitetura modular aprovada na ART. Começar pelo núcleo e pela spritesheet de ataque. Exigir cobertura por Codex e ChatGPT conectado em cada módulo.
-- UI-ART-02 · Herói modular e UI-ART-03 · Magias: integrar conforme cada entrega for liberada, com os mesmos critérios de autorização e QA.
+- [UI-ART-02](docs/fila/UI-ART-02.md) · Batedora a 45° integrada na DEV no lugar do personagem provisório. A montagem por equipamento e as demais direções aguardam a ART.
+- UI-ART-03 · Magias: integrar conforme cada entrega for liberada, com os mesmos critérios de autorização e QA.
 - [BIOME-01F](docs/fila/BIOME-01.md#entradas) · Arte do Deserto: substituir placeholders de inimigos, tile, props e arena quando a ART entregar.
 - **UX-02 · Proposta, sem autorização de execução.** Após estabilizar a UI e UX-01, testar a primeira sessão e identificar onde o jogador perde o próximo objetivo. Propor introdução, feedback e metas de médio prazo com base nesses pontos.

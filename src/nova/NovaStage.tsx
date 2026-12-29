@@ -1,4 +1,4 @@
-import { lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, ScrollText, X } from 'lucide-react'
 import TabBoundary from '../components/TabBoundary'
 import UnitSprite from '../components/UnitSprite'
@@ -11,7 +11,7 @@ import { useBattleView } from '../hooks/useBattleView'
 import { useSpeedControls } from '../hooks/useSpeedControls'
 import { useT } from '../i18n/useT'
 import { saveContext } from '../infrastructure/saveSession'
-import { ATTACK_MS } from '../modules/fight/clock'
+import { ATTACK_MS, VICTORY_MS } from '../modules/fight/clock'
 import { useMapStore } from '../store/mapStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { useSpellStore } from '../store/spellStore'
@@ -22,8 +22,6 @@ import { RoomPicture, RoomStrip } from './RoomStage'
 const DeathLogPanel = lazy(() => import('../components/DeathLogPanel'))
 const EnemyStatsPanel = lazy(() => import('../components/EnemyStatsPanel'))
 
-/** Shown between two fights; the engine keeps its own clock. */
-const VICTORY_MS = 1800
 /** Room the whole party, the hero and the enemy take side by side at scale 1. */
 const LINE_UP = { width: 520, height: 250 }
 
@@ -39,7 +37,7 @@ const short = (value: number) => value < 1e5 ? value : value < 1e6 ? `${Math.flo
 type History = 'battle' | 'deaths' | 'stats'
 
 export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolean; roomOpen: boolean; onRoom(): void }) {
-  const { store, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { store, motion, heroMotion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
   const { floats, playerHit, enemyHit } = useBattleFloats(store, motion)
   const t = useT()
   const lang = useSettingsStore(s => s.lang)
@@ -80,9 +78,17 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
 
   // The hero walks to the next enemy: the scenery moves, no time is added to the fight.
   const speed = Math.max(0.1, store.speed)
-  const walking = motion && !inRoom && over && winner === 'player' && store.speed > 0
-  const [walked, setWalked] = useState(0)
-  useEffect(() => { if (walking) setWalked(steps => steps + 1) }, [walking])
+  const scenery = useRef<HTMLDivElement>(null)
+  const camera = useRef({ encounter: -1, start: 0, position: 0 })
+  const follow = useCallback((encounter: number, distance: number) => {
+    const cur = camera.current
+    if (cur.encounter !== encounter) {
+      cur.start = cur.position
+      cur.encounter = encounter
+    }
+    cur.position = cur.start + distance * size.unit
+    scenery.current?.style.setProperty('--walked', cur.position + 'px')
+  }, [size.unit])
 
   const attackMs = ATTACK_MS / speed
   const hitDuration = `${attackMs * 0.22}ms`
@@ -114,9 +120,9 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
 
   return (
     <section ref={stage} id="battle-panel" className="nv-stage" data-room={inRoom} data-dungeon={dungeon} aria-label={en ? 'Battle' : 'Batalha'} style={{
-      '--unit': size.unit, '--scenery': size.scenery, '--walked': `${walked * 170}px`, '--walk-ms': `${VICTORY_MS / speed}ms`,
+      '--unit': size.unit, '--scenery': size.scenery,
     } as CSSProperties}>
-      <div className="nv-scenery" data-walking={walking} />
+      <div ref={scenery} className="nv-scenery" />
       {!inRoom && !dungeon && <NovaMotes biome={biome} night={night} moving={motion && store.speed > 0} />}
       <RoomPicture />
 
@@ -133,13 +139,13 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
             <Person key={npc.id} npc={npc} title={en ? npc.nameEn : npc.name} />
           ))}
         </div>
-        <div className="nv-hero" data-walking={walking}>
+        <div className="nv-hero">
           <div className="nv-above">
             <HeroEffects store={store} isEn={en} />
             {store.attacker === 'player' && dots}
           </div>
           <div key={store.turn} className={isPlayerAttacking ? 'ii-unit anim-attack-right' : 'ii-unit'} style={{ animationDuration: `${attackMs}ms` }}>
-            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDuration} attacking={isPlayerAttacking} attackDurationMs={attackMs} />
+            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDuration} heroMotion={heroMotion} onTravel={follow} />
           </div>
         </div>
         <div className="nv-enemy" data-kind={enemy.monsterVariant} data-gone={over && winner === 'player'}>

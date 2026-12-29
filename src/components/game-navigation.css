@@ -47,7 +47,7 @@
 .ii-level { flex-shrink: 0; color: var(--ii-gold); font-size: 14px; gap: 6px; white-space: nowrap; border-radius: 5px }
 .ii-level i {
   width: 36px; height: 36px; border: 1px solid #9e7852; border-radius: 50%;
-  background: #382e39 url('../assets/hero/Animations/hero_attack_spritesheet_horizontal_12x128.png') -31px -9px / 1152px 96px no-repeat;
+  background: #382e39 url('../assets/hero/batedora/face.webp') center / cover no-repeat;
   box-shadow: inset 0 0 0 2px #1417286b; image-rendering: pixelated;
 }
 .ii-level b { padding: 1px 4px; font-size: 11px; background: var(--ii-surface); border: 1px solid var(--ii-line); border-radius: 4px }

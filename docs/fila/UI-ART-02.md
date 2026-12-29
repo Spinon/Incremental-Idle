@@ -1,6 +1,15 @@
 # [DEV] UI-ART-02 | Herói modular
 
-**Estado** · A fazer, como proposta de integração futura sujeita a aprovação.
+**Estado** · Integração parcial autorizada em 29/12/2026. A Batedora a 45° substitui o personagem provisório. A montagem dinâmica por equipamento e as outras direções continuam pendentes.
+
+### Entrega da Batedora a 45° · ART-008
+
+O conjunto aprovado no Editor 2D inclui guarda, ataque v4 com partículas sem clarão, caminhada v3, duas transições e chibi. Os quadros de 512 px foram reduzidos a 288 px para as folhas WebP do jogo em [batedora](../../src/assets/hero/batedora). Os pivôs e os tempos estão em [batedora.ts](../../src/components/icons/hero/batedora.ts).
+
+Na interface nova, um golpe final mantém o avanço e conclui o arco antes da caminhada. O deslocamento da câmera e a volta à guarda cabem nos 1.800 ms da vitória. A arena clássica e o miniplayer completam o ataque no local. Retratos, mapa e painéis usam a mesma aparência. Sem mudança nos dados de personagem, na duração do combate ou no dano.
+
+Verificação com dados sintéticos em português e inglês, no computador e no celular. Foram exercitados golpe final, inimigo sobrevivente, velocidades 1× a 3×, movimento reduzido, localização dos pés e tinturas. As notas de aprovação abaixo registram etapas anteriores.
+
 
 **Prioridade sugerida** · Etapa UI, após as prioridades imediatas de ADM e SAVE, na ordem já definida em [FILA.md](../../FILA.md).
 
