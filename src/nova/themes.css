@@ -1,0 +1,169 @@
+@font-face { font-family: 'Grenze Gotisch'; src: url(fonts/grenze-gotisch.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'Jersey 20'; src: url(fonts/jersey-20.woff2) format('woff2'); font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; src: url(fonts/alegreya-sans.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+@font-face { font-family: 'Alegreya Sans'; font-weight: 700 900; src: url(fonts/alegreya-sans-700.woff2) format('woff2'); size-adjust: 113%; font-display: swap }
+/* The pixel type at the sizes of the current panels, which were set for a wider face. */
+@font-face { font-family: 'Jersey 20 Panel'; src: url(fonts/jersey-20.woff2) format('woff2'); size-adjust: 128%; font-display: swap }
+
+/* What each biome defines. Positions, buttons and the colours of health, mana,
+   stamina, XP, fury and rarity never change. Dark is the night of the biome, light its day. */
+:root.nova {
+  --nv-ink: #1a0f0c;
+  --nv-paper: #fff6dc;
+  --nv-sun: #ffd05a;
+  --nv-corners: polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+  --nv-ground-line: 35;
+  --nv-button-text: #fff3d6;
+
+  --ii-heading: 'Grenze Gotisch', Georgia, serif;
+  --nv-pixel: 'Jersey 20', monospace;
+  --nv-text: 'Alegreya Sans', 'Segoe UI', sans-serif;
+  --color-indigo-400: var(--nv-button-light);
+  --color-indigo-500: var(--nv-button-light);
+  --color-indigo-600: var(--nv-button);
+}
+
+/* Forest by day */
+:root.nova {
+  --ii-bg: #dde2b6;
+  --ii-panel: #eaedcb;
+  --ii-surface: #c9d29e;
+  --ii-line: #a2af70;
+  --ii-text: #1f2a14;
+  --ii-muted: #424d29;
+  --ii-gold: #265c1a;
+  --ii-mint: #17624a;
+  --nv-on-gold: #f8ffe2;
+  --color-white: #f9fae9;
+  --color-slate-50: #f3f4de;
+  --color-slate-100: #e6ead0;
+  --color-slate-200: #d0d9b2;
+  --color-slate-300: #aebd8e;
+  --color-slate-400: #6e8060;
+  --color-slate-500: #55684a;
+  --color-slate-600: #435539;
+  --color-slate-700: #33432b;
+  --color-slate-800: #243220;
+  --color-slate-900: #1a2617;
+  --color-slate-950: #10190e;
+  --nv-far: linear-gradient(#8fd0d8,#c4e6c8 45%,#f4f1c0 72%,#a9c47a);
+  --nv-front: url(art/floresta-dia.png);
+  --nv-post: url(art/floresta-poste-dia.png);
+  --nv-beam: url(art/floresta-viga-dia.png);
+  --nv-floor: url(art/floresta-chao-dia.png);
+  --nv-button: #7d4d2c;
+  --nv-button-light: #b0784a;
+  --nv-button-shade: #442916;
+  --nv-fog: #3d5a42;
+}
+/* .nv-night is for boxes over the stage or the map, dark at any hour. */
+/* Forest by night, the look approved in the prototype */
+:root.nova.dark, :root.nova .nv-night {
+  --nv-floor: url(art/floresta-chao.png);
+  --ii-bg: #14231b;
+  --ii-panel: #12211a;
+  --ii-surface: #1d3325;
+  --ii-line: #31503a;
+  --ii-text: #f1ead0;
+  --ii-muted: #b3c2a0;
+  --ii-gold: #d9e36a;
+  --ii-mint: #8fdc9a;
+  --nv-on-gold: #1b2410;
+  --color-white: #fffbea;
+  --color-slate-50: #fbf6e2;
+  --color-slate-100: #f1ead0;
+  --color-slate-200: #dfdcbd;
+  --color-slate-300: #c9d0ac;
+  --color-slate-400: #a9b896;
+  --color-slate-500: #8ea184;
+  --color-slate-600: #7d9175;
+  --color-slate-700: #31503a;
+  --color-slate-800: #1b3224;
+  --color-slate-900: #12211a;
+  --color-slate-950: #0b1610;
+  --nv-far: linear-gradient(#0c2528,#1f4a45 45%,#7fa06a 72%,#3a5a3c);
+  --nv-front: url(art/floresta.png);
+  --nv-post: url(art/floresta-poste.png);
+  --nv-beam: url(art/floresta-viga.png);
+  --nv-button: #76492a;
+  --nv-button-light: #a56f42;
+  --nv-button-shade: #3c2415;
+  --nv-fog: #071422;
+}
+/* Desert by day, the look approved in the prototype */
+:root.nova[data-ui-biome=desert] {
+  --nv-far: #1f6f86;
+  --nv-front: url(art/deserto-frente.png);
+  --nv-middle: url(art/deserto-meio.png);
+  --nv-back: url(art/deserto-longe.png);
+  --nv-heaven: url(art/deserto-ceu.png);
+  --nv-post: url(art/deserto-poste.png);
+  --nv-beam: url(art/deserto-viga.png);
+  --nv-floor: url(art/deserto-chao.png);
+  --nv-button: #a4532e;
+  --nv-button-light: #d08a55;
+  --nv-button-shade: #5f2a17;
+  --ii-bg: #ecd29a;
+  --ii-panel: #f2dba9;
+  --ii-surface: #dcbc7e;
+  --ii-line: #c49a5a;
+  --ii-text: #3b1f14;
+  --ii-muted: #613c20;
+  --ii-gold: #07525d;
+  --ii-mint: #1c6038;
+  --nv-on-gold: #fff6da;
+  --color-white: #faeccb;
+  --color-slate-50: #f8e9c4;
+  --color-slate-100: #f0d9a6;
+  --color-slate-200: #e0bf80;
+  --color-slate-300: #c49a5a;
+  --color-slate-400: #85592f;
+  --color-slate-500: #75492a;
+  --color-slate-600: #623c24;
+  --color-slate-700: #4f2e1c;
+  --color-slate-800: #3b1f14;
+  --color-slate-900: #2c160d;
+  --color-slate-950: #1c0d07;
+  --nv-ground: url(art/deserto-terreno.png);
+  --nv-props: url(art/deserto-props.png);
+  --nv-fog: #5a341a;
+}
+/* Desert by night */
+:root.nova.dark[data-ui-biome=desert], :root.nova[data-ui-biome=desert] .nv-night {
+  --nv-far: #23275f;
+  --nv-front: url(art/deserto-frente-noite.png);
+  --nv-middle: url(art/deserto-meio-noite.png);
+  --nv-back: url(art/deserto-longe-noite.png);
+  --nv-heaven: url(art/deserto-ceu-noite.png);
+  --nv-floor: url(art/deserto-chao-noite.png);
+  --ii-bg: #211b3b;
+  --ii-panel: #1a1530;
+  --ii-surface: #2f2756;
+  --ii-line: #4b3f76;
+  --ii-text: #f5e8da;
+  --ii-muted: #bfb0d2;
+  --ii-gold: #7be0cf;
+  --ii-mint: #7fd6c8;
+  --nv-on-gold: #0e2430;
+  --color-white: #fffaea;
+  --color-slate-50: #fbf0dc;
+  --color-slate-100: #f5e8da;
+  --color-slate-200: #dfd2dc;
+  --color-slate-300: #bfb0d2;
+  --color-slate-400: #aa9bc4;
+  --color-slate-500: #978ab4;
+  --color-slate-600: #8478a6;
+  --color-slate-700: #4b3f76;
+  --color-slate-800: #2f2756;
+  --color-slate-900: #1a1530;
+  --color-slate-950: #130f27;
+  --nv-post: url(art/deserto-poste-noite.png);
+  --nv-beam: url(art/deserto-viga-noite.png);
+  --nv-ground: url(art/deserto-terreno-noite.png);
+  --nv-props: url(art/deserto-props-noite.png);
+  --nv-fog: #071422;
+  --nv-button: #7f4560;
+  --nv-button-light: #ad6c8c;
+  --nv-button-shade: #432138;
+  --nv-button-text: #fff0e2;
+}

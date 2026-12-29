@@ -1,5 +1,5 @@
-import { useHeroStats } from '../lib/heroDerived'
-import { lazy, useLayoutEffect, useState } from 'react'
+import { useSpeedControls } from '../hooks/useSpeedControls'
+import { lazy } from 'react'
 import { ChevronLeft, ChevronRight, ChevronsRight, List, Pause, Play, PictureInPicture2, Shield, Star, Zap } from 'lucide-react'
 import { MeterChange } from './HpBar'
 import { saveContext } from '../infrastructure/saveSession'
@@ -7,19 +7,15 @@ import TabBoundary from './TabBoundary'
 import SettingsMenu from './SettingsMenu'
 import GameNav from './GameNav'
 import './game-navigation.css'
-import { useBattleStore } from '../store/battleStore'
 import { useMapStore } from '../store/mapStore'
 import { useHeroStore } from '../store/heroStore'
 import { useUIStore } from '../store/uiStore'
 import { useSettingsStore } from '../store/settingsStore'
-import { getBaseSpeed } from '../formulas/derived'
-import { staminaRate } from '../modules/hero/resources'
 import { useT } from '../i18n/useT'
 
 const SandboxControls = lazy(() => import('./SandboxControls'))
 
 const numbers = { pt: new Intl.NumberFormat('pt-BR'), en: new Intl.NumberFormat('en') }
-const compactSpeeds = '(max-width: 369px)'
 
 const compactGold = {
   pt: new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumSignificantDigits: 4 }),
@@ -48,25 +44,12 @@ function Meter({ label, value, max, stamina = false }: {
 }
 
 export default function StickyBar({ paused = false }: { paused?: boolean }) {
-  // Selective subscriptions — the whole-store hook re-rendered this sticky
-  // header on every battle log entry / HP change
-  const speed       = useBattleStore(s => s.speed)
-  const skipAnim    = useBattleStore(s => s.skipAnim)
-  const skipSpent   = useBattleStore(s => s.skipSpent)
-  const phase       = useBattleStore(s => s.phase)
-  const setSpeed    = useBattleStore(s => s.setSpeed)
-  const setSkipAnim = useBattleStore(s => s.setSkipAnim)
-  const skipBattle  = useBattleStore(s => s.skipBattle)
   const activeTab    = useUIStore(s => s.activeTab)
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const showMiniPlayer = useUIStore(s => s.showMiniPlayer)
   const toggleMiniPlayer = useUIStore(s => s.toggleMiniPlayer)
 
-  const stamina           = useHeroStore(s => s.stamina)
-  const skipCharges       = useHeroStore(s => s.skipCharges)
-  const maxSkipCharges    = useHeroStore(s => s.maxSkipCharges)
   const inMap = useMapStore(s => s.scene === 'map')
-  const encounterId = useBattleStore(s => s.encounterId)
   const level             = useHeroStore(s => s.level)
   const xp                = useHeroStore(s => s.xp)
   const xpToNext          = useHeroStore(s => s.xpToNext)
@@ -77,35 +60,11 @@ export default function StickyBar({ paused = false }: { paused?: boolean }) {
   const lastGoldGain      = useHeroStore(s => s.lastGoldGain)
   const goldGainVersion   = useHeroStore(s => s.goldGainVersion)
 
-  const { derived } = useHeroStats()
+  const { stamina, derived, isPaused, visibleSpeedStart, shiftSpeedWindow, handlePauseToggle, handleSkip, skipDisabled,
+    wholeCharges, maxSkipCharges, chargeFill, speeds } = useSpeedControls(paused)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
   const isEn       = lang === 'en'
-  const baseSpeed  = getBaseSpeed(derived)
-  const [speedWindowStart, setSpeedWindowStart] = useState<number | null>(null)
-  const [compact, setCompact] = useState(() => window.matchMedia(compactSpeeds).matches)
-  const [resumeSpeed, setResumeSpeed] = useState(baseSpeed)
-  useLayoutEffect(() => {
-    const media = window.matchMedia(compactSpeeds)
-    function resize() {
-      setCompact(media.matches)
-      // Re-anchor to the active (or paused) speed only when capacity changes.
-      setSpeedWindowStart(null)
-    }
-    media.addEventListener('change', resize)
-    return () => media.removeEventListener('change', resize)
-  }, [])
-  const recommendedSpeed = baseSpeed
-  const speedAnchor = speedWindowStart ?? Math.max(1, Math.floor(speed > 0 ? speed : resumeSpeed || baseSpeed))
-  const visibleSpeedStart = Math.max(1, speedAnchor)
-  const SPEEDS = Array.from({ length: compact ? 3 : 4 }, (_, i) => visibleSpeedStart + i)
-  const isPaused = speed <= 0
-
-  const isOver       = phase === 'over' || phase === 'empty'
-  const hasCharge    = skipCharges >= 1
-  const skipDisabled = isOver || !hasCharge || !inMap || skipSpent || paused
-  const wholeCharges = Math.floor(skipCharges)
-  const chargeFill   = skipCharges < maxSkipCharges ? (skipCharges % 1) * 100 : 100
   const miniLabel = showMiniPlayer ? (isEn ? 'Close mini player' : 'Fechar mini player') : (isEn ? 'Open mini player' : 'Abrir mini player')
   const pauseLabel = isPaused ? (isEn ? 'Resume' : 'Continuar') : (isEn ? 'Pause' : 'Pausar')
   const lower = isEn ? 'Show lower speeds' : 'Mostrar velocidades menores'
@@ -114,31 +73,6 @@ export default function StickyBar({ paused = false }: { paused?: boolean }) {
   function openHero() {
     if (activeTab !== 'battle') setActiveTab('battle')
     requestAnimationFrame(() => document.getElementById('ii-open-hero')?.click())
-  }
-
-  function timeAt(s: number) {
-    const nd = -staminaRate(s, derived)
-    return nd > 0 ? stamina / nd : null
-  }
-  function isLow(s: number) { const tt = timeAt(s); return tt !== null && tt < 8 }
-
-  function handleSkip()           { skipBattle(encounterId) }
-  function handleSpeed(s: number) {
-    setResumeSpeed(s)
-    setSkipAnim(false)
-    setSpeed(s)
-  }
-  function handlePauseToggle() {
-    setSkipAnim(false)
-    if (isPaused) {
-      setSpeed(Math.max(1, resumeSpeed || baseSpeed))
-    } else {
-      setResumeSpeed(Math.max(1, speed))
-      setSpeed(0)
-    }
-  }
-  function shiftSpeedWindow(delta: number) {
-    setSpeedWindowStart(prev => Math.max(1, (prev ?? visibleSpeedStart) + delta))
   }
 
   return (
@@ -177,16 +111,14 @@ export default function StickyBar({ paused = false }: { paused?: boolean }) {
               </button>
               <button type="button" aria-label={lower} title={lower} onClick={() => shiftSpeedWindow(-1)}
                 disabled={visibleSpeedStart <= 1}><ChevronLeft size={16} /></button>
-              {SPEEDS.map(s => {
-                const time = timeAt(s)
-                return <button type="button" key={s} onClick={() => handleSpeed(s)}
-                  className="ii-speed" aria-pressed={speed === s && !skipAnim}
-                  data-resume={isPaused && s === resumeSpeed} data-low={isLow(s) && s > baseSpeed}
-                  title={s === recommendedSpeed ? (isEn ? 'Recommended: highest sustainable speed' : 'Recomendada: maior velocidade sustentável') : undefined}>
+              {speeds.map(({ s, time, active, resume, low, recommended, select }) => (
+                <button type="button" key={s} onClick={select}
+                  className="ii-speed" aria-pressed={active} data-resume={resume} data-low={low}
+                  title={recommended ? (isEn ? 'Recommended: highest sustainable speed' : 'Recomendada: maior velocidade sustentável') : undefined}>
                   {s}×
                   <small>{time === null ? '∞' : time > 999 ? '999+s' : Math.ceil(time) + 's'}</small>
                 </button>
-              })}
+              ))}
               <button type="button" aria-label={higher} title={higher} onClick={() => shiftSpeedWindow(1)}>
                 <ChevronRight size={16} />
               </button>
@@ -194,7 +126,7 @@ export default function StickyBar({ paused = false }: { paused?: boolean }) {
             <button type="button" className="ii-skip" onClick={handleSkip} disabled={skipDisabled}>
               <ChevronsRight size={16} aria-hidden="true" />{t.skip}
               <b>{wholeCharges}/{maxSkipCharges}</b>
-              {skipCharges < maxSkipCharges && <i style={{ width: chargeFill + '%' }} />}
+              {chargeFill !== null && <i style={{ width: chargeFill + '%' }} />}
             </button>
             <button type="button" id="mini-toggle" onClick={toggleMiniPlayer}
               aria-pressed={showMiniPlayer} title={miniLabel} aria-label={miniLabel}>

@@ -7,6 +7,7 @@ import { TileIcon } from './TileArt'
 import { Flag, Package, Swords } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { QuestMapMarker, QuestDifficulty } from '../../types/quest'
+import { NOVA } from '../../lib/nova'
 import type { PartyExplorerMarker } from '../../types/party'
 
 interface Props {
@@ -54,7 +55,6 @@ function MarkerIcon({ kind }: { kind: QuestMapMarker['kind'] }) {
 export default function MapViewport({
   grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
 }: Props) {
-  const tilePx    = Math.round(52 * zoom)
   const pins = questMarkers.filter(m => m.kind !== 'extermination_area')
   const objectives = new Set(pins.map(m => gridKey(m.x, m.y)))
   const allies = new Set(partyMarkers.map(m => gridKey(m.x, m.y)))
@@ -64,6 +64,8 @@ export default function MapViewport({
   // Viewport size — fluid: fills the available width, height clamped by ratio.
   const [vpW, setVpW] = useState(676)
   const [vpH, setVpH] = useState(468)
+  // The table of the new interface can be much wider, so its tiles grow with it.
+  const tilePx = Math.round((__UI_NOVA__ && NOVA && vpW > 560 ? (vpW > 900 ? 88 : 64) : 52) * zoom)
 
   // Camera is stored directly in grid units — no rounding, no player follow
   const camX = cameraPos.x
@@ -297,7 +299,7 @@ export default function MapViewport({
     <div
       ref={containerRef}
       className={cn(
-        'relative rounded-xl border border-slate-200 dark:border-slate-800 select-none',
+        'ii-map-viewport relative rounded-xl border border-slate-200 dark:border-slate-800 select-none',
         draggingId === null ? 'cursor-grab active:cursor-grabbing' : '',
       )}
       style={{ width: '100%', aspectRatio: '100 / 62', minHeight: 'var(--map-floor, 300px)', maxHeight: 'var(--map-ceiling, 468px)', overflow: 'hidden', touchAction: 'none' }}
@@ -315,10 +317,10 @@ export default function MapViewport({
         className="absolute inset-0 rounded-xl"
         style={{
           backgroundImage:
-            'linear-gradient(#1b303e 1px,transparent 1px),linear-gradient(90deg,#1b303e 1px,transparent 1px)',
+            'linear-gradient(var(--map-grid, #1b303e) 1px,transparent 1px),linear-gradient(90deg,var(--map-grid, #1b303e) 1px,transparent 1px)',
           backgroundSize: `${tilePx}px ${tilePx}px`,
           backgroundPosition: `${bgX}px ${bgY}px`,
-          backgroundColor: '#0e1e2b',
+          backgroundColor: 'var(--map-void, #0e1e2b)',
         }}
       />
 
@@ -435,16 +437,18 @@ export default function MapViewport({
       })}
 
       {/* Party explorer markers */}
-      {partyMarkers.map((m) => {
+      {partyMarkers.map((m, i) => {
         const left = tileLeft(m.x)
         const top  = tileTop(m.y)
         if (left < -tilePx || left > vpW || top < -tilePx || top > vpH) return null
         const size = Math.max(4, Math.round(tilePx * 0.22))
+        // Explorers sharing a tile stand side by side.
+        const beside = __UI_NOVA__ && NOVA ? partyMarkers.slice(0, i).filter(o => o.x === m.x && o.y === m.y).length * (size + 3) : 0
         return (
           <div
             key={`party-${m.id}`}
             className="absolute pointer-events-none z-50"
-            style={{ left: left + tilePx * 0.8, top: top + tilePx * 0.8, transform: 'translate(-50%, -50%)' }}
+            style={{ left: left + tilePx * 0.8 - beside, top: top + tilePx * 0.8, transform: 'translate(-50%, -50%)' }}
             title={m.name}
           >
             <div

@@ -60,8 +60,8 @@ interface InventoryStore {
 
   /** Returns false if there is no room even with optional overflow auto-sell. */
   addItem(item: Item): boolean
-  /** Equips an item from inventory into its natural slot (or first free acc slot). */
-  equipItem(id: string): void
+  /** Equips an item from inventory into its natural slot (or first free acc slot). An accessory may name its slot. */
+  equipItem(id: string, accessory?: EquipmentKey): void
   /** Moves an equipped item back to inventory. No-ops if inventory full. */
   unequipSlot(key: EquipmentKey): void
   /** Permanently removes an item from inventory. */
@@ -169,12 +169,12 @@ export const useInventoryStore = create<InventoryStore>()(
         return true
       },
 
-      equipItem: (id) => set((st) => {
+      equipItem: (id, accessory) => set((st) => {
         const idx = st.inventory.findIndex(i => i.id === id)
         if (idx === -1) return
         const item = st.inventory[idx]
 
-        const key = getTargetEquipKey(item, st.equipment)
+        const key = item.slot === 'acc' && accessory?.startsWith('acc') ? accessory : getTargetEquipKey(item, st.equipment)
         const displaced = st.equipment[key]
         st.inventory.splice(idx, 1)
         if (displaced) st.inventory.push(displaced)

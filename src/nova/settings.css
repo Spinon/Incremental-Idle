@@ -1,0 +1,56 @@
+/* Settings and account on the table. */
+.ns > h3 { margin-top: 6px }
+.ns > header > small { font-size: 19px; color: var(--ii-muted) }
+.ns-options { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 18px; align-items: center; font: 22px/1 var(--nv-pixel) }
+.ns-choice { display: flex; gap: 4px }
+.ns-choice button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px 3px; font-size: 20px; line-height: 1; background: var(--ii-surface) }
+.ns-choice button[aria-pressed=true] { color: var(--nv-on-gold); background: var(--ii-gold) }
+.ns-status { display: flex; align-items: center; gap: 14px; padding: 12px 16px 14px; background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003 }
+.ns-status > div { min-width: 0 }
+.ns-status b { display: block; font-size: 23px; line-height: 1.1; overflow-wrap: anywhere }
+.ns-status p { color: var(--ii-muted) }
+.ns-status > i { flex: none; width: 16px; height: 16px; background: var(--ii-muted); box-shadow: 0 0 0 3px var(--nv-ink) }
+.ns-status > [data-light=good] { background: #4fc06a }
+.ns-status > [data-light=bad] { background: #ff6a55 }
+.ns-status > [data-light=busy] { background: var(--nv-sun) }
+.ns-actions { display: flex; flex-wrap: wrap; gap: 8px }
+.ns-actions .ng-button { flex: 1 1 auto }
+.nv-sheet .ns .ns-message { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 8px 14px 10px; text-align: left; font: 18px/1.25 var(--nv-text) !important; background: var(--ii-surface); box-shadow: inset 5px 0 0 var(--ii-gold) }
+.nv-sheet .ns .ns-message span { font: inherit }
+.ns-message[data-bad=true] { box-shadow: inset 5px 0 0 #ff6a55 }
+.ns-pending { display: grid; gap: 10px; padding: 12px 14px 14px; box-shadow: inset 0 0 0 4px var(--ii-gold) }
+.ns-list { display: grid }
+.ns .ns-list > button { display: grid; gap: 3px; align-content: center; width: 100%; min-height: 48px; padding: 8px 4px 10px; text-align: left; font-size: 22px; line-height: 1; color: var(--ii-text); background: none; border: 0; border-bottom: 2px solid var(--ii-line) }
+.ns .ns-list > button:hover { background: var(--ii-surface) }
+.ns .ns-list > button:disabled { opacity: .5 }
+.ns .ns-list small { font: 17px/1.2 var(--nv-text) !important; color: var(--ii-muted) }
+.ns :is(button, input):focus-visible { outline: 3px solid var(--ii-gold); outline-offset: -3px }
+.ns [role=alert]:not(:has(button)) { font-size: 17px; font-weight: 700; color: #a32a1c }
+.dark .ns [role=alert]:not(:has(button)) { color: #ff9c8f }
+
+.ns-password, .ns-field { display: grid; gap: 6px }
+.ns-password { gap: 10px }
+.ns-field label { font: 20px/1.2 var(--nv-pixel) }
+.ns-field > div { display: flex; background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003 }
+.ns-field input { flex: 1; min-width: 0; height: 48px; padding: 0 14px 2px; font: 20px/1 var(--nv-text); color: var(--ii-text); background: none }
+.ns-field button { padding: 0 14px; font-size: 18px; color: var(--ii-muted) }
+
+.ns .ng-button[data-danger=true] { color: #fff3d6; background: #a12a2a; box-shadow: inset 0 3px 0 #d8584d, inset 0 -5px 0 #5e141a }
+.ns .ng-button[data-danger=true]:hover { background: #c23a35 }
+
+/* The sandbox and the development tools bring their own controls. */
+.ns fieldset { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; color: inherit }
+.ns legend { margin-bottom: 10px; font: 24px/1.1 var(--nv-pixel) }
+.ns fieldset > :is(button, select) {
+  flex: 1 1 auto; min-height: 44px; padding: 2px 16px 6px; border: 0; border-radius: 0; font-size: 20px; line-height: 1; color: var(--nv-button-text); background: var(--nv-button);
+  box-shadow: inset 0 3px 0 var(--nv-button-light), inset 0 -5px 0 var(--nv-button-shade); clip-path: var(--nv-corners);
+}
+.ns fieldset > select { flex-basis: 100%; color: var(--ii-text); background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003 }
+.ns fieldset > button:hover { background: var(--nv-button-light) }
+.ns fieldset > [data-testid^=sandbox-] { color: #fff3d6; background: #a12a2a; box-shadow: inset 0 3px 0 #d8584d, inset 0 -5px 0 #5e141a }
+.ns fieldset > [role=status] { flex-basis: 100%; font-size: 17px; color: var(--ii-muted) }
+
+@container party-view (max-width: 480px) {
+  .ns-options { gap: 6px 12px; font-size: 20px }
+  .ns-choice button { padding-inline: 4px; font-size: 18px }
+}

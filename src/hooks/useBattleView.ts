@@ -64,6 +64,8 @@ export function useBattleView() {
     isEnemyAttacking: attacking && store.attacker === 'enemy' }
 }
 
+export type BattleView = ReturnType<typeof useBattleView>['store']
+
 type Log = ReturnType<typeof useBattleStore.getState>['log']
 
 // Logs are newest first and can be capped. Length alone misses new hits at the cap.

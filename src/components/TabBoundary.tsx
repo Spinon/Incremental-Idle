@@ -1,4 +1,5 @@
 import { Component, Suspense, type ReactNode } from 'react'
+import { NOVA } from '../lib/nova'
 
 type Props = { children: ReactNode; isEn: boolean }
 
@@ -15,6 +16,7 @@ export default class TabBoundary extends Component<Props> {
     if (this.state.failed) {
       return <div role="alert" className="py-8 text-center">
         <p>{isEn ? 'Could not open this tab.' : 'Não foi possível abrir esta aba.'}</p>
+        {__UI_NOVA__ && NOVA && <p>{isEn ? 'The fight goes on. Reload to try again.' : 'A luta continua. Recarregue para tentar de novo.'}</p>}
         <button type="button" className="mt-3 underline" onClick={() => window.location.reload()}>
           {isEn ? 'Reload' : 'Recarregar'}
         </button>

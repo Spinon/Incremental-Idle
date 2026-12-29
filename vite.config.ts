@@ -7,10 +7,12 @@ const packageJson = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf-8'),
 ) as { version: string }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   base: mode === 'github-pages' ? '/Incremental-Idle/' : '/',
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    // Whether the new interface is in this build at all: VITE_UI=nova, or ?ui=nova in development.
+    __UI_NOVA__: JSON.stringify(process.env.VITE_UI === 'nova' || command === 'serve'),
   },
   plugins: [
     {

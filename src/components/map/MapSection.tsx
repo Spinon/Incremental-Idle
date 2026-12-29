@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints } from 'lucide-react'
+import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints, X } from 'lucide-react'
 import './map-controls.css'
 import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
 import { useHeroStats } from '../../lib/heroDerived'
@@ -18,6 +18,10 @@ import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
 import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
+import DragGhost from './DragGhost'
+import { NOVA } from '../../lib/nova'
+import FarPlace from '../../nova/FarPlace'
+import { mapLink } from '../../nova/mapLink'
 import MapViewport from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
@@ -50,12 +54,16 @@ function levelColor(tileLv: number, heroLv: number): string {
 }
 
 export default function MapSection() {
+  const mapRef = useRef<HTMLDivElement>(null)
   const [draggingId,  setDraggingId]  = useState<string | null>(null)
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
-  const [cameraPos,   setCameraPos]   = useState({ x: 0, y: 0 })
-  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(null)
-  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>('follow')
+  // The journal opens the map on the place of a quest.
+  const asked = __UI_NOVA__ && NOVA ? mapLink.at : null
+  const [cameraPos,   setCameraPos]   = useState(asked ?? { x: 0, y: 0 })
+  const [selectedPos, setSelectedPos] = useState<{ x: number; y: number } | null>(asked)
+  const [cameraMode,  setCameraMode]  = useState<'follow' | 'free'>(asked ? 'free' : 'follow')
+  useEffect(() => { if (__UI_NOVA__) mapLink.at = null }, [])
   const [followInterrupted, setFollowInterrupted] = useState(false)
   const [followResumeStartedAt, setFollowResumeStartedAt] = useState<number | null>(null)
   const [followResumeProgress, setFollowResumeProgress] = useState(0)
@@ -168,6 +176,12 @@ export default function MapSection() {
     setFollowResumeStartedAt(null)
     setFollowResumeProgress(0)
   }
+
+  useEffect(() => {
+    if (!__UI_NOVA__) return
+    mapLink.holding = !!(draggingId || selectedDeckId || pendingNormalizeId)
+    return () => { mapLink.holding = false }
+  }, [draggingId, selectedDeckId, pendingNormalizeId])
 
   function handleCameraModeToggle() {
     if (isFollowActive) switchToFreeCamera()
@@ -339,6 +353,8 @@ export default function MapSection() {
     useMapStore.getState().holdBlueTower()
     setTeleportSelecting(false)
     setTeleportOrigin(null)
+    // The choice started in the tower, so giving up leads back there.
+    if (__UI_NOVA__ && NOVA) useUIStore.getState().setActiveTab('battle')
     const origin = teleportOrigin ?? { x: playerPos.x, y: playerPos.y }
     setSelectedPos(origin)
     setCameraPos(origin)
@@ -372,7 +388,7 @@ export default function MapSection() {
   }
 
   return (
-    <div className="ii-map" data-selecting={teleportSelecting}>
+    <div ref={mapRef} className="ii-map" data-selecting={teleportSelecting}>
       <div className="ii-map-tools ii-map-heading">
         <h2><MapIcon size={19} />{t.map}</h2>
         <span title={en ? 'Tiles placed' : 'Peças colocadas'}><Layers size={16} />{tilesPlaced}</span>
@@ -390,10 +406,15 @@ export default function MapSection() {
         </div>
       </div>
       <div className="ii-map-tools ii-map-explore">
-        <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
+        {NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
+          {(['manual', 'move', 'full'] as const).map(id => {
+            const { icon: Icon, label } = modes[id]
+            return <button key={id} type="button" aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
+          })}
+        </div> : <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
           title={`${en ? 'Switch to' : 'Mudar para'} ${modes[mode.next].label}`}>
           <mode.icon size={16} />{mode.label}
-        </button>
+        </button>}
         {autoExplore !== 'manual' && (
           <label className="ii-map-risk" data-risk={autoGap !== 0}>
             {en ? 'Tile limit' : 'Limite da peça'}
@@ -474,7 +495,8 @@ export default function MapSection() {
               </button>
             </div>
           ) : selectedPos && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+            <div className="ii-map-place rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
+              {NOVA && <button type="button" className="ii-map-place-close" aria-label={en ? 'Close' : 'Fechar'} onClick={() => setSelectedPos(null)}><X size={18} /></button>}
               <ActiveTileInfoPanel
                 pos={selectedPos}
                 tile={selectedTile}
@@ -506,6 +528,8 @@ export default function MapSection() {
             </div>
           )}
 
+          {draggingId && <DragGhost tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
+            onEdge={(dx, dy) => setCameraPos(at => ({ x: at.x + dx / (52 * zoom), y: at.y + dy / (52 * zoom) }))} />}
           <TileDeck
             dungeon={inDungeon}
             deck={deck}
@@ -578,7 +602,8 @@ interface NearbyPanelProps {
 function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selectedPos, onSelect }: NearbyPanelProps) {
   const lang = useSettingsStore(s => s.lang)
   const isEn = lang === 'en'
-  const [collapsed, setCollapsed] = useState(false)
+  // Beside the new stage the list opens over the map.
+  const [collapsed, setCollapsed] = useState(NOVA)
 
   const entries = useMemo<NearbyEntry[]>(() => {
     const result: NearbyEntry[] = []
@@ -628,7 +653,7 @@ function NearbyPanel({ grid, playerPos, visRadius, heroLevel, tilesPlaced, selec
 
   return (
     <div
-      className="ii-nearby flex flex-col min-w-0 overflow-hidden"
+      className={cn('ii-nearby flex flex-col min-w-0 overflow-hidden', NOVA && 'dark nv-night')}
       style={{ maxHeight: MAP_VIEWPORT_HEIGHT }}
     >
       <button
@@ -820,6 +845,13 @@ function ActiveTileInfoPanel({
       ? (isEn ? 'This tower connects to the others, but this one is still dormant.' : 'Esta torre se conecta com as outras, esta ainda está adormecida.')
       : (isEn ? 'This tower connects to the others. Its windows glow.' : 'Esta torre se conecta com as outras, Suas janelas brilham.')
 
+  if (__UI_NOVA__ && NOVA && isBlocked) {
+    const note = isBlueTower ? blueTowerDescription
+      : content?.type === 'redTower' ? (isEn ? 'A red tower in the distance.' : 'Uma torre vermelha à distância.')
+      : content?.type === 'whiteTower' ? (isEn ? 'A white tower. It leads to another land.' : 'Uma torre branca. Ela leva a outra terra.') : ''
+    return <FarPlace pos={pos} name={content ? contentLabel : null} note={note} en={isEn} />
+  }
+
   return (
     <div>
       <div className="flex items-center gap-2 mb-2">
@@ -872,7 +904,7 @@ function ActiveTileInfoPanel({
         )}
         {enemyInfo?.predator && (
           <span className="rounded border border-purple-400/20 px-1.5 py-0.5 font-semibold text-purple-400">
-            Predator +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
+            {isEn ? 'Predator' : 'Predador'} +{Math.max(0, enemyInfo.level - enemyInfo.baseLevel)}
           </span>
         )}
         {enemyInfo && enemyInfo.rarity !== 'normal' && (
@@ -916,7 +948,7 @@ function ActiveTileInfoPanel({
 
       {enemyInfo && (
         <div className="flex flex-wrap gap-3 text-[11px] text-slate-400">
-          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">Nv.{enemyInfo.level}</span></span>
+          <span>{enemyInfo.template.emoji} {monsterName(enemyInfo.template, isEn)} <span className="text-red-400 font-semibold">{isEn ? 'Lv.' : 'Nv.'}{enemyInfo.level}</span></span>
           <span>HP <span className="text-slate-300">{enemyInfo.stats.maxHp}</span></span>
           <span>ATK <span className="text-slate-300">{enemyInfo.stats.atk}</span></span>
           <span>DEF <span className="text-slate-300">{enemyInfo.stats.def}</span></span>
@@ -934,19 +966,23 @@ function ActiveTileInfoPanel({
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
 
+      {__UI_NOVA__ && NOVA && content?.type === 'npcRescue' && !explored && (
+        <p className="text-[11px]">{isEn ? 'Defeat the predator to free its captive.' : 'Vença o predador para resgatar quem ele prendeu.'}</p>
+      )}
+
       {content?.type === 'market' && (
         <div className="text-[11px] text-indigo-400/80">
-          {isEn ? 'Walk here to enter the shop.' : 'Va ate aqui para entrar na loja.'}
+          {isEn ? 'Walk here to enter the shop.' : 'Vá até aqui para entrar na loja.'}
         </div>
       )}
       {content?.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>
@@ -1016,7 +1052,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
         <div className="text-[11px] text-slate-400">
           {explored
             ? <span className="text-green-700">{isEn ? 'Collected' : 'Coletado'}</span>
-            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demon Dourado para receber um baú.'}</span>
+            : <span>{isEn ? 'Defeat the Golden Demon to claim a chest.' : 'Derrote o Demônio Dourado para receber um baú.'}</span>
           }
         </div>
       )}
@@ -1041,7 +1077,7 @@ export function TileInfoPanel({ tile, onClose, tilesPlaced = 0 }: { tile: Placed
       )}
       {content.type === 'tileMarket' && (
         <div className="text-[11px] text-sky-400/80">
-          {isEn ? 'Walk here to buy extra deck tiles.' : 'Va ate aqui para comprar tiles extras para o deck.'}
+          {isEn ? 'Walk here to buy extra deck tiles.' : 'Vá até aqui para comprar peças extras para o deck.'}
         </div>
       )}
     </div>

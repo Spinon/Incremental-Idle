@@ -37,8 +37,11 @@ import { LOCAL_PLAY_KEY } from './store/save'
 import { syncLiveScene } from './lib/session'
 import { useHeroStats } from './lib/heroDerived'
 import { battleStats } from './modules/hero/stats'
+import { NOVA } from './lib/nova'
 import type { OfflineSyncState } from './hooks/useGameLoop'
 
+const NovaShell = __UI_NOVA__ && NOVA ? lazy(() => import('./nova/NovaShell')) : null
+if (__UI_NOVA__ && NOVA) void import('./nova/NovaShell').catch(() => {})
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
@@ -282,7 +285,7 @@ function GameRoot() {
 
   // The arena observer handles scrolling only while the battle tab is mounted.
   useEffect(() => {
-    if (!gamePausedForSync) setShowMini(activeTab !== 'battle')
+    if (!gamePausedForSync && !NOVA) setShowMini(activeTab !== 'battle')
   }, [activeTab, gamePausedForSync, scene, setShowMini])
 
   // Sync hero stats → battle store whenever attributes, equipment or level change.
@@ -325,17 +328,24 @@ function GameRoot() {
     )
   }
 
+  const overlays = <>
+    <HeroDyes />
+    <CloudSaveConflictModal />
+    {gamePausedForSync && !reviewingImport && !cloudPendingRemote && (
+      <CloudSyncOverlay isEn={lang === 'en'} status={cloudStatus} />
+    )}
+    {trial && !gamePausedForSync && <TabBoundary isEn={lang === 'en'}><GuardianTrial /></TabBoundary>}
+  </>
+  if (NovaShell) return <TabBoundary isEn={lang === 'en'}>
+    <NovaShell paused={gamePausedForSync} interiorKey={interiorKey} style={heroDye(skin)}>{overlays}</NovaShell>
+  </TabBoundary>
+
   return (
     <div className="ii-shell" data-tab-active={activeTab} data-mini={showMini} data-skin={skin ?? 'default'} style={heroDye(skin)}>
-      <HeroDyes />
+      {overlays}
       {/* Keep rewards queued while the player is choosing a timed room action. */}
       {(activeTab !== 'battle' || scene === 'map') && <NotifToast />}
-      <CloudSaveConflictModal />
-      {gamePausedForSync && !reviewingImport && !cloudPendingRemote && (
-        <CloudSyncOverlay isEn={lang === 'en'} status={cloudStatus} />
-      )}
       <StickyBar paused={gamePausedForSync} />
-      {trial && !gamePausedForSync && <TabBoundary isEn={lang === 'en'}><GuardianTrial /></TabBoundary>}
 
       {/* Main layout */}
       <main className="ii-main">

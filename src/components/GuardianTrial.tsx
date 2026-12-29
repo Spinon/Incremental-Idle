@@ -9,9 +9,11 @@ import './GuardianTrial.css'
 
 /** One column per target keeps them apart; the rest of the position is only looks. */
 function scatter(count: number) {
+  // Half of the largest target, so none leaves a small screen.
+  const inside = (percent: number) => `clamp(48px, ${percent}%, 100% - 48px)`
   return Array.from({ length: count }, (_, i) => ({
-    left: `${(i + 0.3 + Math.random() * 0.4) / count * 100}%`,
-    top: `${20 + Math.random() * 60}%`,
+    left: inside((i + 0.3 + Math.random() * 0.4) / count * 100),
+    top: inside(20 + Math.random() * 60),
   }))
 }
 

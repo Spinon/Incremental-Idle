@@ -70,7 +70,9 @@ async function simulate({ level, seed, totalMs, gap, equippedWeapons, weaponProg
     session.inventory.autoSell.overflow = route === 'overflow'
   }
 
-  const worker = new Worker(study ? '/tests/balance-xp-worker.mjs' : '/tests/balance-worker.mjs', { type: 'module' })
+  // The suffix is Vite's own for a worker: it brings the build constants, as in the game.
+  const file = study ? '/tests/balance-xp-worker.mjs' : '/tests/balance-worker.mjs'
+  const worker = new Worker(file + '?worker_file&type=module', { type: 'module' })
   let timer
   try {
     return await new Promise((resolve, reject) => {
@@ -279,6 +281,7 @@ let browser
 try {
   server = await createServer({
     configFile: false, envFile: false, envPrefix: 'BAL01_UNUSED_', cacheDir, publicDir: false,
+    define: { __UI_NOVA__: 'false' },
     server: {
       host: '127.0.0.1', port: 0, hmr: false, ws: false, watch: null,
       headers: { 'Content-Security-Policy': "default-src 'self'; connect-src 'none'" },

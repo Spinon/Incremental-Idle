@@ -1,52 +1,10 @@
 import { useState } from 'react'
-import { Flame, FlaskConical, Heart, Map, Moon, Shield, ShieldPlus, Snowflake, Sparkles, Sprout, Sword, Swords } from 'lucide-react'
-import { getBaseSpeed, getDerivedStats } from '../formulas/derived'
+import { Heart, Shield, Sword } from 'lucide-react'
+import { getDerivedStats } from '../formulas/derived'
 import type { useHeroStats } from '../lib/heroDerived'
 import type { Attributes, DerivedStats } from '../types/hero'
+import { STAT_GROUPS, formatStat, type StatGroup } from './heroStatList'
 
-const groups = {
-  combat: [Swords, 'Combate', 'Combat', [
-    ['atk', 'Ataque', 'Attack'],
-    ['def', 'Defesa', 'Defense'],
-    ['maxHp', 'Vida máxima', 'Max HP'],
-    ['attackSpeed', 'Velocidade de ataque', 'Attack speed'],
-    ['dodgeChance', 'Esquiva', 'Dodge'],
-    ['accuracy', 'Precisão', 'Accuracy'],
-    ['critChance', 'Chance crítica', 'Critical chance'],
-    ['critDamage', 'Dano crítico', 'Critical damage'],
-    ['damageReduction', 'Redução de dano', 'Damage reduction'],
-  ]],
-  magic: [Sparkles, 'Magia', 'Magic', [
-    ['magicDamage', 'Dano mágico', 'Magic damage'],
-    ['healBonus', 'Eficácia de cura', 'Healing bonus'],
-    ['maxMana', 'Mana máxima', 'Max mana'],
-    ['manaRegen', 'Regeneração de mana', 'Mana regeneration'],
-    ['manaEfficiency', 'Eficiência de mana', 'Mana efficiency'],
-  ]],
-  explore: [Map, 'Exploração', 'Exploration', [
-    ['maxStamina', 'Stamina máxima', 'Max stamina'],
-    ['staminaRegen', 'Regeneração de stamina', 'Stamina regeneration'],
-    ['staminaEfficiency', 'Eficiência de stamina', 'Stamina efficiency'],
-    ['moveSpeed', 'Movimento', 'Movement speed'],
-    ['maxSpeed', 'Vel. máx. sustentável', 'Max sustainable speed'],
-    ['vision', 'Visão', 'Vision'],
-  ]],
-  economy: [FlaskConical, 'Economia', 'Economy', [
-    ['dropChance', 'Chance de itens', 'Drop rate'],
-    ['goldEfficiency', 'Desconto em compras', 'Purchase discount'],
-    ['goldMultiplier', 'Bônus de ouro', 'Gold bonus'],
-    ['xpBonus', 'Bônus de XP', 'XP bonus'],
-  ]],
-  resist: [ShieldPlus, 'Resistências', 'Resistances', [
-    ['resIgnea', 'Ígnea', 'Fire', Flame],
-    ['resGlacial', 'Glacial', 'Cold', Snowflake],
-    ['resSombria', 'Sombria', 'Dark', Moon],
-    ['resVital', 'Vital', 'Bio', Sprout],
-  ]],
-} as const
-
-type Group = keyof typeof groups
-type Stat = keyof DerivedStats | 'maxSpeed'
 type Props = {
   stats: ReturnType<typeof useHeroStats>
   sources: string[]
@@ -57,46 +15,17 @@ type Props = {
 }
 
 export default function HeroStats({ stats, sources, en, level, attributes, number }: Props) {
-  const [group, setGroup] = useState<Group>('combat')
+  const [group, setGroup] = useState<StatGroup>('combat')
   const { baseDerived, withParty, equipped, armed, derived } = stats
   const initial = getDerivedStats(attributes)
-  const percent = (value: number) => number(value * 100) + '%'
-  function format(key: Stat, source: DerivedStats) {
-    if (key === 'maxSpeed') return getBaseSpeed(source) + '×'
-    const value = source[key]
-    switch (key) {
-      case 'attackSpeed':
-      case 'critDamage':
-      case 'healBonus':
-      case 'staminaEfficiency':
-      case 'manaEfficiency':
-      case 'moveSpeed':
-      case 'goldMultiplier':
-      case 'xpBonus':
-        return (value >= 1 ? '+' : '') + percent(value - 1)
-      case 'goldEfficiency':
-        return percent(1 - 1 / value)
-      case 'dodgeChance':
-      case 'accuracy':
-      case 'critChance':
-      case 'damageReduction':
-      case 'dropChance':
-      case 'resIgnea':
-      case 'resGlacial':
-      case 'resSombria':
-      case 'resVital':
-        return percent(value)
-      default:
-        return number(value)
-    }
-  }
+  const format = (key: Parameters<typeof formatStat>[0], source: DerivedStats) => formatStat(key, source, number)
 
   return (
     <section className="ih-stats">
       <div>
         <div className="ih-groups" role="group" aria-label={en ? 'Stats' : 'Estatísticas'}>
-          {(Object.keys(groups) as Group[]).map(id => {
-            const [Icon, ptLabel, enLabel] = groups[id]
+          {(Object.keys(STAT_GROUPS) as StatGroup[]).map(id => {
+            const [Icon, ptLabel, enLabel] = STAT_GROUPS[id]
             return (
               <button type="button" key={id} aria-pressed={id === group} onClick={() => setGroup(id)}>
                 <Icon />{en ? enLabel : ptLabel}
@@ -104,10 +33,10 @@ export default function HeroStats({ stats, sources, en, level, attributes, numbe
             )
           })}
         </div>
-        <table aria-label={groups[group][en ? 2 : 1]}>
+        <table aria-label={STAT_GROUPS[group][en ? 2 : 1]}>
           <thead><tr><th>{en ? 'Stat' : 'Estatística'}</th><th>Base</th><th>Total</th></tr></thead>
           <tbody>
-            {groups[group][3].map(([key, ptLabel, enLabel, Icon]) => {
+            {STAT_GROUPS[group][3].map(([key, ptLabel, enLabel, Icon]) => {
               const values = [baseDerived, withParty, equipped, armed, derived].map(source => format(key, source))
               const title = values.map((value, index) => sources[index] + ': ' + value).join('\n')
               return (

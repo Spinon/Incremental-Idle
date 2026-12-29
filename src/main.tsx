@@ -4,6 +4,7 @@ import { setAutoFreeze } from 'immer'
 import './index.css'
 import SaveRecovery from './components/SaveRecovery'
 import type { RecoveryReason } from './store/save'
+import { NOVA } from './lib/nova'
 import { SaveTabBusyError, tabLifetime } from './infrastructure/saveTabLock'
 
 // Immer deep-freezes every new state by default; on the map store (thousands
@@ -45,6 +46,11 @@ function BootstrapNotice({ busy }: { busy: boolean }) {
 }
 
 async function start() {
+  // The login, recovery and offline screens come up without the game; they need its look too.
+  if (__UI_NOVA__ && NOVA) {
+    document.documentElement.classList.add('nova', 'dark')
+    await import('./nova/screens.css')
+  }
   let session
   try {
     session = await import('./infrastructure/saveSession')

@@ -3,16 +3,18 @@ import { Settings } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
 import { availableSources } from '../modules/legacyImport/source'
-import LegacyImport from './LegacyImport'
+import TabBoundary from './TabBoundary'
 import { useSettingsStore } from '../store/settingsStore'
 import { useNotifStore } from '../store/notifStore'
-import { LOCAL_PLAY_KEY, resetLocalGameStorage } from '../store/save'
+import { LOCAL_PLAY_KEY } from '../store/save'
+import { resetProgress, returnToCloudLogin } from '../lib/account'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 import { saveContext } from '../infrastructure/saveSession'
 
-// Local preview only. The production build drops both the branch and the chunk.
-const DevBiomes = import.meta.env.DEV ? lazy(() => import('./DevBiomes')) : null
+const LegacyImport = lazy(() => import('./LegacyImport'))
+// Local preview only, or a test build that asks for it. The production build drops both the branch and the chunk.
+const DevBiomes = import.meta.env.DEV || import.meta.env.VITE_DEV_BIOMES ? lazy(() => import('./DevBiomes')) : null
 
 export default function SettingsMenu({ authOnly = false, children }: { authOnly?: boolean; children?: ReactNode }) {
   const [open, setOpen]           = useState(false)
@@ -62,29 +64,6 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
     setResetOpen(false)
     setResetInput('')
     requestAnimationFrame(() => trigger.current?.focus())
-  }
-
-  function handleReset() {
-    const keepLocalPlay = localPlay || !!cloudUser
-
-    // Fire the cloud sign-out WITHOUT awaiting. Awaiting it (network round-trips
-    // for the lock release + auth sign-out) yields control back to the event
-    // loop, letting the running game loop re-persist the OLD in-memory state
-    // over the fresh save we write below — which is why reset only worked from
-    // local-play mode. The session lock lease covers a missed release.
-    if (cloudUser) void signOut()
-
-    // Clear only this profile's local data, not other accounts or slots.
-    resetLocalGameStorage({ keepLocalPlay })
-
-    // Synchronous from here to reload: no await means the game loop cannot
-    // fire a persist tick that would clobber the fresh save written above.
-    window.location.reload()
-  }
-
-  function returnToCloudLogin() {
-    localStorage.removeItem(LOCAL_PLAY_KEY)
-    window.location.reload()
   }
 
   async function handlePasswordUpdate() {
@@ -282,7 +261,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                   </div>
 
                   {cloudUser && cloudUser.id === saveContext.userId && saveContext.slot === 'default' && (
-                    <LegacyImport
+                    <TabBoundary isEn={lang === 'en'}><LegacyImport
                       lang={lang}
                       account={cloudUser.email || cloudUser.id}
                       {...availableSources()}
@@ -290,7 +269,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                       onPreview={previewImport}
                       onCancel={cancelImport}
                       onConfirm={confirmImport}
-                    />
+                    /></TabBoundary>
                   )}
 
                   {passwordOpen && (
@@ -424,7 +403,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                 type="text"
                 value={resetInput}
                 onChange={e => setResetInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && canConfirmReset) handleReset() }}
+                onKeyDown={e => { if (e.key === 'Enter' && canConfirmReset) resetProgress() }}
                 placeholder="RESTART"
                 spellCheck={false}
                 className={cn(
@@ -446,7 +425,7 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
                 {lang === 'en' ? 'Cancel' : 'Cancelar'}
               </button>
               <button
-                onClick={handleReset}
+                onClick={resetProgress}
                 disabled={!canConfirmReset}
                 className={cn(
                   'flex-[2] py-2 rounded-lg text-sm font-bold transition-colors',

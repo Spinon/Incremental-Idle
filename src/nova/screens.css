@@ -1,0 +1,139 @@
+@import './themes.css';
+
+/* ---------- A question over the game, on a board of the biome ---------- */
+.nova dialog:not(.gt-dialog, .ii-auto-dialog)::backdrop { background: #0b0706c9; backdrop-filter: none }
+.nova :is(
+  dialog:not(.gt-dialog, .ii-auto-dialog, [aria-labelledby=offline-title], [aria-labelledby=sync-title], [aria-labelledby=save-choice]),
+  dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title], [aria-labelledby=save-choice]) > div,
+  .ii-auth-panel, body > div > main[lang]
+) {
+  --edge: polygon(0 8px, 8px 8px, 8px 0, calc(100% - 8px) 0, calc(100% - 8px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 8px), 0 calc(100% - 8px));
+  width: min(480px, calc(100vw - 24px)); max-width: none; min-height: 0; max-height: calc(100dvh - 24px); margin: auto; padding: 28px 32px 30px; overflow: hidden auto;
+  border: 0; border-radius: 0; text-align: left; font: 19px/1.35 var(--nv-text); color: var(--ii-text);
+  background: var(--ii-bg) var(--nv-floor) 0 0 / 192px; box-shadow: inset 0 0 0 5px var(--nv-button), inset 0 0 0 8px var(--nv-button-shade); clip-path: var(--edge); image-rendering: pixelated;
+}
+.nova dialog[aria-labelledby=save-choice] { width: 100%; max-width: 100%; max-height: 100%; margin: auto; padding: 0 }
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title], [aria-labelledby=save-choice]) > div div { padding: 0; border: 0; background: none; letter-spacing: 0; text-transform: none; font-size: inherit; line-height: inherit }
+.nova dialog:not(.gt-dialog, .ii-auto-dialog) :is(h2, p, legend, label, div) { color: inherit }
+.nova dialog:not(.gt-dialog, .ii-auto-dialog) h2, .nova .ii-auth-panel h1, .nova body > div > main[lang] h1 { margin: 0 0 14px; font: 400 44px/.95 var(--ii-heading); color: var(--ii-text); outline: 0 !important; box-shadow: none !important }
+.nova dialog:not(.gt-dialog, .ii-auto-dialog) p { margin: 0 0 14px; font-size: inherit; line-height: inherit }
+.nova dialog:not(.gt-dialog, .ii-auto-dialog) :is(strong, code) { font: 400 1.05em/1 var(--nv-pixel); color: var(--ii-gold) }
+.nova #offline-title, .nova dialog[aria-labelledby=sync-title] > div > div:first-child, .nova dialog[aria-labelledby=save-choice] > div > div:first-child > p { margin: 0 0 6px !important; font: 21px/1 var(--nv-pixel) !important; letter-spacing: 0; text-transform: none; color: var(--ii-gold) !important; outline: 0 !important; box-shadow: none !important }
+/* What may be lost */
+.nova dialog :is(#save-warning, [id$='-warning']:not(#reset-warning, :has(strong))), .nova [id$='-warning'] > p:last-child, .nova #restore-warning {
+  padding: 10px 14px 12px; border: 0; border-radius: 0; font-size: 18px !important; line-height: 1.3; color: var(--ii-text) !important; background: var(--ii-surface); box-shadow: inset 5px 0 0 #ffb54a;
+}
+.nova dialog [role=alert] { font-weight: 700; color: #a32a1c !important }
+.nova.dark dialog [role=alert] { color: #ff9c8f !important }
+
+/* Buttons: the last one goes on, the others step back */
+.nova :is(dialog:not(.gt-dialog, .ii-auto-dialog) button, .ii-auth-primary, .ii-auth-local, body > div > main[lang] button) {
+  flex: 1 1 0; width: auto; min-height: 48px; padding: 2px 16px 6px; border: 0; border-radius: 0; font: 400 21px/1 var(--nv-pixel); color: var(--nv-button-text); background: var(--nv-button);
+  box-shadow: inset 0 3px 0 var(--nv-button-light), inset 0 -5px 0 var(--nv-button-shade); clip-path: var(--nv-corners); filter: none;
+}
+.nova :is(dialog:not(.gt-dialog, .ii-auto-dialog) button, .ii-auth-local, body > div > main[lang] button):hover:enabled { background: var(--nv-button-light) }
+.nova :is(
+  dialog:is([aria-labelledby=offline-title], [aria-labelledby=save-choice], [aria-labelledby=dev-title]) button:last-child,
+  .ii-auth .ii-auth-primary, body > div > main[lang] > button, body > div > main[lang] > div > button:first-child
+) { color: var(--nv-on-gold); background: var(--ii-gold); box-shadow: inset 0 -5px 0 #0004 }
+.nova :is(dialog button[data-danger=true], [data-testid=sandbox-confirm], [data-testid=legacy-confirm], [data-testid=confirm-save-restore]) { color: #fff3d6 !important; background: #a12a2a !important; box-shadow: inset 0 3px 0 #d8584d, inset 0 -5px 0 #5e141a !important }
+.nova :is(dialog, main[lang], .ii-auth) button:focus-visible { outline: 3px solid var(--nv-paper); outline-offset: -5px }
+.nova dialog button:disabled { opacity: .5 }
+.nova dialog:not(.gt-dialog, .ii-auto-dialog) :is(form > div:last-child, div:has(> button)) { display: flex; flex-wrap: wrap; flex-direction: row; gap: 8px; margin: 16px 0 0 }
+
+/* Fields */
+.nova dialog input[type=text], .nova .ii-auth-input {
+  display: flex; width: 100%; height: 48px; margin: 6px 0 0; padding: 0 14px 2px; border: 0; border-radius: 0; font: 20px/1 var(--nv-text); color: var(--ii-text); background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003;
+}
+.nova dialog input:focus-visible, .nova .ii-auth-input:focus-within { outline: 3px solid var(--ii-gold); outline-offset: -3px; box-shadow: inset 0 4px 0 #0003 }
+.nova dialog input::placeholder { color: var(--ii-muted); opacity: .6 }
+.nova dialog label { font: 20px/1.3 var(--nv-pixel) }
+.nova dialog label:has([type=checkbox]) { display: flex; align-items: center; gap: 12px; min-height: 44px; font: inherit; cursor: pointer }
+.nova dialog [type=checkbox] { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--ii-gold) }
+.nova dialog table { margin: 0 0 14px; font: 20px/1.2 var(--nv-pixel) }
+.nova dialog :is(th, td) { padding: 7px 0; font-weight: 400; border-color: var(--ii-line) }
+.nova dialog tr { border-color: var(--ii-line) }
+.nova dialog td:last-child { color: var(--ii-gold) }
+
+/* The two saves side by side */
+.nova dialog[aria-labelledby=save-choice] .grid > div { padding: 12px 14px 16px; text-align: center; background: var(--ii-surface); box-shadow: inset 0 4px 0 #0003 }
+.nova dialog[aria-labelledby=save-choice] .grid > div p { margin: 0; color: var(--ii-muted) }
+.nova dialog[aria-labelledby=save-choice] .grid > div p:last-child { font: 32px/1 var(--nv-pixel); color: var(--ii-text) }
+
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]) :is([role=progressbar], .animate-pulse) { transition: none; border-radius: 0 }
+.nova dialog [role=progressbar], .nova dialog[aria-labelledby=sync-title] div:has(> .animate-pulse) { height: 26px; margin: 14px 0 6px; padding: 4px !important; border-radius: 0; background: var(--nv-ink) !important }
+.nova dialog [role=progressbar] > div, .nova dialog .animate-pulse { height: 100%; border-radius: 0; background: #d9a72c !important; box-shadow: inset 0 4px 0 #ffe08a, inset 0 -4px 0 #8a6212 }
+.nova dialog [role=progressbar] + div { font: 20px/1 var(--nv-pixel) !important }
+
+/* ---------- Screens with no game behind: the scenery, the title and the hero ---------- */
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]), .nova .ii-auth, .nova body:has(> div > main[lang]) {
+  --e: 4; --scene: calc(256px * var(--e)) calc(256px * var(--e)); --wide: calc(512px * var(--e)) calc(256px * var(--e));
+  box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; min-height: 0; margin: 0; padding: 16px 12% 16px 16px; overflow: hidden auto; display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 480px); align-items: center; gap: 16px; border: 0; image-rendering: pixelated;
+  background: var(--nv-front) 50% 100% / var(--scene) repeat-x fixed, var(--nv-far);
+}
+.nova[data-ui-biome=desert] dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]) {
+  background: var(--nv-front) 50% 100% / var(--wide) repeat-x, var(--nv-middle) 50% 100% / var(--wide) repeat-x, var(--nv-back) 50% 100% / var(--wide) repeat-x, var(--nv-heaven) 50% 100% / var(--wide) repeat-x;
+}
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]) > div, .nova .ii-auth main, .nova body > div:has(> main[lang]) { grid-area: 1 / 2; width: 100%; margin: auto }
+.nova body > div > main[lang] { width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 14px }
+.nova body > div > main[lang] :is(p, h1) { margin: 0; max-width: none; color: inherit }
+.nova body > div > main[lang] div { max-width: none }
+.nova body > div > main[lang] :is(button) { flex: none; width: 100% }
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::before, .nova .ii-auth-title, .nova body:has(> div > main[lang])::before {
+  content: 'Incremental\A Idle' / ''; white-space: pre-line; grid-area: 1 / 1; align-self: start; justify-self: center; position: static; margin-top: 9vh; transform: none; filter: none;
+  font: 400 clamp(56px, 7vw, 104px)/.8 var(--ii-heading); text-align: center; text-transform: none; color: #ffe9a8; text-shadow: 4px 0 var(--nv-ink), -4px 0 var(--nv-ink), 0 4px var(--nv-ink), 0 -4px var(--nv-ink), 0 9px var(--nv-ink);
+}
+.nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::after, .nova .ii-auth::after, .nova body:has(> div > main[lang])::after {
+  content: ''; position: fixed; left: 21%; bottom: calc(35px * var(--e)); width: 384px; height: 384px; margin-left: -192px; background: url(art/heroi.png) 0 0 / 100%; image-rendering: pixelated; pointer-events: none;
+}
+
+/* The login keeps its own markup */
+.nova .ii-auth { font: 19px/1.35 var(--nv-text); color: var(--ii-text) }
+.nova .ii-auth :is(.ii-auth-emblem, .ii-auth-sparks, .ii-auth-title i, .ii-auth-panel svg:not(.ii-auth-input button svg, .ii-auth-message svg)), .nova .ii-auth-panel::before, .nova .ii-auth-panel::after { display: none }
+.nova .ii-auth-art { display: contents }
+.nova .ii-auth-title::before { content: none }
+.nova .ii-auth-title { content: normal }
+.nova .ii-auth .ii-auth-title span { display: block; text-align: center; padding: 0; font-size: 1em; line-height: .8; background: none; color: inherit; -webkit-text-stroke: 0; margin: 0 }
+.nova .ii-auth .ii-auth-panel { width: 100% }
+.nova .ii-auth-panel h1 { margin-bottom: 8px }
+.nova .ii-auth-hint { margin: 0 0 14px; color: inherit; font-size: inherit }
+.nova .ii-auth form { gap: 12px }
+.nova .ii-auth label { font: 20px/1.2 var(--nv-pixel) }
+.nova .ii-auth-input input { font: 20px/1 var(--nv-text); color: inherit; padding: 0 }
+.nova .ii-auth-input button { color: var(--ii-muted); margin-right: -14px }
+.nova :is(.ii-auth-forgot, .ii-auth-links button) { min-height: 32px; padding: 0 4px; font: 19px/1 var(--nv-pixel); color: var(--ii-gold); text-decoration: underline; text-underline-offset: 4px }
+.nova .ii-auth-forgot { margin-block: -6px }
+.nova .ii-auth-links { margin: 0; text-align: center; font: 19px/1 var(--nv-pixel); color: inherit }
+.nova .ii-auth-divider { margin: 12px 0; font: 19px/1 var(--nv-pixel); color: var(--ii-muted); text-transform: none }
+.nova .ii-auth-divider::before, .nova .ii-auth-divider::after { height: 3px; background: var(--ii-line) }
+.nova .ii-auth :is(.ii-auth-primary, .ii-auth-local) { width: 100% }
+.nova :is(.ii-auth-message, .ii-auth-warning) { width: 100%; padding: 8px 14px 10px; border-radius: 0; text-align: left; font: 18px/1.25 var(--nv-text); color: inherit !important; background: var(--ii-surface); box-shadow: inset 5px 0 0 var(--ii-gold) }
+.nova .ii-auth [role=alert] .ii-auth-message { box-shadow: inset 5px 0 0 #ff6a55 }
+.nova .ii-auth-version { left: 14px; bottom: 10px; font: 19px/1 var(--nv-pixel); color: var(--nv-paper); text-shadow: 0 2px var(--nv-ink) }
+.nova .ii-auth-tools { top: 12px; right: 12px }
+.nova .ii-auth-tools > div > button { min-height: 44px; border: 0; border-radius: 0; font: 20px/1 var(--nv-pixel); color: var(--nv-paper); background: #1a0f0cd9; clip-path: var(--nv-corners) }
+.nova .ii-auth-tools .absolute { border: 4px solid var(--nv-button); border-radius: 0; background: var(--ii-bg); color: var(--ii-text) }
+.nova .ii-auth-tools p { font: 20px/1 var(--nv-pixel); color: var(--ii-muted); text-transform: none }
+.nova .ii-auth-tools button[aria-pressed] { min-height: 44px; border: 0; border-radius: 0; font: 20px/1 var(--nv-pixel); color: var(--ii-text); background: var(--ii-surface) }
+.nova .ii-auth-tools button[aria-pressed=true] { color: var(--nv-on-gold); background: var(--ii-gold) }
+
+@media (max-width: 900px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]), .nova .ii-auth, .nova body:has(> div > main[lang]) { --e: 3; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); align-items: start; justify-items: center; padding: 14px 12px }
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]) > div, .nova .ii-auth main, .nova body > div:has(> main[lang]) { grid-area: 2 / 1; margin: 0 auto; max-width: 480px }
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::before, .nova .ii-auth-title, .nova body:has(> div > main[lang])::before { font-size: 62px; margin: 14px 0 10px }
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::after, .nova .ii-auth::after, .nova body:has(> div > main[lang])::after { left: 50%; z-index: -1; width: 256px; height: 256px; margin-left: -128px }
+  .nova .ii-auth-version { display: none }
+}
+@media (max-width: 759px), (max-height: 550px) {
+  .nova :is(dialog:not(.gt-dialog, .ii-auto-dialog, [aria-labelledby=offline-title], [aria-labelledby=sync-title], [aria-labelledby=save-choice]),
+    dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title], [aria-labelledby=save-choice]) > div, .ii-auth-panel, body > div > main[lang]) { padding: 20px 20px 22px; font-size: 18px }
+  .nova dialog:not(.gt-dialog, .ii-auto-dialog) h2, .nova .ii-auth-panel h1, .nova body > div > main[lang] h1 { font-size: 34px; margin-bottom: 10px }
+  .nova .ii-auth form { gap: 9px }
+}
+/* A phone lying down: everything shrinks to fit beside the panel */
+@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title]), .nova .ii-auth, .nova body:has(> div > main[lang]) { --e: 2; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); padding: 10px 64px 10px 12px }
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::before, .nova .ii-auth-title, .nova body:has(> div > main[lang])::before { font-size: clamp(36px, 6.4vw, 56px); margin-top: 24px }
+  .nova dialog:is([aria-labelledby=offline-title], [aria-labelledby=sync-title])::after, .nova .ii-auth::after, .nova body:has(> div > main[lang])::after { left: calc((100vw - 516px) / 2); width: 192px; height: 192px; margin-left: -96px }
+}

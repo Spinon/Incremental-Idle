@@ -1,4 +1,6 @@
 import { initialRandomState, resumeRandom } from '../core/simulation'
+import { NOVA } from './nova'
+import { watchChest } from '../nova/lastChest'
 import { useMapStore } from '../store/mapStore'
 import { deliverGoods, describeGoods } from '../modules/loot/delivery'
 import { chestOpenSeconds, rollChestLoot } from '../formulas/chests'
@@ -37,7 +39,7 @@ export function tickChestOpening(deltaMs: number, derived: DerivedStats): void {
 
   if (loot.gold > 0) useHeroStore.getState().earnGold(loot.gold)
   if (loot.wordSand > 0) useSpellStore.getState().addWordSand(loot.wordSand)
-  const receipt = deliverGoods(loot, inv)
+  const receipt = deliverGoods(loot, __UI_NOVA__ && NOVA ? watchChest(loot, inv) : inv)
   for (const material of loot.materials) useInventoryStore.getState().addWeaponMaterial(material.tier, material.count)
 
   const parts: string[] = []

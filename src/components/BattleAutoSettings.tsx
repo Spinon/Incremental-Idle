@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, FlaskConical, Sparkles } from 'lucide-react'
+import { ItemGlyph } from './ItemGlyph'
 import { SpellGlyph } from './SpellGlyph'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useSpellStore } from '../store/spellStore'
@@ -42,8 +43,8 @@ function AutoRow({ index, name, icon, detail, enabled, toggle, threshold, change
   )
 }
 
-export default function BattleAutoSettings({ items, spells, autoSlots, isEn }: ShortcutProps) {
-  const [showSpells, setShowSpells] = useState(true)
+export default function BattleAutoSettings({ items, spells, autoSlots, isEn, itemsFirst }: ShortcutProps & { itemsFirst?: boolean }) {
+  const [showSpells, setShowSpells] = useState(!itemsFirst)
   const configs = useInventoryStore(s => s.consumableAutoSlots)
   const setItem = useInventoryStore(s => s.setConsumableAutoSlot)
   const setSpell = useSpellStore(s => s.setAutoSlot)
@@ -86,7 +87,7 @@ export default function BattleAutoSettings({ items, spells, autoSlots, isEn }: S
             : item ? (isEn ? 'Manual only' : 'Somente manual') : undefined
           return (
             <AutoRow key={i} index={i} name={item ? (isEn ? item.nameEn : item.name) : empty}
-              icon={item?.icon} detail={detail} enabled={eligible && cfg.enabled}
+              icon={item && <ItemGlyph item={item} />} detail={detail} enabled={eligible && cfg.enabled}
               toggle={eligible ? () => setItem(i, { ...cfg, enabled: !cfg.enabled }) : undefined}
               threshold={cfg.threshold} change={threshold => setItem(i, { ...cfg, threshold })}
               options={[25, 35, 50, 70]}
