@@ -102,7 +102,7 @@ retorno das escritas pela API e o fluxo Realtime por usuario e slot.
 ## Aplicacao somente local / sandbox isolado
 
 Em Windows, com Docker Desktop local, Node 24, dependencias do projeto e
-Supabase CLI 3.7.0 no cache npm. Nunca usar `link`, `db push` ou um projeto
+Supabase CLI 2.109.1 no cache npm. Nunca usar `link`, `db push` ou um projeto
 existente. A instancia `ii-adm04` deve ser privada e descartavel. A CLI pode
 publicar portas em todas as interfaces. Nao expor a redes nao confiaveis.
 Na primeira inicializacao, a partir da raiz:
@@ -132,7 +132,7 @@ npx.cmd --offline supabase stop --project-id ii-adm04 --workdir tests/supabase-l
 ## Ensaio de restauracao PostgreSQL (ADM-04/05)
 
 Na raiz, com Node 24, Docker local em execucao e a imagem
-`public.ecr.aws/supabase/postgres:17.12.0.009` ja em cache:
+`public.ecr.aws/supabase/postgres:17.6.1.104` ja em cache:
 
 ```powershell
 node tests/supabase-local/restore.mjs

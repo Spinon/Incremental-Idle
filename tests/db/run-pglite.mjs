@@ -36,6 +36,13 @@ try {
   await db.exec(await read('./contract-limits.sql'));
   assert.deepEqual(await snapshot(db), committed, 'Contract counterexamples must leave no changes');
   console.log('PASS: clone duplicate 23505; content, lock and allowed-slot limits; rollback restores baseline');
+  for (const suffix of ['cloud_session_clock', 'sandbox_operations']) {
+    const matches = files.filter(name => name.endsWith('_' + suffix + '.sql'));
+    assert.equal(matches.length, 1, suffix);
+    await db.exec(await read('../../supabase/migrations/' + matches[0]));
+  }
+  await db.exec(await read('./sandbox-clients.sql'));
+  console.log('PASS: session clock, direct tester/admin tools, OAuth denial without audit');
   console.log((await db.query('select version()')).rows[0].version);
 } finally {
   await db.close();

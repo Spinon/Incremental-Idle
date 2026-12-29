@@ -1,6 +1,6 @@
 # [DEV] DEPLOY-01 | Requisitos do Editor 2D no próximo deploy
 
-Estado: Proposta. Registrada em 27/12/2026 a pedido da frente Editor 2D.
+Estado: ajustes implementados e validados localmente para 1.0.62. Registrada em 27/12/2026 a pedido da frente Editor 2D.
 
 Prioridade sugerida: bloqueia o próximo deploy e a migração `sandbox_operations`
 
@@ -13,7 +13,7 @@ O Editor 2D usa o mesmo projeto Supabase e o mesmo site do jogo. Publicar o
 jogo não pode derrubar o Editor nem a tela de autorização dele, e a IA conectada a ele
 não pode agir nas funções do jogo.
 
-## Comportamento
+## Proposta original
 
 1. **Páginas do Editor no site.** `scripts/deploy-pages.ps1` recria a `gh-pages`
    somente com o conteúdo de `dist` e envia com `push -f`. Duas páginas já
@@ -40,11 +40,29 @@ não pode agir nas funções do jogo.
 
 ## Critérios de aceite
 
-- [ ] `npm run build:pages` gera `dist/autorizar-ia/index.html` e `dist/editor/index.html` idênticos aos da `gh-pages`.
-- [ ] Token com `client_id` recebe `false` de `authorize_sandbox_tool` e não gera auditoria.
-- [ ] Token comum de tester e admin continua autorizado.
-- [ ] Os dois casos cobertos em `tests/db` com dados sintéticos.
+- [x] `npm run build:pages` gera `dist/autorizar-ia/index.html` e `dist/editor/index.html` idênticos aos da `gh-pages`.
+- [x] Token com `client_id` recebe `false` de `authorize_sandbox_tool` e não gera auditoria.
+- [x] Token comum de tester e admin continua autorizado.
+- [x] Os dois casos cobertos em `tests/db` com dados sintéticos.
 
 ## Fora do escopo
 
 Deploy, aplicação de migrações e mudanças no login do Supabase.
+
+## Validação de 28/12/2026
+
+- O build de publicação usa `VITE_UI=nova` e `II_PAGES_SOURCE` com o SHA da
+  gh-pages recém-consultada. O Vite lê os dois blobs com `git cat-file` para
+  evitar a conversão CRLF do Windows. O script confere a identidade em `dist`
+  e exige que a referência remota continue na revisão consultada ao publicar.
+- Conferência local contra `7653eb9`: editor com 1.024.305 bytes e autorizar-ia com
+  14.907 bytes, ambos idênticos. Em cada publicação, repetir com a revisão vigente.
+- A migração pendente recusa clientes OAuth antes das consultas de autorização
+  e da gravação da auditoria. Testado com tester e admin em `tests/db/sandbox-clients.sql`.
+- Supabase local com contas sintéticas: papéis, troca de conta, geração de sandbox,
+  gravações, OTP e navegador passaram. PostgreSQL 17.6 em contêineres isolados:
+  restauração de 18 saves, perfis, auditoria, funções e permissões aprovada.
+- Recuperação: manter o commit anterior do Pages e reverter só o cliente se
+  necessário. As mudanças no banco são aditivas. Preservar a coluna de geração,
+  a auditoria e as gravações posteriores. Nunca restaurar um snapshot antigo
+  sobre dados mais recentes sem reconciliação.

@@ -238,6 +238,8 @@ async function checkAccounts(page, origin) {
     await signedOut(page)
     await page.waitForFunction(() => window.cloudState().status === 'signed-out')
     check(gameRequests === 0 && await localState() === before)
+    // Respect the one-second local GoTrue interval between OTP requests.
+    await page.waitForTimeout(1100)
     await verify(false)
     stage = 'ADM-04: nova senha sem tocar nos saves'
     await page.getByLabel('Nova senha', { exact: true }).fill(newPassword)

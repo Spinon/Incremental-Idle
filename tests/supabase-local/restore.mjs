@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 
-const image = 'public.ecr.aws/supabase/postgres:17.12.0.009'
+const image = 'public.ecr.aws/supabase/postgres:17.6.1.104'
 const file = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const authorization = file('../../supabase/migrations/20261220121003_sandbox_slot_authorization.sql')
 const clock = file('../../supabase/migrations/20261220121501_cloud_session_clock.sql')
@@ -31,8 +31,9 @@ function sql(id, query, user = 'supabase_admin') {
 }
 
 async function start() {
+  const password = randomUUID()
   const id = docker(['run', '--rm', '--detach', '--network=none', '--pull=never',
-    '--label', 'ii.adm04=restore', '--env', 'POSTGRES_PASSWORD=' + randomUUID(), image])
+    '--label', 'ii.adm04=restore', '--env', 'POSTGRES_PASSWORD=' + password, '--env', 'PGPASSWORD=' + password, image])
     .toString().trim()
   assert.match(id, /^[a-f0-9]{64}$/)
   containers.add(id)
@@ -41,11 +42,19 @@ async function start() {
     // The entrypoint's temporary bootstrap server only accepts Unix sockets.
     try {
       exec(id, ['pg_isready', '-h', '127.0.0.1', '-U', 'supabase_admin', '-d', 'postgres'])
-      if (sql(id, "select to_regprocedure('auth.uid()') is not null") === 't') return id
+      if (sql(id, "select to_regprocedure('auth.uid()') is not null") === 't') break
     } catch { /* server may still be starting */ }
     await delay(300)
   }
-  throw new Error('Supabase PostgreSQL did not finish starting')
+  if (Date.now() >= deadline) throw new Error('Supabase PostgreSQL did not finish starting')
+  // Standalone Postgres lacks the helper installed by GoTrue in the full stack.
+  if (sql(id, "select to_regprocedure('auth.jwt()') is null") === 't') {
+    sql(id, `create function auth.jwt() returns jsonb language sql stable as $$
+      select coalesce(nullif(current_setting('request.jwt.claim', true), ''),
+                      nullif(current_setting('request.jwt.claims', true), ''))::jsonb
+    $$`)
+  }
+  return id
 }
 
 function stop(id) {

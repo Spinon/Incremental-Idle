@@ -96,6 +96,9 @@ language plpgsql security definer set search_path = '' as $$
 declare
   actor uuid := auth.uid();
 begin
+  -- This definer bypasses RLS. An OAuth client (including Editor 2D) must
+  -- never use the player's privileges or write a game audit event.
+  if auth.jwt() ->> 'client_id' is not null then return false; end if;
   if actor is null or p_slot is null or p_slot not in ('sandbox-1','sandbox-2','sandbox-3')
       or p_tool is null or p_tool not in ('gold','sand','bits') then return false; end if;
   perform 1 from public.game_roles where user_id = actor and role in ('tester','admin') for share;
@@ -125,6 +128,7 @@ declare
   stamp timestamptz := date_trunc('milliseconds', clock_timestamp());
   body jsonb;
 begin
+  if auth.jwt() ->> 'client_id' is not null then return 'denied'; end if;
   if actor is null or p_slot is null or p_slot not in ('sandbox-1','sandbox-2','sandbox-3')
     or p_action is null or p_action not in ('create','clone','discard','recreate')
     or not exists (select 1 from public.game_roles where user_id = actor and role in ('tester','admin'))
