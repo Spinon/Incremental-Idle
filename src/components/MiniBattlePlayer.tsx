@@ -137,7 +137,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
 
-  const { store, derivedStats, mana, items, spells, motion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { store, derivedStats, mana, items, spells, motion, heroMotion, isEnemyAttacking } = useBattleView()
   const { player, enemy, phase, winner, log, speed: battleSpeed } = store
   const heroLevel = useHeroStore(s => s.level)
   const heroConfig = useHeroStore(s => s.heroConfig)
@@ -433,7 +433,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
                 <button type="button" className="mini-fight" title={openLabel} aria-label={openLabel}
                   onClick={openBattleTabAndPause}>
                   <span key={playerHitKey} className={cn('mini-hero', playerHitKey > 0 && 'anim-flash')}>
-                    <HeroSprite config={heroConfig} size={54} attacking={isPlayerAttacking} attackDurationMs={attackDurationMs} />
+                    <HeroSprite config={heroConfig} size={54} motion={heroMotion} />
                   </span>
                   <span key={`e-${enemyHitKey}`} className={cn('mini-enemy', enemyHitKey > 0 && 'anim-flash')}>
                     {enemyVisual}
