@@ -4,17 +4,24 @@ import { STRIKE_MS, TRIALS } from '../modules/fight/trial'
 import { useBattleStore } from '../store/battleStore'
 import { useSettingsStore } from '../store/settingsStore'
 import DecisionDialog from './DecisionDialog'
-import SpriteSlot, { preloadSprite } from './SpriteSlot'
+import SpriteSlot, { useSpriteUrl } from './SpriteSlot'
+import { NOVA } from '../lib/nova'
 import './GuardianTrial.css'
 
 /** One column per target keeps them apart; the rest of the position is only looks. */
 function scatter(count: number) {
   // Half of the largest target, so none leaves a small screen.
   const inside = (percent: number) => `clamp(48px, ${percent}%, 100% - 48px)`
-  return Array.from({ length: count }, (_, i) => ({
-    left: inside((i + 0.3 + Math.random() * 0.4) / count * 100),
-    top: inside(20 + Math.random() * 60),
-  }))
+  return Array.from({ length: count }, (_, i) => {
+    const x = (i + 0.3 + Math.random() * 0.4) / count * 100
+    const y = 20 + Math.random() * 60
+    if (!NOVA) return { left: inside(x), top: inside(y) }
+    // Keep each target inside its own column and below the announcement.
+    return {
+      left: `clamp(calc(${i * 100 / count}% + var(--gt-pad)), ${x}%, calc(${(i + 1) * 100 / count}% - var(--gt-pad)))`,
+      top: i === 1 ? 'var(--gt-mid)' : `clamp(calc(var(--gt-top) + var(--gt-pad)), ${y}%, var(--gt-bottom))`,
+    }
+  })
 }
 
 export default function GuardianTrial() {
@@ -39,10 +46,12 @@ export default function GuardianTrial() {
     }
   }, [])
 
+  const strike = useSpriteUrl(monster + '-strike')
+  const shatter = useSpriteUrl('trial_target-break')
   useEffect(() => {
-    preloadSprite(monster + '-strike')
-    preloadSprite('trial_target-break')
-  }, [monster])
+    if (strike) new Image().src = strike
+    if (shatter) new Image().src = shatter
+  }, [strike, shatter])
 
   // The keyboard goes from one target to the next, then waits for the result.
   useEffect(() => {
@@ -65,6 +74,7 @@ export default function GuardianTrial() {
     <DecisionDialog titleId="trial-title" descriptionId="trial-text" className="gt-dialog" data-testid="guardian-trial">
       <h2 id="trial-title" tabIndex={-1}>{ended
         ? left ? (en ? 'The blow lands!' : 'O golpe acertou!') : (en ? 'Blow interrupted!' : 'Golpe interrompido!')
+        : NOVA && running ? (en ? 'Break the orbs!' : 'Quebre as esferas!')
         : (en ? 'The Guardian prepares a devastating blow' : 'O Guardião prepara um golpe devastador')}</h2>
       <p id="trial-text">{en
         ? `Break the ${broken.length} targets in time. Each one left costs ${damage}% of your maximum health.`

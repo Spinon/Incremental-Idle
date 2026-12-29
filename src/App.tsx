@@ -37,10 +37,10 @@ import { LOCAL_PLAY_KEY } from './store/save'
 import { syncLiveScene } from './lib/session'
 import { useHeroStats } from './lib/heroDerived'
 import { battleStats } from './modules/hero/stats'
-import { NOVA } from './lib/nova'
+import { NOVA, useNova } from './lib/nova'
 import type { OfflineSyncState } from './hooks/useGameLoop'
 
-const NovaShell = __UI_NOVA__ && NOVA ? lazy(() => import('./nova/NovaShell')) : null
+const NovaShell = __UI_NOVA__ ? lazy(() => import('./nova/NovaShell')) : null
 if (__UI_NOVA__ && NOVA) void import('./nova/NovaShell').catch(() => {})
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
@@ -192,6 +192,10 @@ function CloudSyncOverlay({ isEn, status }: { isEn: boolean; status: string }) {
 
 function GameRoot() {
   useAppVersionRefresh()
+  const nova = useNova()
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('nova', nova)
+  }, [nova])
 
   const cloudConfigured = useCloudSaveStore(s => s.configured)
   const cloudStatus = useCloudSaveStore(s => s.status)
@@ -285,8 +289,8 @@ function GameRoot() {
 
   // The arena observer handles scrolling only while the battle tab is mounted.
   useEffect(() => {
-    if (!gamePausedForSync && !NOVA) setShowMini(activeTab !== 'battle')
-  }, [activeTab, gamePausedForSync, scene, setShowMini])
+    if (!gamePausedForSync) setShowMini(!nova && activeTab !== 'battle')
+  }, [activeTab, gamePausedForSync, scene, setShowMini, nova])
 
   // Sync hero stats → battle store whenever attributes, equipment or level change.
   // heroLevel is included so passive level bonuses take effect on level-up.
@@ -336,7 +340,7 @@ function GameRoot() {
     )}
     {trial && !gamePausedForSync && <TabBoundary isEn={lang === 'en'}><GuardianTrial /></TabBoundary>}
   </>
-  if (NovaShell) return <TabBoundary isEn={lang === 'en'}>
+  if (NovaShell && nova) return <TabBoundary isEn={lang === 'en'}>
     <NovaShell paused={gamePausedForSync} interiorKey={interiorKey} style={heroDye(skin)}>{overlays}</NovaShell>
   </TabBoundary>
 

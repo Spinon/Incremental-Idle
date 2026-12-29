@@ -8,6 +8,7 @@ import { useSettingsStore } from '../store/settingsStore'
 import { useNotifStore } from '../store/notifStore'
 import { LOCAL_PLAY_KEY } from '../store/save'
 import { resetProgress, returnToCloudLogin } from '../lib/account'
+import { selectLayout } from '../lib/nova'
 import { useT } from '../i18n/useT'
 import { cn } from '../lib/utils'
 import { saveContext } from '../infrastructure/saveSession'
@@ -120,6 +121,13 @@ export default function SettingsMenu({ authOnly = false, children }: { authOnly?
           >
             {!authOnly && <div className="flex items-center justify-between text-sm font-bold">
               {t.settings.title}<small>v{__APP_VERSION__}</small>
+            </div>}
+            {__UI_NOVA__ && !authOnly && <div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2 font-semibold">Interface</p>
+              <div className="flex gap-2" role="group" aria-label="Interface">
+                <button type="button" aria-pressed="true" className={cn(optionBase, optionActive)}>{lang === 'en' ? 'Classic' : 'Clássica'}</button>
+                <button type="button" aria-pressed="false" onClick={() => selectLayout(true)} className={cn(optionBase, optionIdle)}>{lang === 'en' ? 'New' : 'Nova'}</button>
+              </div>
             </div>}
             {/* Theme */}
             <div>

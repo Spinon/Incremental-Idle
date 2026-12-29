@@ -18,7 +18,12 @@ try {
   await new Promise(resolve => server.httpServer.listen(0, '127.0.0.1', resolve))
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   browser = await chromium.launch({ args: ['--disable-background-networking'] })
-  for (const [width, height, lang] of [[1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt'], [820, 1180, 'en'], [2560, 1440, 'pt']]) {
+  const all = [objects, map, stage, belt, grimoire, gear, party, journal, corner, rooms, switchLayout, trial]
+  const compact = [switchLayout, trial]
+  for (const [width, height, lang, checks = all] of [
+    [1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt'],
+    [820, 1180, 'en'], [2560, 1440, 'pt'], [667, 375, 'pt', compact], [568, 320, 'en', compact],
+  ]) {
     const mobile = width < 1024
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
       serviceWorkers: 'block', reducedMotion: 'reduce' })
@@ -38,7 +43,7 @@ try {
     await page.goto(origin + '/?ui=nova')
     await page.locator('.nv-stage').waitFor({ timeout: 45000 })
     await seed(page)
-    for (const check of [objects, map, stage, belt, grimoire, gear, party, journal, corner, rooms, trial]) {
+    for (const check of checks) {
       try { await check(page, mobile, lang === 'en') }
       catch (error) {
         await page.screenshot({ path: `.qa/nova/${width}-${check.name}.png` })
@@ -807,6 +812,25 @@ async function rooms(page, mobile, en) {
   await sheet(page).locator('.ii-map-viewport').waitFor()
 }
 
+async function switchLayout(page, mobile, en) {
+  await page.evaluate(() => window.nova.fight())
+  const progress = () => page.evaluate(() => [window.nova.hero.getState().gold, window.nova.battle.getState().enemy.hp])
+  const before = await progress()
+  const choice = page.getByRole('group', { name: 'Interface', exact: true })
+  for (const [opener, label, layout, shell] of [
+    ['#nv-cog', en ? 'Classic' : 'Clássica', 'classic', '.ii-shell:not(.nv)'],
+    ['.ii-settings button[aria-expanded]', en ? 'New' : 'Nova', 'nova', '.nv-stage'],
+  ]) {
+    await press(mobile, page.locator(opener).first())
+    await press(mobile, choice.getByRole('button', { name: label, exact: true }))
+    await page.locator(shell).waitFor()
+    assert.equal(new URL(page.url()).searchParams.get('ui'), layout)
+    assert.equal(await page.evaluate(() => localStorage['incremental-idle-interface']), layout)
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('nova')), layout === 'nova')
+    assert.deepEqual(await progress(), before, 'switching keeps the fight on the same page')
+  }
+}
+
 async function trial(page, mobile, en) {
   await page.evaluate(() => {
     const { battle } = window.nova
@@ -814,14 +838,20 @@ async function trial(page, mobile, en) {
     battle.setState(s => ({ enemy: { ...s.enemy, hp: s.enemy.maxHp / 2 } }))
     battle.getState().startTrial()
   })
+  await page.locator('.gt-guardian img[src*="vigia/white_guardian-cast"]').evaluate(img => img.decode())
   await press(mobile, page.getByTestId('guardian-trial').getByRole('button', { name: en ? 'Defend' : 'Defender' }))
-  await page.locator('.gt-target').first().waitFor()
+  await page.locator('.gt-target img[src*="vigia/trial_target-idle"]').first().evaluate(img => img.decode())
   const [dialog, stage] = [await box(page.getByTestId('guardian-trial')), await box(page.locator('.nv-stage'))]
   for (const side of ['left', 'right', 'top', 'bottom']) assert(Math.abs(dialog[side] - stage[side]) <= 1, 'the trial covers the stage')
+  let previousRight = stage.left
   for (const target of await page.locator('.gt-target').all()) {
     const { left, right, top, bottom, width } = await box(target)
     assert(width >= 80 && left >= stage.left && right <= stage.right && top >= stage.top && bottom <= stage.bottom, 'the target is in reach')
+    assert(left >= previousRight, 'targets do not overlap')
+    previousRight = right
   }
+  await press(mobile, page.locator('.gt-target').first())
+  await page.locator('.gt-target:disabled img[src*="vigia/trial_target-break"]').waitFor({ state: 'attached' })
 }
 
 function innerWidth(page) { return page.viewportSize().width }

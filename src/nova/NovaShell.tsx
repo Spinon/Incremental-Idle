@@ -17,6 +17,12 @@ import NovaRoom from './NovaRoom'
 import NovaStage from './NovaStage'
 import { usePressHint } from './usePressHint'
 import './nova.css'
+import './screens.css'
+import { SpriteOverrides } from '../components/SpriteSlot'
+
+const vigia = Object.fromEntries(Object.entries(
+  import.meta.glob<string>('../assets/sprites/vigia/*.png', { eager: true, query: '?url&no-inline', import: 'default' }),
+).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]))
 
 const MapSection = lazy(() => import('../components/map/MapSection'))
 const NovaGear = lazy(() => import('./NovaGear'))
@@ -112,8 +118,10 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
 
   return (
     <div className="ii-shell nv" data-tab-active={settings ? 'settings' : showRoom ? 'battle' : tab} data-skin={skin ?? 'default'} style={style} {...hint.events}>
-      {children}
-      <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
+      <SpriteOverrides value={vigia}>
+        {children}
+        <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
+      </SpriteOverrides>
       <div className="nv-corner">
         <button ref={cog} type="button" id="nv-cog" aria-expanded={settings} title={cogLabel} aria-label={cogLabel} onClick={() => setSettings(!settings)} onKeyDown={leaveSettings}>
           <Settings size={22} />{alarm && <b title={en ? 'The account needs you' : 'A conta precisa de você'} />}

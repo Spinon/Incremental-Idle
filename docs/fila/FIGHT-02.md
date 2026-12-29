@@ -1,7 +1,8 @@
 # [DEV] FIGHT-02 | Prova do Guardião
 
-Estado: protótipo em DEV, validado localmente, com a arte do Guardião da Floresta. Faz
-parte de [WHITE-01](WHITE-01.md).
+Estado: integrado na DEV como parte de [WHITE-01](WHITE-01.md). Lucas aprovou o
+Vigia do Outono e as esferas na [interface nova](UI-NOVA-DEV.md) em 28/12/2026.
+A Clássica mantém a arte anterior. Regras e balanceamento preservados.
 
 Pedido de Lucas (27/12/2026): fazer a prova com espaços de sprite no lugar de
 esferas fixas. Ele fará a arte do Guardião da Floresta e dos alvos. Os números

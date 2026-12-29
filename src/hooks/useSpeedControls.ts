@@ -7,11 +7,10 @@ import { getBaseSpeed } from '../formulas/derived'
 import { NOVA } from '../lib/nova'
 import { staminaRate } from '../modules/hero/resources'
 
-// The new battle bar also holds the history button on a phone.
-const compactSpeeds = NOVA ? '(max-width: 440px)' : '(max-width: 369px)'
-
 /** Pause, the visible window of speeds and the skip button, for any layout. */
 export function useSpeedControls(paused: boolean) {
+  // The new battle bar also holds the history button on a phone.
+  const compactSpeeds = NOVA ? '(max-width: 440px), (max-width: 720px) and (max-height: 550px)' : '(max-width: 369px)'
   const speed       = useBattleStore(s => s.speed)
   const skipAnim    = useBattleStore(s => s.skipAnim)
   const skipSpent   = useBattleStore(s => s.skipSpent)
@@ -38,7 +37,7 @@ export function useSpeedControls(paused: boolean) {
     }
     media.addEventListener('change', resize)
     return () => media.removeEventListener('change', resize)
-  }, [])
+  }, [compactSpeeds])
   const recommendedSpeed = baseSpeed
   const speedAnchor = speedWindowStart ?? Math.max(1, Math.floor(speed > 0 ? speed : resumeSpeed || baseSpeed))
   const visibleSpeedStart = Math.max(1, speedAnchor)

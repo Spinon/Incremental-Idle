@@ -4,6 +4,7 @@ import DecisionDialog from '../components/DecisionDialog'
 import TabBoundary from '../components/TabBoundary'
 import { saveContext } from '../infrastructure/saveSession'
 import { resetProgress, returnToCloudLogin } from '../lib/account'
+import { selectLayout } from '../lib/nova'
 import { availableSources } from '../modules/legacyImport/source'
 import { cancelImport, confirmImport, previewImport, useCloudSaveStore } from '../store/cloudSaveStore'
 import { useNotifStore } from '../store/notifStore'
@@ -44,6 +45,7 @@ export default function NovaSettings({ en }: { en: boolean }) {
     <section className="ng ns">
       <header><h2>{en ? 'Settings' : 'Configurações'}</h2><small>v{__APP_VERSION__}</small></header>
       <div className="ns-options">
+        <Choice name="Interface" value={true} onChange={selectLayout} options={[[false, en ? 'Classic' : 'Clássica'], [true, en ? 'New' : 'Nova']]} />
         <Choice name={en ? 'Theme' : 'Tema'} value={light} onChange={setLight} options={[['biome', en ? 'By biome' : 'Do bioma'], ['light', en ? 'Light' : 'Claro'], ['dark', en ? 'Dark' : 'Escuro']]} />
         <Choice name={en ? 'Language' : 'Idioma'} value={lang} onChange={setLang} options={[['pt', 'Português'], ['en', 'English']]} />
         <Choice name={en ? 'Notices' : 'Avisos'} value={notices} onChange={setNotices} options={[[true, en ? 'On' : 'Ativados'], [false, en ? 'Off' : 'Desativados']]} />

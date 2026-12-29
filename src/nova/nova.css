@@ -324,6 +324,11 @@
 .nv-notice > i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--r) }
 
 /* ---------- Guardian trial: the stage belongs to the guardian ---------- */
+/* Frame 10 of 20 lands at CONTACT_MS, 40% of the attack at every speed. */
+@keyframes vigia-hit {
+  40% { transform: translateX(-50%); animation-timing-function: steps(10, jump-none) }
+  to { transform: translateX(-95%) }
+}
 .nv:has(.gt-dialog) .nv-stage > :not(.nv-scenery, .nv-motes), .nv:has(.gt-dialog) .nv-notice { visibility: hidden }
 .nv dialog.gt-dialog { position: fixed; inset: 0 auto auto 0; width: var(--stage-w); height: var(--stage-h); max-width: none; max-height: none; margin: 0; padding: 18px 20px; border: 0; border-radius: 0; overflow: hidden; color: #fff6dc; background: radial-gradient(circle at 50% 70%, #0b121a66, #070a12e6 75%); text-shadow: 2px 0 #1a0f0c, -2px 0 #1a0f0c, 0 2px #1a0f0c, 0 -2px #1a0f0c }
 .nv dialog.gt-dialog::backdrop { background: linear-gradient(#0000, #0000) 0 0 / var(--stage-w) var(--stage-h) no-repeat, #0a0605a6 }
@@ -331,12 +336,45 @@
 .nv .gt-dialog h2 { font: 400 46px/.95 var(--ii-heading); color: #ffe08a }
 .nv .gt-dialog p { max-width: 34em; margin: 10px auto 0; font: 20px/1.3 var(--nv-text) }
 .nv .gt-dialog p:has(+ .gt-stage > :is(.gt-target, .gt-guardian:last-child)) { display: none }
-.nv .gt-stage { position: absolute; inset: 0; height: auto; border-radius: 0; background: none }
+.nv .gt-stage {
+  --gt-pad: 54px; --gt-top: 112px; --gt-bottom: calc(100% - var(--gt-pad) - 36px);
+  --gt-mid: var(--gt-bottom);
+  position: absolute; inset: 0; height: auto; border-radius: 0; background: none
+}
+.nv .gt-target:enabled {
+  background: radial-gradient(#0a1220 38%, #0a1220cc 61%, transparent 69%);
+  box-shadow: inset 0 0 0 2px #ffcf6c, 0 0 0 2px #1c122a, 0 0 12px #ffc76066;
+}
+.nv .gt-target:enabled::before {
+  content: ""; position: absolute; inset: 45%; rotate: 45deg; color: #fff0aa;
+  box-shadow: var(--pin) 0, calc(-1 * var(--pin)) 0, 0 var(--pin), 0 calc(-1 * var(--pin));
+  --pin: calc(var(--gt-pad) - 10px);
+}
+.nv .gt-target:enabled:is(:hover,:focus-visible) {
+  box-shadow: inset 0 0 0 3px #fff8dc, 0 0 0 2px #1c122a, 0 0 14px #55fff299
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv .gt-target:disabled { visibility: hidden }
+}
 .nv .gt-guardian { bottom: 44px; width: min(512px, 62%, calc(var(--stage-h) * .72)); image-rendering: pixelated }
 .nv .gt-target { width: 96px }
 .nv .gt-start { bottom: 46px; min-width: 200px; min-height: 56px; padding: 0 24px 4px; font: 400 28px/1 var(--nv-pixel); color: var(--nv-ink); background: var(--nv-sun); border: 0; border-radius: 0; box-shadow: inset 0 -5px 0 #0003; clip-path: var(--nv-corners); text-shadow: none }
 .nv .gt-time { position: absolute; z-index: 2; left: 20px; right: 20px; bottom: 16px; height: 14px; margin: 0; padding: 3px; background: var(--nv-ink); border-radius: 0 }
 .nv .gt-time div { background: var(--nv-sun) }
+
+/* The stage can be only 200px high above the table. Keep the instructions and
+   the button beside the summoned orb until the countdown begins. */
+.nv dialog.gt-dialog { container-type: size }
+@container (max-height: 420px) {
+  .nv .gt-dialog:has(.gt-start) :is(h2, p) { width: 59%; margin-inline: auto 0 }
+  .nv .gt-dialog:has(.gt-start) h2 { font-size: clamp(20px, 5.8cqw, 30px) }
+  .nv .gt-dialog:has(.gt-start) p { font-size: clamp(14px, 3.9cqw, 18px); line-height: 1.1 }
+  .nv .gt-stage:has(.gt-start) .gt-guardian { left: 21%; bottom: 50%; translate: -50% 50%; width: min(46cqw, 85cqh) }
+  .nv .gt-stage .gt-start { left: 69%; min-width: 0; width: min(54cqw, 210px); min-height: 44px; bottom: 30px }
+  .nv .gt-stage:has(.gt-target) .gt-guardian { width: min(52cqw, 100cqh - 86px); bottom: 70px }
+  .nv .gt-dialog:not(:has(.gt-start)) h2 { font-size: clamp(22px, 6cqw, 30px) }
+  .nv .gt-stage { --gt-top: 44px }
+}
 
 /* ---------- A place with no tile yet ---------- */
 .nv-far { display: grid; gap: 3px }
@@ -345,7 +383,7 @@
 .nv-far p { font-size: 16px; line-height: 1.3; color: var(--ii-muted) }
 
 /* ---------- Phone: stage, belt, table and post in a column ---------- */
-@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
+@media (max-width: 959px) and (min-height: 551px), (orientation: portrait) {
   .nv { grid-template: minmax(200px, 31%) auto minmax(0, 1fr) calc(70px + env(safe-area-inset-bottom)) / minmax(0, 1fr); grid-template-areas: 'stage' 'belt' 'table' 'post' }
   .nv-post { flex-direction: row; padding-bottom: env(safe-area-inset-bottom) }
   .nv-post::before { inset: -12px 0 0; background: var(--nv-beam) 50% 0 / 384px 128px repeat-x }
@@ -366,6 +404,7 @@
   .nv dialog.gt-dialog { padding: 10px 12px }
   .nv .gt-dialog h2 { font-size: 27px }
   .nv .gt-dialog p { margin-top: 4px; font-size: 16px; line-height: 1.2 }
+  .nv .gt-stage { --gt-pad: 45px; --gt-top: 64px; --gt-bottom: calc(100% - 72px) }
   .nv .gt-target { width: 80px }
   .nv .gt-start { bottom: 30px; min-height: 48px; font-size: 24px }
   .nv .gt-time { left: 12px; right: 12px; bottom: 10px; height: 12px }
@@ -417,7 +456,7 @@
   .nv-notice [data-close] { height: 36px }
 }
 /* Phone lying down */
-@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 550px) and (orientation: landscape) {
   .nv { grid-template-rows: minmax(0, 1fr) 62px; grid-template-columns: minmax(0, 1fr) 64px minmax(300px, 44%) }
   .nv-post::before { background-size: 84px }
   .nv-post button { height: auto; flex: 1; font-size: 0; min-height: 0 }
@@ -432,6 +471,7 @@
   .nv dialog.gt-dialog { padding: 10px 12px }
   .nv .gt-dialog h2 { font-size: 27px }
   .nv .gt-dialog p { margin-top: 4px; font-size: 16px; line-height: 1.2 }
+  .nv .gt-stage { --gt-pad: 45px; --gt-top: 64px; --gt-bottom: calc(100% - 72px) }
   .nv .gt-target { width: 80px }
   .nv .gt-start { bottom: 30px; min-height: 48px; font-size: 24px }
   .nv .gt-time { left: 12px; right: 12px; bottom: 10px; height: 12px }
@@ -456,6 +496,24 @@
   .nv-purse .nv-icon { --t: 1 }
   .nv-xp > span { right: 10px; bottom: 9px; font-size: 14px }
   .nv-sheet { padding: 8px 12px 14px 18px }
+}
+/* Keep both settings and the three targets reachable on small landscape phones. */
+@media (max-height: 550px) and (orientation: landscape) and (max-width: 720px) {
+  .nv { grid-template-columns: minmax(0, 1fr) 48px min(46%, 300px) }
+  .nv-post::before { background-size: 68px }
+  .nv .gt-stage { --gt-pad: 42px }
+  .nv dialog.gt-dialog { min-width: min(256px, 100vw) }
+  .nv-pace { font-size: 17px }
+  .nv-pace .nv-speed { min-width: 32px }
+  .nv-pace .nv-skip { gap: 4px; padding: 0 5px }
+  .nv-history-open { left: 6px; right: auto; top: 64px; padding-inline: 8px }
+  .nv-plate { bottom: calc(112px * var(--unit)) }
+  .nv-belt { grid-template-columns: 46px 19% minmax(0, 1fr) auto; gap: 0 6px; padding-inline: 6px }
+  .nv-portrait, .nv-portrait .nv-face { width: 46px; height: 46px; --d: 46px }
+  .nv-belt .ii-shortcuts { container-type: normal }
+  .nv-purse { gap: 2px; font-size: 18px }
+  .nv-belt .ii-slots { --size: min(38px, 4.65vw); gap: 3px }
+  .nv-belt .ii-slots .ii-auto-open { font-size: 14px }
 }
 /* Narrower windows: the shortcuts share one row instead of wrapping below the edge. */
 @media (min-width: 960px) and (max-width: 1279px) and (min-height: 551px) and (min-aspect-ratio: 1/1) {
@@ -521,7 +579,7 @@
 .nv-sheet .ii-nearby [class*='text-['] { font-size: 15px }
 .nv-sheet .ii-nearby-stats { font-size: 14px }
 .nv-sheet .ii-nearby button :is(.text-slate-800, .dark\:text-slate-200) { color: var(--nv-paper) }
-@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
+@media (max-width: 959px) and (min-height: 551px), (orientation: portrait) {
   .nv-sheet .ii-map-explore { padding: 0 12px 18px; font-size: 17px; flex-wrap: nowrap; gap: 8px }
   .nv-sheet .ii-map-risk { flex: 1 1 0; font-size: 0; gap: 0; flex-wrap: nowrap }
   .nv-sheet .ii-map-risk input { min-width: 40px }
@@ -572,7 +630,7 @@
   .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { top: 48px }
 }
 /* Phone lying down */
-@media (max-height: 550px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 550px) and (orientation: landscape) {
   .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { left: 16px; right: 12px; bottom: 76px; padding: 6px 8px }
   .nv-sheet .ii-map-heading { padding: 4px 8px 0 16px }
   .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { left: 16px; top: 48px }
