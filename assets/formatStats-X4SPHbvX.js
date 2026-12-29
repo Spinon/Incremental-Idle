@@ -1,0 +1,1 @@
+function e(e){return`${(e*100).toFixed(1).replace(/\.0$/,``)}%`}function t(t){let n=t-1;return`${n>=0?`+`:``}${e(n)}`}export{e as n,t};

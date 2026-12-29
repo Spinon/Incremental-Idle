@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-DGeXAQPT.js";var t=e(),n=[[30,80],[28,71],[32,64],[27,70]],r={ranger:0,guardian:1,arcanist:2,cleric:2,rogue:3};function i({npc:e,title:i}){let a=r[e.class],[o,s]=n[a];return(0,t.jsx)(`span`,{className:`nv-person`,style:{"--i":a,"--x":o,"--w":s},title:i,role:i?`img`:void 0,"aria-label":i,"aria-hidden":!i})}export{i as t};

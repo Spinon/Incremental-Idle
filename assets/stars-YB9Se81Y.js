@@ -1,0 +1,1 @@
+var e=`/Incremental-Idle/assets/portal-BCbpUboy.webp`,t=`/Incremental-Idle/assets/stars-DAkp6MTF.webp`;export{e as n,t};

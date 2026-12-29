@@ -1,0 +1,1 @@
+import{t as e}from"./react-BtEmaReD.js";var t={spellId:null,slot:null,itemId:null,itemSlot:null},n=e()(()=>t),r=()=>n.setState(t);export{n,r as t};

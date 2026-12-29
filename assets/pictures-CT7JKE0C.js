@@ -1,0 +1,1 @@
+var e=[`head`,`shoulder`,`chest`,`gloves`,`legs`,`feet`,`acc`,`sword`,`dagger`,`axe`,`staff`,`bow`,`shield`,`stamina`,`mana`,`skip`,`xp`,`effect-shield`,`statBuff`,`physicalDamage`,`enemyDebuff`,`resetAttrs`,`normalizeTile`,`steel`],t=t=>({"--i":e.indexOf(t)}),n=e=>e===`shield`?`effect-shield`:e;export{t as n,n as t};

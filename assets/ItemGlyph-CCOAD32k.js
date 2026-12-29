@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-DGeXAQPT.js";import{t}from"./nova-DwEslhOf.js";import{n,t as r}from"./pictures-CT7JKE0C.js";var i=e();function a({item:e}){return t?(0,i.jsx)(`i`,{className:`nv-item`,style:n(r(e.effect)),"aria-hidden":`true`}):e.icon}export{a as t};

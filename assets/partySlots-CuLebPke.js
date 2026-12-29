@@ -1,0 +1,1 @@
+var e=[`#38bdf8`,`#a78bfa`,`#f59e0b`];function t(e){let t=e.match(/(\d+)$/),n=t?Number(t[1])-1:0;return Number.isFinite(n)?Math.max(0,n):0}function n(n){return e[t(n)%e.length]}export{n as t};

@@ -1,0 +1,1 @@
+import{t as e}from"./react-BtEmaReD.js";var t=e()(()=>({last:null}));function n(e,n){let r=[];t.setState({last:{loot:e,lost:r}});let i=e=>t=>{let n=e(t);return n||r.push(t.id),n};return{addItem:i(n.addItem),addConsumable:i(n.addConsumable)}}export{n,t};
