@@ -6,6 +6,7 @@ Guia de trabalho de [ART] para o Incremental Idle. A referência do jogo é a [v
 - [Desenho e movimento](#desenho-e-movimento)
 - [Da fonte ao Editor 2D](#da-fonte-ao-editor-2d)
 - [Tempos e contato](#tempos-e-contato)
+  - [Projétil de fogo do Zafir](#projétil-de-fogo-do-zafir)
 - [Raridades e variantes](#raridades-e-variantes)
 - [Conferência e entrega](#conferência-e-entrega)
 
@@ -15,9 +16,9 @@ Guia de trabalho de [ART] para o Incremental Idle. A referência do jogo é a [v
 
 O **Vigia do Outono** e as esferas foram aprovados, [integrados na interface Nova](https://github.com/Spinon/Incremental-Idle/commit/ee4a53a04df5b5d77bffa4a2340ac76a3a1188a2) e publicados com a [1.0.62](https://github.com/Spinon/Incremental-Idle/commit/a2aaf848d0d052a990359033a5d45daebfba7efb). As [seis folhas](../../src/assets/sprites/vigia/) são específicas da Nova. A Clássica conserva as anteriores. Veja [FIGHT-02](../fila/FIGHT-02.md) e [UI-NOVA-DEV](../fila/UI-NOVA-DEV.md) para o histórico da integração.
 
-[**Catálogo ilustrado de acessórios (PDF)**](https://drive.google.com/file/d/1I0bQ7u8Q0qNjpMcB7DoPUIb167dIP716/view) · [Pasta da entrega](https://drive.google.com/drive/folders/1eFWKrbbHyVezayY1eE7bw3RmksuOo0ur)
+[**Catálogo ilustrado de acessórios (PDF, 2ª edição)**](https://drive.google.com/file/d/1v84-vkZTKGqV1uMM7t0WdNANsMl8EDhz/view) · [Pasta da entrega](https://drive.google.com/drive/folders/1eFWKrbbHyVezayY1eE7bw3RmksuOo0ur)
 
-O PDF mostra somente a última versão de cada família. O índice abre as fichas com as 15 aparências, os GIFs e os arquivos de trabalho. **Lucas aprovou nove versões de acessórios. Siroco v2 e Zafir v1 foram entregues e aguardam aprovação visual.** Esses estados valem para as versões indicadas e não representam integração ou publicação.
+O PDF mostra somente a última versão de cada família. O índice abre as fichas com as 15 aparências, os GIFs e os arquivos de trabalho. **Lucas aprovou os acessórios das 11 famílias, incluindo Siroco v2 e Zafir v1.** Esses estados valem para as versões indicadas e não representam integração ou publicação.
 
 As onze bases do [bestiário ilustrado v2](https://drive.google.com/file/d/1QerJUsGNgMoY7IpaMxQTYn9CpGjiSgt9/view) têm numeração independente. As bases e os acessórios deste lote continuam fora do cliente de referência. O exemplo do Vigia acima tem histórico próprio. Na tabela, a coluna de acessórios abre a pasta de cada revisão no Drive.
 
@@ -32,8 +33,8 @@ As onze bases do [bestiário ilustrado v2](https://drive.google.com/file/d/1QerJ
 | Âmbar · `scorpion` | [Repouso v1 e ataque v1.1](https://drive.google.com/drive/folders/12YCNUyM1YiK7SUmc74bnczJZSplay4du) | [v1](https://drive.google.com/drive/folders/1jDpLAvzKb_3uNPRIosDFNkcIJFSUZnXP) · Aprovada · Placas de cauda e pinças | 64, 115 | 78 px |
 | Seda · `sand_serpent` | [v1](https://drive.google.com/drive/folders/1Wl1onHRhBdpnkuOrSi0estTqKr4XoAVf) | [v1](https://drive.google.com/drive/folders/1vm-ga51U6Efm1YXppm1FCrOVhM9aUVOO) · Aprovada · Padrão do dorso e pele | 64, 115 | 80 px |
 | Linho · `mummy` | [v1](https://drive.google.com/drive/folders/1V30RyZMuWb4pWMQ57eEQgPD-qlOahGG4) | [v1](https://drive.google.com/drive/folders/1-v_XVRoBg50ja9Ahw1QxjuLs7-ijbYoP) · Aprovada · Joias e faixas | 64, 115 | 83 px |
-| Siroco · `vulture` | [v1](https://drive.google.com/drive/folders/1vbCMl9y5qmyxfTiqnLQeeJiDNzr1m1TD) | [v2](https://drive.google.com/drive/folders/12A1NKfzyJlFsqWgZ0r6H-LBXIHdyMbq5) · Aguarda aprovação · Gola solar do Único | 64, 65 | 83 px |
-| Zafir · `fire_djinn` | [v1](https://drive.google.com/drive/folders/12S6d7S2cQ583f3KslrRSp7Tj-QDlerek) | [v1](https://drive.google.com/drive/folders/1kbfC6PCHq4XWfqpf_DYzW9LkzZWwtXR7) · Aguarda aprovação · Selos e espiral de fogo | 64, 119 | 78 px |
+| Siroco · `vulture` | [v1](https://drive.google.com/drive/folders/1vbCMl9y5qmyxfTiqnLQeeJiDNzr1m1TD) | [v2](https://drive.google.com/drive/folders/12A1NKfzyJlFsqWgZ0r6H-LBXIHdyMbq5) · Aprovada · Gola solar do Único | 64, 65 | 83 px |
+| Zafir · `fire_djinn` | [v1](https://drive.google.com/drive/folders/12S6d7S2cQ583f3KslrRSp7Tj-QDlerek) | [v1](https://drive.google.com/drive/folders/1kbfC6PCHq4XWfqpf_DYzW9LkzZWwtXR7) · Aprovada · Selos e espiral de fogo | 64, 119 | 78 px |
 
 As cinco últimas linhas são do Deserto. Brasa é um encontro especial. Os estados da tabela referem-se à revisão de acessórios.
 
@@ -135,6 +136,15 @@ O cliente de referência usa o caminho legado de `MonsterSprite` na Floresta, co
 No Zafir, `fire_djinn-attack.png` mostra a composição local de edição. Na simulação, `fire_djinn-actor.png` e `fire_djinn-flame.png` usam o mesmo índice com trajetórias diferentes, `zafir(p)` e `projetil(p)`. A chama sai aos 600 ms (índice 6) e representa o contato aos 800 ms (índice 10). Em repouso, a chama já está em `fire_djinn-idle.png`. No ataque, aplique os acessórios ao ator e desenhe a chama separada uma única vez por cima. Reserve a folha composta para conferir a edição. Os selos e as fagulhas usam a trajetória do ator. Não gere outro evento de dano.
 
 Na [sequência simulada do Zafir](https://drive.google.com/file/d/1ZNl7tJ5H2rmxY4hmVyEoaBMZyha52ZQk/view), no instante do contato o corpo avança 10 px e a chama avança 142 px. O corpo mantém pelo menos 130,94 px de folga no teste. Confira `medidas.json` e a seção `flight` de `testes.json`. Um avanço genérico de corpo a corpo ou a distribuição uniforme dos 24 quadros muda a leitura do disparo.
+
+### Projétil de fogo do Zafir
+
+**Projétil v1 entregue para avaliação.** A aprovação dos acessórios do Zafir é independente deste efeito. A [pasta do projétil](https://drive.google.com/drive/folders/1crCJAFSuMzYghgZk-e5d94RnwNsonTcf) reúne a [prévia isolada](https://drive.google.com/file/d/1dt1lpPmjoU4QEBlJoRNxI4aBWiveFG3R/view), o [ataque na arena](https://drive.google.com/file/d/1KLNgThT82gsAPPfC2jPPxIYk-5FU9GO6/view), o [ZIP para DEV](https://drive.google.com/file/d/12367xunDWF0WyObQ18eQUJzzwPMN4q5Q/view), o [manifesto](https://drive.google.com/file/d/1lOR5TL9R6jACCQRhLWR-8XuynL7fOqZV/view) e o [ZIP editável com fonte e testes](https://drive.google.com/file/d/1Vj0Q8oa4gDyBxs3acFpVU6bMzHr0jinc/view).
+
+- **Ataque completo.** Troque apenas a folha da chama por `zafir-attack-all.png`. Use os 24 quadros de 128 × 128 px, o pivô (64, 119) e a ordem de tempos de `projectile.json`. O ciclo de 2.000 ms tem seis quadros de 100 ms, oito de 50 ms e dez de 100 ms. Desenhe a 78 px, para a esquerda. A trajetória de `movimento.cjs` parte da âncora fixa do inimigo, 18 px acima do chão. Amostre `projetil(p)` continuamente, sem somar o deslocamento do ator.
+- **Camadas opcionais.** Para controlar o efeito por partes, substitua a folha composta por `trail`, `embers`, `core` e `burst`, nessa ordem. O núcleo já contém a chama original. O Editor 2D local reabriu `Zafir-Fogo.editor.json` e reproduziu as 384 composições (16 visibilidades × 24 quadros) sem diferenças de pixels.
+- **Recorte reutilizável.** `zafir-shot-all.png` cobre apenas o intervalo de 600 até antes de 1.100 ms. São nove quadros com pivô (16, 56) e contato no índice 4, 200 ms após o disparo. Consulte a compensação de pivô no `LEIA-ME.md` do ZIP. Se optar pelo recorte, use a chama original somente fora desse intervalo.
+- **Contato simulado.** Com 212 px entre âncoras e 40 poses da Batedora, o conjunto manteve ao menos 3 px de folga antes dos 800 ms. No contato, o núcleo sobrepôs o alvo em 2,24 a 3,61 px. Valide a distância e o relógio no cliente antes de integrar. O efeito é apenas visual e acompanha o evento de dano existente.
 
 ## Raridades e variantes
 
