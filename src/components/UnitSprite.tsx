@@ -4,7 +4,7 @@ import type { HeroMotion } from './icons/hero/batedora'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { useHeroStore } from '../store/heroStore'
 import SpriteSlot from './SpriteSlot'
-import { MonsterSprite, MONSTER_PIXEL_SPRITES } from './icons/MonsterSprites'
+import { MonsterSprite, MONSTER_PIXEL_SPRITES, type EnemyMotion } from './icons/MonsterSprites'
 import type { MonsterRarity } from '../types/monster'
 
 const MONSTER_SPRITE_SIZE = 103
@@ -21,7 +21,8 @@ interface Props {
   monsterVariant?: 'golden' | 'predator' | 'boss'
   heroMotion?: HeroMotion
   onTravel?: (encounter: number, distance: number) => void
-  attacking?: boolean
+  enemyMotion?: EnemyMotion
+  slotAttacking?: boolean
   attackDurationMs?: number
 }
 
@@ -47,7 +48,7 @@ function EnemyEmoji({ emoji }: { emoji: string }) {
   )
 }
 
-export default function UnitSprite({ side, isHit, hitDuration, monsterType, monsterRarity, enraged, monsterVariant, attacking, attackDurationMs, heroMotion, onTravel }: Props) {
+export default function UnitSprite({ side, isHit, hitDuration, monsterType, monsterRarity, enraged, monsterVariant, enemyMotion, slotAttacking, attackDurationMs, heroMotion, onTravel }: Props) {
   function renderSprite() {
     if (side === 'player') return <HeroSvg heroMotion={heroMotion} onTravel={onTravel} />
 
@@ -62,14 +63,13 @@ export default function UnitSprite({ side, isHit, hitDuration, monsterType, mons
           enraged={enraged}
           variant={monsterVariant}
           size={MONSTER_SPRITE_SIZE}
-          attacking={attacking}
-          attackDurationMs={attackDurationMs}
+          motion={enemyMotion}
         />
       )
     }
     const emoji = <EnemyEmoji emoji={template.emoji} />
     const idle = <SpriteSlot name={template.id + '-idle'} size={MONSTER_SPRITE_SIZE}>{emoji}</SpriteSlot>
-    return attacking
+    return slotAttacking
       ? <SpriteSlot name={template.id + '-attack'} size={MONSTER_SPRITE_SIZE} onceMs={attackDurationMs}>{idle}</SpriteSlot>
       : idle
   }

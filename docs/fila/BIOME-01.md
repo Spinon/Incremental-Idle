@@ -12,7 +12,7 @@ Pedido no chat DEV em 27/12/2026. Faz parte de [FUTURE-01](FUTURE-01.md#proposta
 | BIOME-01C | Placeholder | Cor do tile e quatro props do mapa. |
 | BIOME-01D | Placeholder | Fundo e título da arena e do miniplayer. |
 | BIOME-01E | Validado localmente | Chegar ao Deserto jogando, pela Torre Branca, que começa a surgir após 200 peças colocadas na Floresta. Ver [WHITE-01](WHITE-01.md). |
-| BIOME-01F | Bloqueado pela ART | Trocar os placeholders pela arte aprovada. |
+| BIOME-01F | Inimigos integrados | Animações e camadas das cinco famílias do Deserto. Este lote não altera peças, adereços do mapa ou cenários. |
 
 Propostas separadas para este bioma: [ARENA-01](ARENA-01.md) e [OASIS-01](OASIS-01.md).
 
@@ -111,6 +111,15 @@ no build publicado. Morrer leva de volta à Floresta.
 2. Monstros em `src/data/monsters.ts`, no fim da lista.
 3. Cores e props em `tile-art.css`, arena em `src/index.css` e `MiniBattlePlayer.css`.
 4. `npm test`, `npm run content` e `node tests/balance.mjs --biomes`.
+
+## BIOME-01F · Sprites de combate da 1.0.64
+
+O [catálogo aprovado](https://drive.google.com/file/d/1v84-vkZTKGqV1uMM7t0WdNANsMl8EDhz/view) identifica as bases e os acessórios. A mesma entrega cobre as seis famílias da Floresta, inclusive o encontro especial com o Demônio. Os 15 visuais de cada família são uma matriz de verificação. O tesouro continua usando o Demônio Dourado normal.
+
+- Para reproduzir as folhas, extraia os projetos de base e acessórios sob a mesma pasta, instale as dependências do gerador de Gume v2 e rode `node scripts/pack-monsters.mjs <pasta>`. O build normal usa os PNGs já prontos de `src/assets/monsters`.
+- Uma folha por camada, com repouso em cima e ataque embaixo. As armas de Gume substituem as duas lâminas sob os dedos. As variantes de Seiva incluem a fruta. Siroco Único inclui a gola. Zafir conserva a chama original separada do ator, sem o novo efeito experimental.
+- Conferência contra as fontes em 6.960 composições de quadros e 2.000 amostras por trajetória. Chromium com dados sintéticos nas duas interfaces e no miniplayer, em PT e EN, desktop e celular emulado. Conferidos 1×, 3×, pausa e movimento reduzido. O contato segue o evento existente. As regras, o save e o Guardião não mudam.
+- `node --test tests/monster-skins.mjs` confere dimensões, tempos e deslocamento nas três disposições de arena.
 
 ## Evidência
 

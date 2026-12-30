@@ -137,7 +137,7 @@
 .nv-enemy[data-kind=golden] { --edge: #ffd84a }
 .nv-enemy[data-kind=predator] { --edge: #a855f7 }
 .nv-enemy:is([data-kind=golden], [data-kind=predator]) .ii-unit [aria-label] > .absolute { display: none }
-.nv-enemy:is([data-kind=golden], [data-kind=predator]) :is(.ii-unit [aria-label] > :first-child, .ii-unit:not(:has([aria-label]))) { filter: drop-shadow(2px 0 var(--edge)) drop-shadow(-2px 0 var(--edge)) drop-shadow(0 2px var(--edge)) drop-shadow(0 -2px var(--edge)) !important }
+.nv-enemy:is([data-kind=golden], [data-kind=predator]) .ii-unit:not(:has([aria-label])) { filter: drop-shadow(2px 0 var(--edge)) drop-shadow(-2px 0 var(--edge)) drop-shadow(0 2px var(--edge)) drop-shadow(0 -2px var(--edge)) !important }
 .nv-fury { display: block; height: 8px; padding: 2px; background: var(--nv-ink) }
 .nv-fury i { display: block; height: 100%; background: #ff8b2e }
 .nv-ground .anim-dmg-float { font: 400 40px/1 var(--nv-pixel); white-space: nowrap; translate: -50% 0; bottom: calc(100px * var(--unit)) !important; text-shadow: 3px 0 var(--nv-ink), -3px 0 var(--nv-ink), 0 3px var(--nv-ink), 0 -3px var(--nv-ink); filter: none }

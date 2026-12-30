@@ -1,5 +1,4 @@
 import { automaticTower } from '../modules/scene/interiors'
-import { ATTACK_MS } from '../modules/fight/clock'
 import { useState, useRef, useLayoutEffect } from 'react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Castle, ChevronDown, ChevronUp, Droplet, Flame, FlaskConical, Heart, House,
@@ -137,7 +136,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)
 
-  const { store, derivedStats, mana, items, spells, motion, heroMotion, isEnemyAttacking } = useBattleView()
+  const { store, derivedStats, mana, items, spells, motion, heroMotion, enemyMotion } = useBattleView()
   const { player, enemy, phase, winner, log, speed: battleSpeed } = store
   const heroLevel = useHeroStore(s => s.level)
   const heroConfig = useHeroStore(s => s.heroConfig)
@@ -316,8 +315,6 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const heroName = player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : player.name
   const level = isEn ? 'Lv.' : 'Nv.'
-  const animationSpeed = Math.max(0.1, battleSpeed)
-  const attackDurationMs = ATTACK_MS / animationSpeed
   const enemyVisual = enemyTemplate && MONSTER_PIXEL_SPRITES[enemyTemplate.id]
     ? (
       <MonsterSprite
@@ -326,8 +323,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
         enraged={enemy.enraged}
         variant={enemy.monsterVariant}
         size={82}
-        attacking={isEnemyAttacking}
-        attackDurationMs={attackDurationMs}
+        motion={enemyMotion}
       />
     )
     : (

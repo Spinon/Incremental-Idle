@@ -1,3 +1,4 @@
+import monsterClips from '../assets/monsters/clips.json'
 import type { HeroMotion } from '../components/icons/hero/batedora'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -69,7 +70,15 @@ export function useBattleView() {
   } : undefined
   return { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion,
     isPlayerAttacking: attacking && store.attacker === 'player',
-    isEnemyAttacking: attacking && store.attacker === 'enemy' }
+    // SpriteSlot encounters (including the Guardian) keep their original CSS lunge.
+    slotAttacking: attacking && store.attacker === 'enemy'
+      && !Object.prototype.hasOwnProperty.call(monsterClips, store.enemy.monsterType ?? ''),
+    enemyMotion: motion && !store.skipAnim ? {
+      speed: store.speed, encounter: store.encounterId,
+      attacking: store.attacker === 'enemy' && (store.phase === 'attacking'
+        || (store.phase === 'over' && store.winner === 'enemy' && store.hitLanded)),
+      hit: store.attacker === 'enemy' && store.hitLanded, finishing: store.phase === 'over',
+    } : undefined }
 }
 
 export type BattleView = ReturnType<typeof useBattleView>['store']

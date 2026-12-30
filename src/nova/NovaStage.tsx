@@ -37,7 +37,7 @@ const short = (value: number) => value < 1e5 ? value : value < 1e6 ? `${Math.flo
 type History = 'battle' | 'deaths' | 'stats'
 
 export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolean; roomOpen: boolean; onRoom(): void }) {
-  const { store, motion, heroMotion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { store, motion, heroMotion, isPlayerAttacking, slotAttacking, enemyMotion } = useBattleView()
   const { floats, playerHit, enemyHit } = useBattleFloats(store, motion)
   const t = useT()
   const lang = useSettingsStore(s => s.lang)
@@ -163,9 +163,9 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
             {store.attacker === 'enemy' && dots}
             <EnemyEffects store={store} isEn={en} />
           </div>
-          <div key={store.turn} className={isEnemyAttacking ? 'ii-unit anim-attack-left' : 'ii-unit'} style={{ animationDuration: `${attackMs}ms` }}>
-            <UnitSprite side="enemy" isHit={enemyHit} hitDuration={hitDuration} monsterType={enemy.monsterType} monsterRarity={enemy.rarity}
-              enraged={enemy.enraged} monsterVariant={enemy.monsterVariant} attacking={isEnemyAttacking} attackDurationMs={attackMs} />
+          <div className={slotAttacking ? 'ii-unit anim-attack-left' : 'ii-unit'} style={{ animationDuration: `${attackMs}ms` }}>
+            <UnitSprite side="enemy" slotAttacking={slotAttacking} isHit={enemyHit} hitDuration={hitDuration} monsterType={enemy.monsterType} monsterRarity={enemy.rarity}
+              enraged={enemy.enraged} monsterVariant={enemy.monsterVariant} enemyMotion={enemyMotion} attackDurationMs={attackMs} />
           </div>
         </div>
         <BattleFloats floats={floats} />

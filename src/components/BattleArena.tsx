@@ -87,7 +87,7 @@ const PARTY_SPRITE_SIZE = 68
 
 export default function BattleArena() {
   const compactHistory = useMediaQuery('(orientation: landscape) and (max-height: 550px) and (max-width: 1023px)')
-  const { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion, isPlayerAttacking, isEnemyAttacking } = useBattleView()
+  const { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion, isPlayerAttacking, slotAttacking, enemyMotion } = useBattleView()
   const biome      = useMapStore(s => s.biome)
   const t          = useT()
   const lang       = useSettingsStore(s => s.lang)
@@ -234,19 +234,19 @@ export default function BattleArena() {
           </div>
           <EnemyEffects store={store} isEn={isEn} />
           <div
-            key={`enemy-${store.turn}`}
-            className={cn('ii-unit', isEnemyAttacking && 'anim-attack-left')}
-            style={isEnemyAttacking ? { animationDuration: attackDur } : undefined}
+            className={cn('ii-unit', slotAttacking && 'anim-attack-left')}
+            style={slotAttacking ? { animationDuration: attackDur } : undefined}
           >
             <UnitSprite
               side="enemy"
+              slotAttacking={slotAttacking}
               isHit={enemyHit}
               hitDuration={hitDur}
               monsterType={store.enemy.monsterType}
               monsterRarity={store.enemy.rarity}
               enraged={store.enemy.enraged}
               monsterVariant={store.enemy.monsterVariant}
-              attacking={isEnemyAttacking}
+              enemyMotion={enemyMotion}
               attackDurationMs={ATTACK_MS / animationSpeed}
             />
           </div>

@@ -41,7 +41,7 @@ async function run([name, ...args]) {
       'tests/cycle.mjs',
       'tests/devtools.mjs',
       'tests/fight.mjs',
-      'tests/batedora.mjs',
+      'tests/batedora.mjs', 'tests/monster-skins.mjs',
       'tests/hero-resources.mjs',
       'tests/hero.mjs',
       'tests/loot-weapons.mjs',
