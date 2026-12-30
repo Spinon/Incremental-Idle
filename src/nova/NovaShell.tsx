@@ -92,6 +92,15 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')
   }), [])
   const showRoom = inRoom && roomOpen && !settings
+  const [profileId, setProfileId] = useState<string | null>(null)
+  useEffect(() => {
+    if (tab !== 'party' || showRoom || settings) setProfileId(null)
+  }, [tab, showRoom, settings])
+  function openFollower(id: string) {
+    setTab('party')
+    setProfileId(id)
+    table.current?.scrollTo({ top: 0 })
+  }
   // Gear and the journal are one sheet each, with their own tabs.
   const sheet = tab === 'consumables' ? 'equips' : tab === 'achievements' ? 'quests' : tab
 
@@ -120,7 +129,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     <div className="ii-shell nv" data-tab-active={settings ? 'settings' : showRoom ? 'battle' : tab} data-skin={skin ?? 'default'} style={style} {...hint.events}>
       <SpriteOverrides value={vigia}>
         {children}
-        <NovaStage paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
+        <NovaStage onFollower={openFollower} paused={paused} roomOpen={showRoom} onRoom={() => { useUIStore.getState().pauseSceneAuto(); setSettings(false); setRoomOpen(true) }} />
       </SpriteOverrides>
       <div className="nv-corner">
         <button ref={cog} type="button" id="nv-cog" aria-expanded={settings} title={cogLabel} aria-label={cogLabel} onClick={() => setSettings(!settings)} onKeyDown={leaveSettings}>
@@ -155,7 +164,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
           <TabBoundary isEn={en}>
             {tab === 'battle' && <NovaHero en={en} />}
             {tab === 'map' && <MapSection />}
-            {tab === 'party' && <NovaParty />}
+            {tab === 'party' && <NovaParty profileId={profileId} setProfileId={setProfileId} />}
             {sheet === 'equips' && <NovaGear />}
             {tab === 'spells' && <NovaGrimoire />}
             {sheet === 'quests' && <NovaJournal />}

@@ -163,12 +163,28 @@ async function stage(page, mobile, en) {
   assert.equal(party.length, 3)
   assert(party[0][0] >= view.left - 1, 'the whole party is on the stage')
   for (let i = 1; i < party.length; i++) assert(party[i][0] >= party[i - 1][1] - 1, 'companions stand side by side')
+  const portraits = page.locator('.nv-party button')
+  for (const portrait of await portraits.all()) {
+    const label = await portrait.getAttribute('aria-label')
+    assert(label)
+    await press(mobile, portrait)
+    const who = sheet(page).locator('.np-who b').first()
+    await who.waitFor()
+    assert.equal((await who.textContent()).split(' ')[0], label.split(' ')[0])
+  }
+  await press(mobile, sheet(page).getByRole('button', { name: en ? 'Back' : 'Voltar', exact: true }))
+  await sheet(page).locator('.np-slots').waitFor()
+  await press(mobile, object(page, 'map'))
   const enemy = await box(page.locator('.nv-enemy')), hero = await box(page.locator('.nv-hero'))
   assert(hero.left < enemy.left && enemy.right <= view.right + 2)
   // Long names stay inside the stage.
   await page.evaluate(() => window.nova.battle.setState(s => ({ enemy: { ...s.enemy, monsterType: 'sand_serpent' } })))
   const name = await box(page.locator('.nv-plate strong'))
   assert(name.right <= view.right + 1 && name.left >= view.left, 'the enemy name stays on the stage')
+  const health = await box(page.locator('.nv-plate .nv-bar'))
+  if (view.height < 390) assert(health.width <= 100 && health.height < 20)
+  const cog = await box(page.locator('.nv-corner > button'))
+  assert(name.right <= cog.left || name.top >= cog.bottom, 'settings do not cover the name')
   // Tapping the plate opens the enemy's numbers; the same box holds the log and the deaths.
   await press(mobile, page.locator('.nv-plate'))
   const history = page.locator('.nv-history')

@@ -7,6 +7,8 @@ import { BattleFloats, useBattleFloats } from '../components/battle/BattleFloats
 import BattleLog from '../components/battle/BattleLog'
 import { battleNames, useDeathLog, usePartyFollowers } from '../components/battle/useBattleInfo'
 import { BIOME_INFO } from '../data/biomes'
+import { npcClassLabel } from '../formulas/npcs'
+import { partySlotColor } from '../lib/partySlots'
 import { useBattleView } from '../hooks/useBattleView'
 import { useSpeedControls } from '../hooks/useSpeedControls'
 import { useT } from '../i18n/useT'
@@ -22,8 +24,8 @@ import { RoomPicture, RoomStrip } from './RoomStage'
 const DeathLogPanel = lazy(() => import('../components/DeathLogPanel'))
 const EnemyStatsPanel = lazy(() => import('../components/EnemyStatsPanel'))
 
-/** Room the whole party, the hero and the enemy take side by side at scale 1. */
-const LINE_UP = { width: 520, height: 250 }
+// The two fighters keep their original 212-unit separation. Followers no longer take ground space.
+const LINE_UP = { width: 384, height: 256 }
 
 const ROOMS: Record<string, [string, string]> = {
   home: ['Casa', 'Home'], market: ['Mercado', 'Market'], tileMarket: ['Mercado de peças', 'Tile market'],
@@ -36,7 +38,7 @@ const short = (value: number) => value < 1e5 ? value : value < 1e6 ? `${Math.flo
 
 type History = 'battle' | 'deaths' | 'stats'
 
-export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolean; roomOpen: boolean; onRoom(): void }) {
+export default function NovaStage({ paused, roomOpen, onRoom, onFollower }: { onFollower(id: string): void; paused: boolean; roomOpen: boolean; onRoom(): void }) {
   const { store, motion, heroMotion, isPlayerAttacking, slotAttacking, enemyMotion } = useBattleView()
   const { floats, playerHit, enemyHit } = useBattleFloats(store, motion)
   const t = useT()
@@ -58,12 +60,14 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
   const [history, setHistory] = useState<History | null>(null)
   const { deathHistory, hasUnseenDeath } = useDeathLog(history === 'deaths')
 
-  // Everything on the ground shrinks together, so the party always fits whole.
+  // Scale both fighters together, leaving headroom for the HUD on short phones.
   useLayoutEffect(() => {
     const el = stage.current!
     const measure = () => {
       const { clientWidth: w, clientHeight: h } = el
-      setSize({ unit: Math.min(w / LINE_UP.width, h / LINE_UP.height, w > 1100 ? 2.4 : 1.6), scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
+      const headroom = h < 246 ? 122 : 144 // stacked header or single row, including ground margin
+      const unit = Math.min(w / LINE_UP.width, h / LINE_UP.height, Math.max(.5, (h - headroom) / 113), w > 1100 ? 2.4 : 1.6)
+      setSize({ unit, scenery: Math.max(1.5, Math.ceil(h / 128) / 2) })
       // The guardian trial is a dialog, outside the stage it has to cover.
       const root = document.documentElement.style
       root.setProperty('--stage-w', `${w}px`)
@@ -94,6 +98,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
   const hitDuration = `${attackMs * 0.22}ms`
   const combo = store.comboSize > 1 && !over
   const fury = Math.min(100, enemy.fury / Math.max(1, enemy.furyMax) * 100)
+  const furyLabel = `${en ? 'Fury' : 'Fúria'}: ${Math.floor(enemy.fury)}/${enemy.furyMax}`
   const dots = combo && (
     <div className="nv-combo" data-side={store.attacker}>
       {Array.from({ length: store.comboSize }, (_, i) => <i key={i} data-on={i < store.hitsLeft} />)}
@@ -120,7 +125,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
 
   return (
     <section ref={stage} id="battle-panel" className="nv-stage" data-room={inRoom} data-dungeon={dungeon} aria-label={en ? 'Battle' : 'Batalha'} style={{
-      '--unit': size.unit, '--scenery': size.scenery,
+      '--line': LINE_UP.width, '--unit': size.unit, '--scenery': size.scenery,
     } as CSSProperties}>
       <div ref={scenery} className="nv-scenery" />
       {!inRoom && !dungeon && <NovaMotes biome={biome} night={night} moving={motion && store.speed > 0} />}
@@ -133,12 +138,21 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
         {saveContext.slot !== 'default' && <b>Sandbox {saveContext.slot.slice(-1)}</b>}
       </header>
 
-      {!inRoom && <div className="nv-ground">
-        <div className="nv-party">
-          {followers.slice(0, 3).map(({ npc }) => (
-            <Person key={npc.id} npc={npc} title={en ? npc.nameEn : npc.name} />
-          ))}
+      {!inRoom && followers.length > 0 && (
+        <div className="nv-party" role="group" aria-label={en ? 'Party' : 'Grupo'}>
+          {followers.slice(0, 3).map(({ npc, slotId }) => {
+            const label = [en ? npc.nameEn : npc.name, npcClassLabel(npc.class, en)].join(' · ')
+            return (
+              <button type="button" key={slotId} title={label} aria-label={label} onClick={() => onFollower(npc.id)}
+                style={{ '--ring': partySlotColor(slotId) } as CSSProperties}>
+                <span><Person npc={npc} /></span>
+              </button>
+            )
+          })}
         </div>
+      )}
+
+      {!inRoom && <div className="nv-ground">
         <div className="nv-hero">
           <div className="nv-above">
             <HeroEffects store={store} isEn={en} />
@@ -157,7 +171,7 @@ export default function NovaStage({ paused, roomOpen, onRoom }: { paused: boolea
               <i style={{ width: `${Math.max(0, enemy.hp / Math.max(1, enemy.maxHp) * 100)}%` }} />
               <span>{short(Math.max(0, Math.floor(enemy.hp)))} / {short(Math.round(enemy.maxHp))}</span>
             </span>
-            <span className="nv-fury" title={`${en ? 'Fury' : 'Fúria'}: ${Math.floor(enemy.fury)}/${enemy.furyMax}`}><i style={{ width: `${fury}%` }} /></span>
+            <span className="nv-fury" role="img" aria-label={furyLabel} title={furyLabel}><i style={{ width: `${fury}%` }} /></span>
           </button>
           <div className="nv-above">
             {store.attacker === 'enemy' && dots}

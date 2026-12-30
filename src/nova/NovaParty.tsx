@@ -28,13 +28,12 @@ const slotStyle = (id: string) => ({ '--r': partySlotColor(id) }) as CSSProperti
 type Choice = { member: string } | { vacancy: string } | null
 type History = { current: PartySlot[]; previous: Formation[] }
 
-export default function NovaParty() {
+export default function NovaParty({ profileId, setProfileId }: { profileId: string | null; setProfileId(id: string | null): void }) {
   const en = useSettingsStore(s => s.lang === 'en')
   const heroLevel = useHeroStore(s => s.level)
   const slots = usePartyStore(s => s.slots)
   const npcs = usePartyStore(s => s.knownNpcs)
   const [history, setHistory] = useState<History>()
-  const [profileId, setProfileId] = useState<string | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const scroll = useRef(0)
   const profile = npcs.find(npc => npc.id === profileId)

@@ -118,3 +118,13 @@ Os registros abaixo refletem a situação na data das prévias. Para o estado at
 **20/12/2026 · ART-001 v1 · Composição A aprovada.** [Desktop 1366 × 768](https://github.com/Spinon/Incremental-Idle-ART/blob/codex/ii-art/previas/ART-001-v1/A-desktop.png) com sete atributos na lateral, [celular 390 × 844](https://github.com/Spinon/Incremental-Idle-ART/blob/codex/ii-art/previas/ART-001-v1/A-celular.png) com resumo e acesso à ficha sob a arena e [celular deitado 844 × 390](https://github.com/Spinon/Incremental-Idle-ART/blob/codex/ii-art/previas/ART-001-v1/A-horizontal.png) com lateral compacta. As prévias locais orientam a distribuição dos elementos. [Medidas na ficha ART](../../../../../../Incremental-Idle/docs/fila-art/interface.md). A implementação depende de autorização. Estilo das barras, demais peças e testes interativos seguem pendentes.
 
 Quando houver autorização, registrar versões ART, decisões, evidências de teste e pendências.
+
+## Arena Nova · retratos do grupo e vida do inimigo
+
+Lote `6386b00` sobre a 1.0.65 (`e150894`). Lucas aprovou a prévia e autorizou a publicação na [1.0.66](../1.0.66.md). [Comparação a 390 px](https://drive.google.com/file/d/1ZCIwssQVHgQok8PeWehH8QRlnuSxsqvn/view) · [vídeo da interação](https://drive.google.com/file/d/1sOMBrw8Q44WUcdval1mBWqrPoctZM6yv/view) · [outras larguras e evidências](https://drive.google.com/drive/folders/1PLhwgZb6qKWXMk0b2HoasgewHaQ1DuPn).
+
+A Nova usa a lista de seguidores atual, as cores das vagas e a mesma arte da ficha. Cada retrato informa nome e classe e abre o perfil existente em Grupo. Quem está explorando sai da fileira. A quantidade de retratos não muda a posição dos lutadores. O cabeçalho se adapta ao tamanho da arena, inclusive em paisagem. A placa continua abrindo os atributos do inimigo e mostrando nome, nível, modificadores, vida e fúria.
+
+Em 390 × 844 a arena mantém 262 px de altura. A barra de vida passa de 128 × 23 para 98 × 17 px. A escala dos combatentes passa de 0,75 para 1,016 e a distância no sistema de coordenadas da batalha continua em 212 unidades. A 320 × 640 os retratos passam sob o nome do bioma e os controles de velocidade cabem na tela. Sem alteração dos recursos de arte, saves ou combate.
+
+Validação local com dados sintéticos em Chromium. Build de Pages concluído. Testes de arena PT/EN em dez tamanhos e de Grupo em celular PT e desktop EN, com ficha, formação, desfazer e exploração. Projéteis nos dois sentidos em Nova, Clássica e miniplayer, com pausa, velocidade, movimento reduzido e impacto único. Capturas com zero a três seguidores, efeitos e nomes longos. Sem teste em aparelhos físicos ou em produção.

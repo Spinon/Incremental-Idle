@@ -17,7 +17,7 @@
   user-select: none;
 }
 .nv :where(input, textarea) { user-select: text }
-.nv-stage { grid-area: stage; position: relative; overflow: hidden; background: var(--nv-far); color: var(--nv-paper) }
+.nv-stage { grid-area: stage; container: arena / size; position: relative; overflow: hidden; background: var(--nv-far); color: var(--nv-paper) }
 /* What lies on the table never covers the menus of the stage. */
 .nv-table { z-index: 0; isolation: isolate }
 .nv-table {
@@ -105,15 +105,28 @@
 
 /* ---------- Everyone on the ground ---------- */
 .nv-ground {
-  position: absolute; left: 50%; bottom: calc(1px * var(--nv-ground-line) * var(--scenery)); z-index: 2;
-  width: calc(520px * var(--unit)); height: 0; transform: translateX(-50%);
+  --ground-y: calc(1px * var(--nv-ground-line) * var(--scenery));
+  --offset: calc(106px * var(--unit));
+  --half-unit: calc(60px * var(--unit));
+  --stage-edge: calc(var(--offset) + var(--half-unit) - 50cqw);
+  --stage-top: calc(var(--ground-y) - 100cqh);
+  position: absolute; left: 50%; bottom: var(--ground-y); z-index: 2;
+  width: calc(var(--line) * 1px * var(--unit)); height: 0; transform: translateX(-50%);
 }
 .nv-ground .ii-unit { left: 50%; bottom: 0; transform-origin: bottom center; scale: var(--unit); translate: -50% 0 }
-.nv-party .nv-person { --p: 96px; width: calc(var(--w) * .75px); background-position-x: calc((var(--i) * -128 - var(--x)) * .75px) }
-.nv-party { position: absolute; left: 0; bottom: 0; display: flex; gap: 2px; transform: scale(var(--unit)); transform-origin: 0 100% }
+/* Reuse the roster atlas and the actual slot colours, even with gaps in the formation. */
+.nv-party { --tap: 52px; position: absolute; z-index: 4; top: 8px; right: max(72px, 50% - 160px); display: flex }
+.nv-party button { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 50% }
+.nv-party button > span {
+  position: relative; overflow: hidden; width: calc(var(--tap) - 8px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(ellipse at bottom, var(--ring), #271917 85%);
+  border: 2px solid var(--ring); box-shadow: 0 0 0 2px var(--nv-ink), 0 3px 0 1px #25150da6;
+}
+.nv-party .nv-person { --p: calc((var(--tap) - 8px) * 2); position: absolute; left: 50%; top: 50%; translate: -50% -33% }
+.nv-party button:is(:hover, :focus-visible) > span { border-color: var(--nv-paper) }
 .nv-hero, .nv-enemy { position: absolute; bottom: 0; width: calc(120px * var(--unit)); transition: opacity .25s }
-.nv-hero { left: calc(180px * var(--unit)) }
-.nv-enemy { left: calc(392px * var(--unit)) }
+.nv-hero { left: calc(50% - var(--offset) - var(--half-unit)) }
+.nv-enemy { left: calc(50% + var(--offset) - var(--half-unit)) }
 .nv-enemy[data-gone=true] { opacity: 0; pointer-events: none }
 .nv-above { position: absolute; z-index: 3; left: 50%; bottom: calc(118px * var(--unit)); width: max-content; max-width: calc(170px * max(1, var(--unit))); translate: -50% 0; display: grid; gap: 5px; justify-items: center }
 .nv-above .ii-effects { position: static; width: auto; flex-wrap: wrap; justify-content: center; overflow: visible }
@@ -141,11 +154,11 @@
 .nv-fury { display: block; height: 8px; padding: 2px; background: var(--nv-ink) }
 .nv-fury i { display: block; height: 100%; background: #ff8b2e }
 .nv-ground .anim-dmg-float { font: 400 40px/1 var(--nv-pixel); white-space: nowrap; translate: -50% 0; bottom: calc(100px * var(--unit)) !important; text-shadow: 3px 0 var(--nv-ink), -3px 0 var(--nv-ink), 0 3px var(--nv-ink), 0 -3px var(--nv-ink); filter: none }
-.nv-ground .ii-player-float { left: calc(240px * var(--unit)) }
-.nv-ground .ii-enemy-float { left: calc(452px * var(--unit)); right: auto }
-.nv-result { position: absolute; z-index: 4; left: calc(345px * var(--unit)); bottom: calc(80px * var(--unit)); translate: -50% 0; text-align: center; pointer-events: none }
+.nv-ground .ii-player-float { left: calc(50% - var(--offset)) }
+.nv-ground .ii-enemy-float { left: calc(50% + var(--offset)); right: auto }
+.nv-result { position: absolute; z-index: 4; left: 50%; bottom: calc(80px * var(--unit)); translate: -50% 0; text-align: center; pointer-events: none }
 .nv-result strong { font: 400 clamp(40px, calc(56px * var(--unit)), 76px)/1 var(--ii-heading); color: #ffe08a }
-.nv-result[data-winner=player] { left: calc(307px * var(--unit)); bottom: calc(151px * var(--unit)) }
+.nv-result[data-winner=player] { bottom: calc(151px * var(--unit)) }
 .nv-result[data-winner=player] strong { font-size: clamp(23px, calc(37px * var(--unit)), 62px) }
 .nv-result[data-winner=enemy] strong { color: #ff8a7a }
 .nv-result > i { display: block; height: 8px; padding: 2px; background: var(--nv-ink) }
@@ -706,4 +719,67 @@
   .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 96px; height: 96px }
   .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { top: 86px; width: 350px }
   .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { bottom: 150px }
+}
+
+/* Follow the arena, which can be narrower than half of a landscape viewport. */
+@container arena (width < 540px) {
+  .nv-party { --tap: 44px; top: 4px; right: 60px }
+  .nv-place { left: 10px }
+  .nv-place h1 { font-size: clamp(17px, calc((100cqw - 212px) / 6), 28px) }
+  .nv-place p { font-size: 17px }
+}
+@container arena (width < 310px) {
+  .nv-party { --tap: 34px; right: 50px }
+  .nv-place { left: 6px }
+  .nv-place h1 { font-size: 16px }
+  .nv-place p { font-size: 15px }
+}
+@container arena (height < 390px) {
+  .nv-plate {
+    right: calc(var(--stage-edge) + 10px);
+    top: calc(var(--stage-top) + 53px); bottom: auto;
+    width: max-content; min-height: 44px; gap: 2px 7px; justify-items: end; align-content: start;
+    grid-template-columns: auto auto; font-size: 18px;
+  }
+  .nv-plate strong { grid-column: 1 / -1 }
+  .nv-plate small { font-size: 16px; grid-column: 1; grid-row: 2 / 4; align-self: center }
+  .nv-plate :is(.nv-bar, .nv-fury) { width: 98px; grid-column: 2 }
+  .nv-plate .nv-bar { height: 17px; font-size: 16px; line-height: 17px; padding: 2px }
+  .nv-plate .nv-fury { height: 5px; padding: 1px }
+  .nv-enemy .nv-above { bottom: calc(72px * var(--unit)) }
+  .nv-history-open { left: 6px; right: auto; padding-inline: 8px; top: 102px }
+}
+@container arena (width < 310px) and (height < 390px) {
+  .nv-plate { font-size: 16px; column-gap: 4px }
+  .nv-plate small { font-size: 14px }
+  .nv-plate :is(.nv-bar, .nv-fury) { width: 92px }
+}
+@container arena (height < 246px) {
+  .nv-party { --tap: 36px; top: 33px; left: 4px; right: auto }
+  .nv-place { left: 5px; top: 1px; gap: 0 }
+  .nv-place h1 { font-size: clamp(16px, 5cqw, 20px) }
+  .nv-place p { font-size: 14px }
+  .nv-hero .nv-above, .nv-enemy .nv-above {
+    top: calc(var(--stage-top) + 72px); bottom: auto; translate: none; max-width: 21cqw;
+  }
+  .nv-hero .nv-above { left: calc(var(--stage-edge) + 3px) }
+  .nv-enemy .nv-above { left: auto; right: calc(var(--stage-edge) + 3px) }
+  .nv-above .ii-effects > span { padding-inline: 3px; min-height: 21px; font-size: 14px }
+  .nv-above .ii-effects > span span { font-size: 14px }
+  .nv-place b { position: absolute; top: 70px; font-size: 14px }
+  .nv-plate {
+    top: calc(var(--stage-top) + 4px);
+    right: calc(var(--stage-edge) + 44px);
+    grid-template-columns: auto; font-size: 16px; gap: 2px;
+  }
+  .nv-plate strong { max-width: calc(100cqw - 148px); white-space: normal; text-align: right }
+  .nv-plate strong span { white-space: nowrap }
+  .nv-plate small { grid-row: auto; font-size: 15px }
+  .nv-plate :is(.nv-bar, .nv-fury) { grid-column: 1 }
+}
+@container arena (310px <= width < 380px) {
+  .nv-pace { font-size: 18px }
+  .nv-pace .nv-speed { min-width: 40px }
+  .nv-pace button.nv-pace-history { min-width: 36px }
+  .nv-pace .nv-skip { padding-inline: 4px; gap: 4px }
 }
