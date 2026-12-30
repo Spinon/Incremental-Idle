@@ -1,3 +1,4 @@
+import { useWeaponGuards } from './battle/heroSheets'
 import { getTargetEquipKey } from '../modules/loot/equipment'
 import { useHeroStats } from '../lib/heroDerived'
 import { useState } from 'react'
@@ -527,6 +528,7 @@ function ChestOpeningPanel({
 }
 
 export default function InventoryPanel({ section }: { section: 'equips' | 'consumables' }) {
+  useWeaponGuards()
   const inventory          = useInventoryStore(s => s.inventory)
   const equipment          = useInventoryStore(s => s.equipment)
   const maxSlots           = useInventoryStore(s => s.maxSlots)

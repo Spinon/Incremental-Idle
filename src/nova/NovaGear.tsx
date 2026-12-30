@@ -1,3 +1,4 @@
+import { useWeaponGuards } from '../components/battle/heroSheets'
 import { useEffect, useRef, useState } from 'react'
 import { useMapStore } from '../store/mapStore'
 import { useInventoryStore } from '../store/inventoryStore'
@@ -24,6 +25,7 @@ const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(sel
 
 /** Bag, weapons, consumables and chests in one sheet. Notices and rooms still open them through the tab and the page. */
 export default function NovaGear() {
+  useWeaponGuards()
   const en = useSettingsStore(s => s.lang === 'en')
   const page = useUIStore(s => s.inventoryPage)
   const tab: Tab = useUIStore(s => s.activeTab) === 'consumables' ? 'supplies' : page === 'hero' ? 'bag' : page

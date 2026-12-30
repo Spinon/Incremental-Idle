@@ -1,3 +1,4 @@
+import type { HeroMotion } from '../../battle/appearance.ts'
 import { ATTACK_MS, CONTACT_MS, VICTORY_MS } from '../../../modules/fight/clock.ts'
 
 // Cell indices and pivots refer to the 512 px export from Editor 2D.
@@ -10,11 +11,6 @@ export const sheets = {
   bridge: { columns: 5, pivot: 256 },
 }
 export type Sheet = keyof typeof sheets
-export type HeroMotion = {
-  action: 'idle' | 'swing' | 'recover' | 'finish' | 'walk'
-  speed: number
-  encounter: number
-}
 
 const attackTimes = [
   0, 40, 80, 120, 160, 200, 240, 280, 320, 360, 400, 440, 480, 520, 560, 600,

@@ -1,5 +1,11 @@
 export type WeaponType = 'sword' | 'dagger' | 'axe' | 'staff' | 'bow' | 'shield'
 
+// Catalogue data only. Neither weapon progress nor save files contain art.
+export type ProjectileId = 'arrow' | 'fireball'
+export type WeaponAttack =
+  | { kind: 'melee'; animation: 'swing' }
+  | { kind: 'ranged'; animation: 'archery'; projectile: ProjectileId }
+
 export type WeaponHand = 'mainHand' | 'offHand'
 
 export interface WeaponProgress {

@@ -69,14 +69,6 @@ export function monsterPose(id: string, ms: number, separation = 212) {
   return { x: -distance * back, y: -leap * back - bob * wave(a), scale: 1 + .08 * back }
 }
 
-// The original fire_djinn-flame sheet has its own anchor during the cast.
-export function flamePose(ms: number, separation = 212) {
-  if (ms < 600 || ms >= 1100) return follow(cast, ms)
-  if (ms >= 800) return { x: 70 - separation, y: -7, scale: 1 }
-  const t = (ms - 600) / 200
-  return { x: -9 - (separation - 85) * t, y: -5 - 2 * t - 5 * wave(t), scale: 1 }
-}
-
 export function frameIndex(times: number[], ms: number) {
   for (let i = 0; i < times.length; i++) {
     if (ms < times[i]) return i

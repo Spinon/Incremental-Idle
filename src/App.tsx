@@ -190,6 +190,16 @@ function CloudSyncOverlay({ isEn, status }: { isEn: boolean; status: string }) {
   )
 }
 
+// Equipment changes should update battle stats without rendering the entire shell.
+function BattleStatSync({ paused }: { paused: boolean }) {
+  const { derived } = useHeroStats()
+  const syncFromHero = useBattleStore(s => s.syncFromHero)
+  useEffect(() => {
+    if (!paused) syncFromHero(battleStats(derived))
+  }, [derived, paused, syncFromHero])
+  return null
+}
+
 function GameRoot() {
   useAppVersionRefresh()
   const nova = useNova()
@@ -217,7 +227,6 @@ function GameRoot() {
 
   const lang         = useSettingsStore((s) => s.lang)
   const heroLevel    = useHeroStore((s) => s.level)
-  const syncFromHero = useBattleStore((s) => s.syncFromHero)
   const trial = useBattleStore(s => !!s.trial)
   const biome        = useMapStore(s => s.biome)
   // On the root, so that dialogs and portals follow the theme too.
@@ -230,7 +239,6 @@ function GameRoot() {
     ? s.playerPos.x + ',' + s.playerPos.y : null)
   useSceneLifecycle(gamePausedForSync)
   const clearSightedCells = useMapStore((s) => s.clearSightedCells)
-  const { derived } = useHeroStats()
   const activeTab    = useUIStore((s) => s.activeTab)
   const showMini = useUIStore(s => s.showMiniPlayer)
   const setShowMini  = useUIStore((s) => s.setShowMiniPlayer)
@@ -292,13 +300,6 @@ function GameRoot() {
     if (!gamePausedForSync) setShowMini(!nova && activeTab !== 'battle')
   }, [activeTab, gamePausedForSync, scene, setShowMini, nova])
 
-  // Sync hero stats → battle store whenever attributes, equipment or level change.
-  // heroLevel is included so passive level bonuses take effect on level-up.
-  useEffect(() => {
-    if (gamePausedForSync) return
-    syncFromHero(battleStats(derived))
-  }, [derived, gamePausedForSync, syncFromHero])
-
   // Level-up notification
   useEffect(() => {
     if (gamePausedForSync) return
@@ -333,6 +334,7 @@ function GameRoot() {
   }
 
   const overlays = <>
+    <BattleStatSync paused={gamePausedForSync} />
     <HeroDyes />
     <CloudSaveConflictModal />
     {gamePausedForSync && !reviewingImport && !cloudPendingRemote && (

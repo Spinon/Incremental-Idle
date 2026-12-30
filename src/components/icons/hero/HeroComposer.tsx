@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import type { HeroConfig } from '../../../types/hero'
 import { DEFAULT_HERO_CONFIG } from '../../../types/hero'
 import { ATTACK_MS, CONTACT_MS, VICTORY_MS } from '../../../modules/fight/clock'
 import { useBattleStore } from '../../../store/battleStore'
-import { FRAME_SCALE, FRAME_SIZE, heroPose, sheets, type HeroMotion, type Sheet } from './batedora'
+import { FRAME_SCALE, FRAME_SIZE, heroPose, sheets, type Sheet } from './batedora'
+import type { HeroMotion } from '../../battle/appearance'
+import { heroDye } from './HeroDyes'
 import guard from '../../../assets/hero/batedora/guard.webp'
 import idle from '../../../assets/hero/batedora/idle.webp'
 import attack from '../../../assets/hero/batedora/attack.webp'
@@ -13,6 +15,13 @@ import bridge from '../../../assets/hero/batedora/bridge.webp'
 export type { HeroConfig }
 export { DEFAULT_HERO_CONFIG }
 
+let warmed: typeof import('./RangedSprite').default | undefined
+export async function prepareRangedRenderer() {
+  const renderer = await import('./RangedSprite')
+  warmed = renderer.default
+  return renderer
+}
+const LazyRanged = lazy(prepareRangedRenderer)
 const urls = { idle, attack, walk, bridge }
 const images: Partial<Record<Sheet, HTMLImageElement>> = {}
 function load(sheet: Sheet) {
@@ -29,7 +38,19 @@ interface HeroSpriteProps {
   onTravel?: (encounter: number, distance: number) => void
 }
 
-export function HeroSprite({ size = 40, className, motion, onTravel }: HeroSpriteProps) {
+export function HeroSprite(props: HeroSpriteProps) {
+  const { motion } = props
+  const attack = motion?.appearance.attack
+  if (motion && attack?.kind === 'ranged') {
+    const RangedSprite = warmed ?? LazyRanged
+    return <Suspense fallback={null}>
+      <RangedSprite motion={motion} size={props.size ?? 40} attack={attack} />
+    </Suspense>
+  }
+  return <SwordSprite {...props} />
+}
+
+function SwordSprite({ size = 40, className, motion, onTravel }: HeroSpriteProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const { speed, encounter } = motion ?? {}
   // The classic arena and the mini player have no scrolling scenery.
@@ -89,6 +110,7 @@ export function HeroSprite({ size = 40, className, motion, onTravel }: HeroSprit
   }
   return (
     <span className={className} aria-label="Hero" style={{
+      ...(motion && heroDye(motion.appearance.dye)),
       width: size, height: Math.round(size * 1.5), display: 'inline-flex',
       verticalAlign: 'bottom', position: 'relative', overflow: 'visible',
     }}>

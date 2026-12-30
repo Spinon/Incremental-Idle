@@ -1,3 +1,4 @@
+import { useWeaponPreview } from './battle/heroSheets'
 import {
   canEquipWeapon,
   countUsableWeaponMaterials,
@@ -102,6 +103,7 @@ export default function WeaponsPanel({
   ].filter(Boolean) as string[]
 
   const [type, setType] = useState(initialWeapon ?? loadout.mainHand)
+  useWeaponPreview(type)
   const [chosenHand, setChosenHand] = useState<WeaponHand | null>(null)
   const [forging, setForging] = useState(false)
   const [details, setDetails] = useState(false)

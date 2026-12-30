@@ -1,3 +1,4 @@
+import { useWeaponPreview } from '../components/battle/heroSheets'
 import { useEffect, useRef, useState } from 'react'
 import {
   canEquipWeapon, countUsableWeaponMaterials, enforceWeaponLoadout, getWeaponCombatProfile, getWeaponStatBonuses, isWeaponAtForgeCap,
@@ -57,6 +58,7 @@ export default function GearWeapons({ en, first }: { en: boolean; first?: Weapon
   const equip = useInventoryStore(s => s.equipWeapon)
   const forge = useInventoryStore(s => s.forgeWeapon)
   const [type, setType] = useState(first ?? loadout.mainHand)
+  useWeaponPreview(type)
   const [picked, setPicked] = useState<WeaponHand | null>(null)
   const [forging, setForging] = useState(false)
   const detail = useRef<HTMLElement>(null)

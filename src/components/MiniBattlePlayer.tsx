@@ -204,9 +204,22 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
     setWidth(Math.min(available, Math.max(260, next)))
   }
 
-  // ── Hit flash (key-based to restart animation on every hit) ───────────────
-  const [playerHitKey, setPlayerHitKey] = useState(0)
-  const [enemyHitKey,  setEnemyHitKey]  = useState(0)
+  // Restart the flash in place. Rekeying the target recreated an empty
+  // canvas on the exact frame when a projectile should touch it.
+  const heroUnit = useRef<HTMLSpanElement>(null)
+  const enemyUnit = useRef<HTMLSpanElement>(null)
+  function clearFlash(event: React.AnimationEvent<HTMLSpanElement>) {
+    if (event.target === event.currentTarget) event.currentTarget.classList.remove('anim-flash')
+  }
+  function flash(unit: HTMLSpanElement | null) {
+    if (!unit) return
+    unit.classList.add('anim-flash')
+    for (const animation of unit.getAnimations()) {
+      if (animation instanceof CSSAnimation && animation.animationName === 'flash-hit') {
+        animation.currentTime = 0
+      }
+    }
+  }
 
   // ── Floating texts ────────────────────────────────────────────────────────
   interface FloatEntry { id: number; text: string; side: 'player' | 'enemy'; color: string; stack: number }
@@ -229,7 +242,7 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
         if (spell.effectType === 'damage') {
           text  = `-${spell.value}`
           color = 'text-yellow-300'
-          setEnemyHitKey(k => k + 1)
+          flash(enemyUnit.current)
         } else if (spell.effectType === 'heal') {
           text  = `+${spell.value}`
           color = 'text-emerald-400'
@@ -241,20 +254,20 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
         text  = `⚡-${entry.dmg}`
         if (entry.weaponEffect) text = `${entry.weaponEffect.icon} ${text}`
         color = 'text-amber-300 text-[13px]'
-        if (hitsPlayer) setPlayerHitKey(k => k + 1)
-        else            setEnemyHitKey(k => k + 1)
+        if (hitsPlayer) flash(heroUnit.current)
+        else            flash(enemyUnit.current)
       } else if (entry.weaponEffect) {
         text  = entry.dmg > 0 ? `${entry.weaponEffect.icon} -${entry.dmg}` : entry.weaponEffect.icon
         color = hitsPlayer ? 'text-red-400' : 'text-yellow-300'
         if (entry.dmg > 0) {
-          if (hitsPlayer) setPlayerHitKey(k => k + 1)
-          else            setEnemyHitKey(k => k + 1)
+          if (hitsPlayer) flash(heroUnit.current)
+          else            flash(enemyUnit.current)
         }
       } else {
         text  = `-${entry.dmg}`
         color = hitsPlayer ? 'text-red-400' : 'text-yellow-300'
-        if (hitsPlayer) setPlayerHitKey(k => k + 1)
-        else            setEnemyHitKey(k => k + 1)
+        if (hitsPlayer) flash(heroUnit.current)
+        else            flash(enemyUnit.current)
       }
 
       if (!text) return
@@ -428,10 +441,10 @@ function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: nu
                 })}
                 <button type="button" className="mini-fight" title={openLabel} aria-label={openLabel}
                   onClick={openBattleTabAndPause}>
-                  <span key={playerHitKey} className={cn('mini-hero', playerHitKey > 0 && 'anim-flash')}>
+                  <span ref={heroUnit} className="mini-hero" onAnimationEnd={clearFlash}>
                     <HeroSprite config={heroConfig} size={54} motion={heroMotion} />
                   </span>
-                  <span key={`e-${enemyHitKey}`} className={cn('mini-enemy', enemyHitKey > 0 && 'anim-flash')}>
+                  <span ref={enemyUnit} className="mini-enemy" onAnimationEnd={clearFlash}>
                     {enemyVisual}
                   </span>
                   {phase === 'over' && (winner === 'player'

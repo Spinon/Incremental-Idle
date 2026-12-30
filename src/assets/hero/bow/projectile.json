@@ -1,0 +1,33 @@
+{
+  "layers": [
+    "flecha-rastro.png",
+    "flecha-haste.png",
+    "flecha-contato.png"
+  ],
+  "cell": 192,
+  "size": 49.18918918918919,
+  "pivot": {
+    "x": 172,
+    "y": 96
+  },
+  "facing": "right",
+  "frames": 10,
+  "frameMs": [
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    40,
+    50,
+    60,
+    70
+  ],
+  "playbackRate": 1,
+  "impactFrame": 5,
+  "releaseMs": 600,
+  "travelMs": 200,
+  "arc": 1.5,
+  "contactStep": 7
+}

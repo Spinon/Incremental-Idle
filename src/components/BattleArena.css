@@ -211,6 +211,9 @@
   left: 22%;
 }
 .ii-enemy .ii-unit { left: 78%; }
+/* Keep the arrow's contact particles in front of the target only while firing. */
+.ii-player:has([data-flying]) { z-index: 6; }
+.nv-hero:has([data-flying]), .mini-hero:has([data-flying]) { z-index: 1; }
 .ii-followers { left: 50%; display: flex; z-index: 3; bottom: 17%; scale: 1; pointer-events: none; }
 .ii-combo { position: absolute; display: flex; gap: 4px; left: 31%; bottom: 45%; z-index: 6; }
 .ii-combo[data-side=enemy] { left: auto; right: 31%; }

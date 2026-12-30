@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { frameIndex, monsterPose, flamePose } from '../src/components/icons/monsterMotion.ts'
+import { flamePose } from '../src/components/battle/shots.ts'
+import { frameIndex, monsterPose } from '../src/components/icons/monsterMotion.ts'
 import { ATTACK_MS, CONTACT_MS } from '../src/modules/fight/clock.ts'
 
 const root = new URL('../src/assets/monsters/', import.meta.url)

@@ -1,6 +1,50 @@
 # [DEV] UI-ART-02 | Herói modular
 
-**Estado** · Integração parcial autorizada em 29/12/2026. A Batedora a 45° substitui o personagem provisório. A montagem dinâmica por equipamento e as outras direções continuam pendentes.
+**Estado** · Integração parcial autorizada em 29/12/2026. A Batedora a 45° substitui o personagem provisório. O arco está vinculado ao equipamento no DEV. Outras poses por arma e direções continuam pendentes.
+
+### Release 1.0.65 · forja e projéteis
+
+[Notas para jogadores](../1.0.65.md). Sobre a base 019ea6e, o patch completo da revisão b044b31 produziu a árvore 0a7ced154ca7a59c8542c12011b6eb7f1ea22063 antes do incremento de versão e da documentação. A revisão de desempenho 3205d79 ficou de fora.
+
+No build de Pages da 1.0.65, a sequência Usar Brasa → Equipar arco → Equipar espada → Equipar arco manteve a skin, os atributos e a identidade. Em batalha sintética no Chromium móvel com relógio controlado, as capturas aos 700 ms mostraram a flecha no quadro 2 e o fogo no quadro 1, sem dano. A comparação com a mesma cena ocultando apenas o projétil encontrou 100 e 297 pixels com diferença superior a 20 em algum canal. Aos 800 ms houve um acerto por ataque. O teste comprova a sequência da animação em condições controladas. Em tempo real, o dispositivo pode pular quadros. As 79 folhas dos monstros e as duas páginas do Editor preservam os bytes do Pages anterior.
+
+### Piloto DEV de arco · base 1.0.64
+
+Na arena, equipar Arco em Equipamentos ativa a Batedora com [as folhas v2](https://drive.google.com/drive/folders/1M2SnPiRXOFVUnm-EozyAIQpVTK32pOHC) aprovadas por Lucas após a correção das ombreiras. Trocar a arma desfaz a seleção. A arte original de espada e escudo permanece intacta. A arqueira mantém os pés plantados, inclusive ao concluir a vitória. Os 40 quadros de repouso duram 55 ms cada. O ataque usa 48 quadros em 2 s.
+
+[O motor visual](../../src/components/battle/projectile.ts) recebe iniciador, alvo, configuração e tempo do ataque em ms. A configuração define camadas, pivô, tamanho, orientação, quadros, tempos por quadro ou tempo fixo, taxa de reprodução, disparo, duração ou velocidade de viagem e quadro de impacto. A flecha usa rastro, haste e contato em dez quadros. Sai aos 600 ms, toca aos 800 ms e termina aos 1.060 ms. O combate confirma o contato uma única vez. A apresentação apenas acompanha o relógio do jogo. Com movimento reduzido, a arqueira mantém a pose de repouso.
+
+Verificação local com dados sintéticos em Chromium. Rodar `node --test tests/projectile.mjs tests/batedora.mjs tests/monster-skins.mjs`, `node tests/projectile-browser.mjs` e `npm run build:pages`. Cobertura da Nova, clássica e miniplayer em PT móvel e EN desktop, pausa em voo, retomada, 2×, golpe final a 3× na Nova e movimento reduzido. Lucas aprovou a v2 e o vínculo de equipamento. Sem publicação.
+
+### Contrato de apresentação da batalha
+
+1. A forja mostra uma prévia da arma selecionada. Só **Equipar** muda a mão ativa. Forjar sobe o grau da arma e conserva o equipamento. As duas interfaces continuam chamando as ações existentes do inventário.
+2. [battleAppearance](../../src/components/battle/appearance.ts) recebe a skin de `cycle.cosmetics.skin` e as duas mãos de `equippedWeapons`. Resolve a tintura, o ataque e a âncora de defesa. Hoje as skins são tinturas sobre a mesma silhueta. Skin ausente ou desconhecida usa a cor original. A mão principal define o gesto. As regras da mão secundária e os bônus das duas mãos permanecem no inventário e nas fórmulas.
+3. [WEAPON_ATTACKS](../../src/formulas/weapons.ts) é um catálogo estático. O arco tem `kind: 'ranged'`, `animation: 'archery'` e `projectile: 'arrow'`. As demais armas mantêm a apresentação de contato anterior, inclusive o cajado. Nenhuma chave de arte é gravada no save, no perfil de dano ou em `heroConfig`.
+4. [useBattleView](../../src/hooks/useBattleView.ts) usa esse resultado nas três arenas. A distância impede a investida e mantém a arqueira no lugar ao vencer. [HeroComposer](../../src/components/icons/hero/HeroComposer.tsx) preserva o renderizador de contato e carrega [RangedSprite](../../src/components/icons/hero/RangedSprite.tsx) sob demanda. A tintura é aplicada só ao corpo. A flecha usa as próprias cores. Zafir aponta para a guarda da pose ativa.
+5. [shots.ts](../../src/components/battle/shots.ts) registra clipes, âncoras dos alvos e projéteis. O relógio lê `hitLanded` e o tempo de combate. Renderizar, pausar ou trocar a arma jamais chama uma ação de dano. O projétil acompanha os pixels locais antes do zoom. A cena aplica escala uma vez.
+
+### Como incluir conteúdo
+
+| Conteúdo | Cadastro e verificação |
+| --- | --- |
+| Skin de cor | Acrescentar entrada em [HERO_SKINS](../../src/data/skins.ts). Testar a tintura com repouso, contato e ataque à distância. Uma silhueta inédita exigirá um conjunto de poses compatíveis e uma escolha de conjunto por skin em `battleAppearance`. Manter a combinação padrão para poses ausentes. |
+| Arma | Adicionar o tipo e as regras usuais de equipamento e progressão. Em `WEAPON_ATTACKS`, escolher contato ou distância. Para distância, indicar a animação e um `ProjectileId` existente. Reutilizar o gesto de outra arma só se a arte for compatível. Nenhum teste por nome de arma cabe nas arenas. |
+| Animação | Registrar a chave em [WeaponAttack](../../src/types/weapon.ts), a guarda em `guards` e o conjunto em `rangedClips`. Guardar WebPs em `src/assets/hero/<pasta>/`. O manifesto informa célula, colunas, pivô, duração de cada quadro, tamanho, escala, distância e ponto de soltura. Repouso e ataque usam o mesmo pivô. Conferir que o quadro de soltura já não contém o projétil. |
+| Projétil | Adicionar a chave em `ProjectileId` e a configuração em `projectiles`. Para arquivos novos, usar nomes únicos em `src/assets/projectiles/<id>/*.png` e uma faixa horizontal por camada. Definir orientação, pivô, quadros, cadência, contato e viagem. Unir ao ataque pela chave. Usar `travelMs` para uma janela fixa ou `speedPxPerSec` para voo livre. Para o relógio atual, disparo mais viagem deve coincidir com o contato. |
+| Magia futura | Associar um identificador de projétil ao evento visual e fornecer origem, alvo e tempo desde o lançamento a `sampleProjectile`. Reutilizar `ProjectileSprite` e `drawProjectile`. O evento de magia continua responsável pelas regras, custo e resolução. As magias existentes permanecem sem novos efeitos neste lote. |
+
+### Carga e testes do vínculo
+
+A troca deve chegar ao primeiro quadro da arena após o comando Equipar. A seleção na forja apenas prepara a arte. A escolha de skin é independente e só muda no controle de aparência da loja. A demonstração anterior invocava `equipSkin` no teste e simulava uma mudança sem gesto. O teste atual usa os botões de Diário ou Conquistas, Loja e Usar.
+
+Ao abrir Equipamento, as duas interfaces chamam `useWeaponGuards` para carregar o módulo visual e manter em memória o primeiro quadro real de repouso de cada animação à distância. Ao selecionar a arma, `useWeaponPreview` solicita primeiro as poses de ataque até o contato, depois a recuperação e por fim o ciclo de repouso. O comando Equipar usa a pose em memória na própria atualização do equipamento, sem temporizador ou espera pelo ataque. A sincronização de atributos fica em um componente separado para evitar reconstruir toda a interface.
+
+As fontes WebP v2 permanecem intactas. Para um novo conjunto, cadastrar em `rangedClips` a pasta, o arquivo de guarda e `pages` com o tamanho da célula do canvas, a página de repouso e páginas de ataque em ordem de quadro inicial. Gerar os arquivos em `runtime/` na resolução do canvas. Manter pivôs, escala e tempo no manifesto original. O teste `node tests/forge-atlas.mjs` compara os canais RGBA renderizados das 88 poses e da guarda com os PNGs instalados. Usar `PACK=1` apenas para gerar as páginas do piloto. Resultado local no Chromium em 30/12/2026 com zero diferenças. O conjunto passou de 9.865.000 para 5.106.934 bytes.
+
+Verificar as duas interfaces com `node tests/forge-appearance.mjs` e a arena com `node tests/projectile-browser.mjs`. Para medir em tempo real, executar `node tests/forge-build.mjs` e `node tests/forge-live.mjs`. O primeiro compila um cliente Nova de teste em `.qa/live/` com acesso local para preparar a luta sintética. Esse diretório é exclusivo dos testes. O segundo usa cliques e toques no cliente, sem avançar o relógio. Verifica a primeira oportunidade de desenho após Equipar, a pose no disparo, os impactos e o controle explícito de skin. Emular CPU normal no móvel com `CPU=1` ou usar o padrão de lentidão 4×. Cada caso começa em um contexto novo. Depois de `npm run build:pages`, rodar `node tests/ui-performance.mjs`.
+
+O primeiro quadro disponível depende do navegador e do dispositivo. Uma conexão interrompida antes do preparo ou uma tarefa longa na thread principal ainda pode atrasar a apresentação. A cena nunca altera a duração do combate para esperar pela arte. O relógio visual preserva o avanço dentro de cada etapa. Um tick atrasado não pode repetir o efeito de contato já encerrado. O teste de navegador reproduz essa ordem de quadros.
 
 ### Entrega da Batedora a 45° · ART-008
 
@@ -54,3 +98,7 @@ Esta proposta não autoriza implementação, produção artística, mudança de 
 ## Entrega
 
 Quando houver autorização, registrar versões ART, decisões, evidências de teste e pendências.
+
+### Conferência do quadro de contato no miniplayer
+
+A troca da chave React no acerto recriava a tela do alvo e podia ocultá-lo no primeiro quadro do impacto. O miniplayer agora reinicia o brilho no mesmo elemento. O teste de navegador lê os pixels dos dois personagens no instante do contato, nos dois sentidos.

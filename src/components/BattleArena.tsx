@@ -129,7 +129,7 @@ export default function BattleArena() {
   const partyFollowers = usePartyFollowers()
 
   const animationSpeed = Math.max(0.1, store.speed)
-  const lunging = isPlayerAttacking || heroMotion?.action === 'finish'
+  const lunging = isPlayerAttacking || (heroMotion?.action === 'finish' && heroMotion.appearance.attack.kind === 'melee')
   const attackDur = `${ATTACK_MS / animationSpeed}ms`
   const hitDur    = `${(ATTACK_MS / animationSpeed) * 0.22}ms`
 

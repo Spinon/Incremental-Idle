@@ -1,9 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
-import { useBattleStore } from '../../store/battleStore'
-import { ATTACK_MS, CONTACT_MS, VICTORY_MS } from '../../modules/fight/clock'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { startSpriteClock, useSpriteClock } from '../battle/spriteClock'
 import type { MonsterRarity } from '../../types/monster'
 import clips from '../../assets/monsters/clips.json'
-import { flamePose, frameIndex, monsterPose, rest } from './monsterMotion'
+import { frameIndex, monsterPose, rest } from './monsterMotion'
 
 type Clip = typeof clips.wolf
 export const MONSTER_PIXEL_SPRITES: Record<string, Clip> = clips
@@ -12,6 +11,7 @@ const urls = import.meta.glob<string>('../../assets/monsters/*.png', {
 })
 
 export interface EnemyMotion {
+  guard?: { x: number; y: number }
   speed: number
   attacking: boolean
   hit: boolean
@@ -51,14 +51,19 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
   const flame = useRef<HTMLCanvasElement>(null)
   const clip = MONSTER_PIXEL_SPRITES[id]
   const skin = variant === 'golden' ? 'golden' : enraged ? 'enraged' : undefined
-  const { speed = 0, attacking = false, hit = false, finishing = false, encounter } = motion ?? {}
+  const { guard, speed = 0, attacking = false, hit = false, finishing = false, encounter } = motion ?? {}
   const mini = size === 82
   const zoom = mini ? 54 / 72 : 1
   const images = useRef<Map<string, HTMLImageElement>>(new Map())
-  const idle = useRef(0)
-  const sample = useRef({ encounter, hit, remaining: -1, ms: 0 })
-  const previous = useRef({ encounter, attacking, hit })
-
+  const projectile = useRef<HTMLSpanElement>(null)
+  const clock = useSpriteClock()
+  const [casting, setCasting] = useState<typeof import('../battle/monsterShot')>()
+  useEffect(() => {
+    if (id !== 'fire_djinn' || casting) return
+    let active = true
+    import('../battle/monsterShot').then(mod => { if (active) setCasting(mod) })
+    return () => { active = false }
+  }, [id, casting])
   useLayoutEffect(() => {
     const actor = body.current, fire = flame.current
     if (!actor || !clip) return
@@ -89,47 +94,21 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
       const a = host.getBoundingClientRect(), b = hero.getBoundingClientRect()
       separation = (a.left + a.width / 2 - b.left - b.width / 2) / (scale * zoom)
       if (separation < 100) separation = 212
-      schedule()
     }
-    const observer = arena ? new ResizeObserver(measure) : null
+    const observer = arena ? new ResizeObserver(() => { measure(); schedule() }) : null
     if (arena) observer?.observe(arena)
+    const shot = projectile.current
+    if (casting && shot && !attacking) casting.drawProjectile(shot, casting.fireball, null)
 
     const cycle = clip.idle.reduce((sum, t) => sum + t, 0)
-    const stage = finishing ? 'over:hit' : hit ? 'attacking:hit' : 'attacking'
-    const end = hit ? ATTACK_MS : CONTACT_MS
-    const start = hit ? CONTACT_MS : 0
-    // Lethal blows go straight into the victory hold, bypassing recovery.
-    const boundary = finishing ? CONTACT_MS + VICTORY_MS : end
-    let remaining = -1, origin = performance.now(), base = start, priorTime = origin
-    const prev = previous.current
-    // A fast tick can consume the first recovery frames. Always show the
-    // impact pose when the live fight lands a hit, even at 3x.
-    const impact = hit && prev.attacking && !prev.hit && prev.encounter === encounter
-    previous.current = { encounter, attacking, hit }
-    const contactUntil = impact ? origin + 50 / Math.max(speed, 1) : 0
+    const origin = performance.now()
+    const time = startSpriteClock(clock, { speed, attacking, hit, finishing, encounter }, cycle, origin)
     function schedule() {
       if (!raf) raf = requestAnimationFrame(draw)
     }
     const draw = (now: number) => {
       raf = 0
-      let ms: number
-      if (attacking) {
-        const clock = useBattleStore.getState().timeline
-        if (clock.stage === stage && remaining !== clock.remaining) {
-          remaining = clock.remaining
-          const saved = sample.current
-          const sameTick = saved.encounter === encounter && saved.hit === hit && saved.remaining === remaining
-          base = sameTick ? saved.ms : Math.max(start, boundary - remaining)
-          origin = now
-        }
-        ms = now < contactUntil ? CONTACT_MS : Math.min(end - .001, base + Math.max(0, now - origin) * speed)
-        sample.current = { encounter, hit, remaining, ms }
-      } else {
-        sample.current.remaining = -1
-        idle.current = (idle.current + Math.max(0, now - priorTime) * speed) % cycle
-        ms = idle.current
-      }
-      priorTime = now
+      const ms = time(now)
       const frame = frameIndex(attacking ? clip.attack : clip.idle, ms)
       if (dirty || frame !== last) {
         paint(actor, parts, frame, attacking)
@@ -142,18 +121,25 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
           node.style.transform = 'translate(' + pose.x * zoom + 'px,' + pose.y * zoom + 'px) scale(' + pose.scale + ')'
         }
         move(actor, attacking ? monsterPose(id, ms, separation) : rest)
-        if (fire && attacking) move(fire, flamePose(ms, separation))
+        if (fire && shot && casting && attacking) {
+          const pose = casting.flamePose(ms, separation, guard)
+          const flying = 'shot' in pose ? pose.shot : null
+          casting.drawProjectile(shot, casting.fireball, flying)
+          fire.style.visibility = flying ? 'hidden' : 'visible'
+          if (!flying) move(fire, pose)
+        }
       }
       if (speed > 0) schedule()
     }
     actor.style.transform = ''
+    if (attacking) measure()
     draw(origin)
     return () => {
       observer?.disconnect()
       cancelAnimationFrame(raf)
       for (const image of files.values()) image.onload = null
     }
-  }, [id, clip, skin, rarity, size, speed, encounter, attacking, hit, finishing, zoom])
+  }, [id, clip, skin, rarity, size, speed, encounter, attacking, hit, finishing, zoom, guard, clock, casting])
 
   if (!clip) return null
   const side = clip.size * zoom
@@ -168,6 +154,7 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
       data-skin={skin} data-rarity={rarity} style={{ width: size, height: size }}>
       <canvas ref={body} width={128} height={128} aria-hidden style={{ ...style,
         filter: variant === 'predator' ? 'drop-shadow(0 0 6px #a855f7)' : undefined }} />
+      {id === 'fire_djinn' && casting && <casting.ProjectileSprite art={casting.fireball} ref={projectile} zoom={zoom} lift={clip.lift} />}
       {id === 'fire_djinn' && <canvas ref={flame} hidden={!attacking} width={128} height={128} aria-hidden style={style} />}
     </span>
   )

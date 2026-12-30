@@ -1,6 +1,6 @@
 import { MONSTER_MAP } from '../data/monsters'
 import { cn } from '../lib/utils'
-import type { HeroMotion } from './icons/hero/batedora'
+import type { HeroMotion } from './battle/appearance'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { useHeroStore } from '../store/heroStore'
 import SpriteSlot from './SpriteSlot'

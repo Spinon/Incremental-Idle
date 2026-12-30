@@ -1,5 +1,6 @@
 import monsterClips from '../assets/monsters/clips.json'
-import type { HeroMotion } from '../components/icons/hero/batedora'
+import { battleAppearance, type HeroMotion } from '../components/battle/appearance'
+import { useMapStore } from '../store/mapStore'
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useBattleStore } from '../store/battleStore'
@@ -61,20 +62,27 @@ export function useBattleView() {
 
   const motion = useSyncExternalStore(subscribeMotion, allowMotion)
   const attacking = motion && store.speed > 0 && store.phase === 'attacking'
-  const sword = store.attacker === 'player'
-  const heroMotion: HeroMotion | undefined = motion && store.speed && !store.skipAnim ? {
-    speed: store.speed, encounter: store.encounterId,
-    action: attacking && sword ? (store.hitLanded ? 'recover' : 'swing')
-      : store.phase === 'over' && store.winner === 'player' ? (sword && store.hitLanded ? 'finish' : 'walk')
+  const playerTurn = store.attacker === 'player'
+  const loadout = useInventoryStore(s => s.equippedWeapons)
+  const skin = useMapStore(s => s.cycle.cosmetics.skin)
+  const appearance = battleAppearance(skin, loadout)
+  const ranged = appearance.attack.kind === 'ranged'
+  const animate = motion && !store.skipAnim
+  const heroMotion: HeroMotion | undefined = ranged || (animate && store.speed) ? {
+    appearance, target: store.enemy.monsterType ?? '',
+    speed: animate ? store.speed : 0, encounter: store.encounterId,
+    action: !animate ? 'idle' : store.phase === 'attacking' && playerTurn ? (store.hitLanded ? 'recover' : 'swing')
+      : store.phase === 'over' && store.winner === 'player' ? (playerTurn && store.hitLanded ? 'finish' : 'walk')
       : 'idle',
   } : undefined
   return { store, mana, derivedStats, items, spells, autoSlots, motion, heroMotion,
-    isPlayerAttacking: attacking && store.attacker === 'player',
+    isPlayerAttacking: attacking && playerTurn && !ranged,
     // SpriteSlot encounters (including the Guardian) keep their original CSS lunge.
     slotAttacking: attacking && store.attacker === 'enemy'
       && !Object.prototype.hasOwnProperty.call(monsterClips, store.enemy.monsterType ?? ''),
     enemyMotion: motion && !store.skipAnim ? {
       speed: store.speed, encounter: store.encounterId,
+      guard: appearance.guard,
       attacking: store.attacker === 'enemy' && (store.phase === 'attacking'
         || (store.phase === 'over' && store.winner === 'enemy' && store.hitLanded)),
       hit: store.attacker === 'enemy' && store.hitLanded, finishing: store.phase === 'over',

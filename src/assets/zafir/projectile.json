@@ -1,0 +1,462 @@
+{
+  "editor": "Zafir-Fogo.editor.json",
+  "editorGrid": [
+    4,
+    6
+  ],
+  "family": "fire_djinn",
+  "asset": "Zafir • Projétil de fogo",
+  "version": 1,
+  "approval": "review",
+  "direction": "left",
+  "coordinates": "local px, +x right, +y down, y=0 at unit baseline",
+  "cell": [
+    128,
+    128
+  ],
+  "display": 78,
+  "scale": 0.609375,
+  "actorPivot": [
+    64,
+    119
+  ],
+  "inset": 18,
+  "event": {
+    "releaseMs": 600,
+    "contactMs": 800,
+    "endMs": 1100,
+    "attackDurationMs": 2000,
+    "damageEventsAdded": 0
+  },
+  "source": {
+    "actor": "fire_djinn-actor.png",
+    "flame": "fire_djinn-flame.png",
+    "editorOnly": "fire_djinn-attack.png",
+    "idle": "fire_djinn-idle.png"
+  },
+  "order": [
+    "trail",
+    "embers",
+    "core",
+    "burst"
+  ],
+  "animation": "once",
+  "timing": "Normalized attack time, half-open intervals. Sample path continuously.",
+  "trajectory": {
+    "file": "movimento.cjs",
+    "function": "projetil(p)",
+    "p": "elapsedMs / 2000",
+    "relativeTo": "unmoved enemy anchor [x, baseline - 18]",
+    "actor": "zafir(p) separately",
+    "flight": "u=(ms-600)/200, x=-9-127*u, y=-5-2*u-5*sin(pi*u)",
+    "impact": [
+      -142,
+      -7
+    ]
+  },
+  "clips": {
+    "attack": {
+      "startMs": 0,
+      "count": 24,
+      "ms": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ],
+      "pivot": [
+        64,
+        119
+      ],
+      "layers": {
+        "trail": "zafir-attack-trail.png",
+        "embers": "zafir-attack-embers.png",
+        "core": "zafir-attack-core.png",
+        "burst": "zafir-attack-burst.png"
+      },
+      "contactIndex": 10,
+      "composite": "zafir-attack-all.png",
+      "frames": [
+        {
+          "i": 0,
+          "actorIndex": 0,
+          "ms": 0,
+          "phase": "charge",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        },
+        {
+          "i": 1,
+          "actorIndex": 1,
+          "ms": 100,
+          "phase": "charge",
+          "anchorOffset": [
+            0.6240000000000001,
+            -0.6240000000000001
+          ]
+        },
+        {
+          "i": 2,
+          "actorIndex": 2,
+          "ms": 200,
+          "phase": "charge",
+          "anchorOffset": [
+            2.1120000000000005,
+            -2.1120000000000005
+          ]
+        },
+        {
+          "i": 3,
+          "actorIndex": 3,
+          "ms": 300,
+          "phase": "charge",
+          "anchorOffset": [
+            3.888,
+            -3.888
+          ]
+        },
+        {
+          "i": 4,
+          "actorIndex": 4,
+          "ms": 400,
+          "phase": "charge",
+          "anchorOffset": [
+            5.376000000000001,
+            -5.376000000000001
+          ]
+        },
+        {
+          "i": 5,
+          "actorIndex": 5,
+          "ms": 500,
+          "phase": "charge",
+          "anchorOffset": [
+            6,
+            -6
+          ]
+        },
+        {
+          "i": 6,
+          "actorIndex": 6,
+          "ms": 600,
+          "phase": "flight",
+          "anchorOffset": [
+            -9,
+            -5
+          ]
+        },
+        {
+          "i": 7,
+          "actorIndex": 7,
+          "ms": 650,
+          "phase": "flight",
+          "anchorOffset": [
+            -40.75,
+            -9.035533905932738
+          ]
+        },
+        {
+          "i": 8,
+          "actorIndex": 8,
+          "ms": 700,
+          "phase": "flight",
+          "anchorOffset": [
+            -72.5,
+            -11
+          ]
+        },
+        {
+          "i": 9,
+          "actorIndex": 9,
+          "ms": 750,
+          "phase": "flight",
+          "anchorOffset": [
+            -104.25,
+            -10.035533905932738
+          ]
+        },
+        {
+          "i": 10,
+          "actorIndex": 10,
+          "ms": 800,
+          "phase": "impact",
+          "anchorOffset": [
+            -142,
+            -7
+          ]
+        },
+        {
+          "i": 11,
+          "actorIndex": 11,
+          "ms": 850,
+          "phase": "impact",
+          "anchorOffset": [
+            -142,
+            -7
+          ]
+        },
+        {
+          "i": 12,
+          "actorIndex": 12,
+          "ms": 900,
+          "phase": "impact",
+          "anchorOffset": [
+            -142,
+            -7
+          ]
+        },
+        {
+          "i": 13,
+          "actorIndex": 13,
+          "ms": 950,
+          "phase": "impact",
+          "anchorOffset": [
+            -142,
+            -7
+          ]
+        },
+        {
+          "i": 14,
+          "actorIndex": 14,
+          "ms": 1000,
+          "phase": "impact",
+          "anchorOffset": [
+            -142,
+            -7
+          ]
+        },
+        {
+          "i": 15,
+          "actorIndex": 15,
+          "ms": 1100,
+          "phase": "return",
+          "anchorOffset": [
+            -3.375,
+            0.3125
+          ]
+        },
+        {
+          "i": 16,
+          "actorIndex": 16,
+          "ms": 1200,
+          "phase": "return",
+          "anchorOffset": [
+            -0.625,
+            1.6875
+          ]
+        },
+        {
+          "i": 17,
+          "actorIndex": 17,
+          "ms": 1300,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            1.792
+          ]
+        },
+        {
+          "i": 18,
+          "actorIndex": 18,
+          "ms": 1400,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0.704
+          ]
+        },
+        {
+          "i": 19,
+          "actorIndex": 19,
+          "ms": 1500,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        },
+        {
+          "i": 20,
+          "actorIndex": 20,
+          "ms": 1600,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        },
+        {
+          "i": 21,
+          "actorIndex": 21,
+          "ms": 1700,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        },
+        {
+          "i": 22,
+          "actorIndex": 22,
+          "ms": 1800,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        },
+        {
+          "i": 23,
+          "actorIndex": 23,
+          "ms": 1900,
+          "phase": "return",
+          "anchorOffset": [
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "shot": {
+      "startMs": 600,
+      "count": 9,
+      "ms": [
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        50,
+        100
+      ],
+      "pivot": [
+        16,
+        56
+      ],
+      "layers": {
+        "trail": "zafir-shot-trail.png",
+        "embers": "zafir-shot-embers.png",
+        "core": "zafir-shot-core.png",
+        "burst": "zafir-shot-burst.png"
+      },
+      "contactIndex": 4,
+      "composite": "zafir-shot-all.png",
+      "frames": [
+        {
+          "i": 0,
+          "actorIndex": 6,
+          "ms": 600,
+          "phase": "flight",
+          "anchorOffset": [
+            -38.25,
+            -43.390625
+          ]
+        },
+        {
+          "i": 1,
+          "actorIndex": 7,
+          "ms": 650,
+          "phase": "flight",
+          "anchorOffset": [
+            -70,
+            -47.42615890593274
+          ]
+        },
+        {
+          "i": 2,
+          "actorIndex": 8,
+          "ms": 700,
+          "phase": "flight",
+          "anchorOffset": [
+            -101.75,
+            -49.390625
+          ]
+        },
+        {
+          "i": 3,
+          "actorIndex": 9,
+          "ms": 750,
+          "phase": "flight",
+          "anchorOffset": [
+            -133.5,
+            -48.42615890593274
+          ]
+        },
+        {
+          "i": 4,
+          "actorIndex": 10,
+          "ms": 800,
+          "phase": "impact",
+          "anchorOffset": [
+            -171.25,
+            -45.390625
+          ]
+        },
+        {
+          "i": 5,
+          "actorIndex": 11,
+          "ms": 850,
+          "phase": "impact",
+          "anchorOffset": [
+            -171.25,
+            -45.390625
+          ]
+        },
+        {
+          "i": 6,
+          "actorIndex": 12,
+          "ms": 900,
+          "phase": "impact",
+          "anchorOffset": [
+            -171.25,
+            -45.390625
+          ]
+        },
+        {
+          "i": 7,
+          "actorIndex": 13,
+          "ms": 950,
+          "phase": "impact",
+          "anchorOffset": [
+            -171.25,
+            -45.390625
+          ]
+        },
+        {
+          "i": 8,
+          "actorIndex": 14,
+          "ms": 1000,
+          "phase": "impact",
+          "anchorOffset": [
+            -171.25,
+            -45.390625
+          ]
+        }
+      ]
+    }
+  }
+}

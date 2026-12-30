@@ -129,3 +129,9 @@ O [catálogo aprovado](https://drive.google.com/file/d/1v84-vkZTKGqV1uMM7t0WdNAN
   Histórico de mortes e atributos do inimigo agora carregam ao abrir a aba.
   Batalha em 898.812 de 900.000 bytes de JS ([PERF-02](PERF-02.md)).
 - Chromium em 1280 e 390 px, em PT. Sem aparelho físico, Supabase real ou deploy.
+
+### BIOME-01F · Projétil de Zafir no piloto DEV de arco
+
+Zafir (fire_djinn) mantém o corpo, as variantes e o gesto de conjuração da 1.0.64. O [mesmo motor do arco](../../src/components/battle/shots.ts) anima quatro camadas independentes de fogo em nove quadros. A esfera sai aos 600 ms, atinge o arco ou escudo aos 800 ms e se dissipa até 1.100 ms. A chama da mão fica oculta durante o voo e a dissipação. Apenas Zafir lança o projétil entre os monstros.
+
+Verificação local pelo piloto de [UI-ART-02](UI-ART-02.md) com os dois sentidos de voo, 11 silhuetas de alvo e separações de 175, 212 e 400 px em testes de trajetória. Regressões de relógio, pulo, repetição, efeitos do deserto, resgate, magias, herói e bioma passaram. As folhas de monstros da 1.0.64 e a lógica de combate permanecem intactas.

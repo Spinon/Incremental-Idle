@@ -1,5 +1,6 @@
 import type {
   EquippedWeapons,
+  WeaponAttack,
   WeaponCombatProfile,
   WeaponHand,
   WeaponMaterialDrop,
@@ -10,6 +11,11 @@ import type {
 } from '../types/weapon'
 
 export const WEAPON_TYPES: WeaponType[] = ['sword', 'dagger', 'axe', 'staff', 'bow', 'shield']
+const melee = { kind: 'melee', animation: 'swing' } as const
+export const WEAPON_ATTACKS: Readonly<Record<WeaponType, WeaponAttack>> = {
+  sword: melee, dagger: melee, axe: melee, staff: melee, shield: melee,
+  bow: { kind: 'ranged', animation: 'archery', projectile: 'arrow' },
+}
 export const TWO_HANDED_WEAPONS = new Set<WeaponType>(['axe', 'staff', 'bow'])
 export const OFF_HAND_WEAPONS = new Set<WeaponType>(['sword', 'dagger', 'shield'])
 
