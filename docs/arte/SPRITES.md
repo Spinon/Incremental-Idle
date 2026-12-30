@@ -15,23 +15,45 @@ Guia de trabalho de [ART] para o Incremental Idle. A referência do jogo é a [v
 
 O **Vigia do Outono** e as esferas foram aprovados, [integrados na interface Nova](https://github.com/Spinon/Incremental-Idle/commit/ee4a53a04df5b5d77bffa4a2340ac76a3a1188a2) e publicados com a [1.0.62](https://github.com/Spinon/Incremental-Idle/commit/a2aaf848d0d052a990359033a5d45daebfba7efb). As [seis folhas](../../src/assets/sprites/vigia/) são específicas da Nova. A Clássica conserva as anteriores. Veja [FIGHT-02](../fila/FIGHT-02.md) e [UI-NOVA-DEV](../fila/UI-NOVA-DEV.md) para o histórico da integração.
 
-As onze bases do [bestiário ilustrado v2](https://drive.google.com/file/d/1QerJUsGNgMoY7IpaMxQTYn9CpGjiSgt9/view) foram entregues como estudos. **Essas bases e seus acessórios ainda estão fora do cliente de referência.** Os links abaixo abrem as pastas no Drive para quem tem acesso. A versão da base e a dos acessórios evoluem separadamente.
+[**Catálogo ilustrado de acessórios (PDF)**](https://drive.google.com/file/d/1I0bQ7u8Q0qNjpMcB7DoPUIb167dIP716/view) · [Pasta da entrega](https://drive.google.com/drive/folders/1eFWKrbbHyVezayY1eE7bw3RmksuOo0ur)
+
+O PDF mostra somente a última versão de cada família. O índice abre as fichas com as 15 aparências, os GIFs e os arquivos de trabalho. **Lucas aprovou nove versões de acessórios. Siroco v2 e Zafir v1 foram entregues e aguardam aprovação visual.** Esses estados valem para as versões indicadas e não representam integração ou publicação.
+
+As onze bases do [bestiário ilustrado v2](https://drive.google.com/file/d/1QerJUsGNgMoY7IpaMxQTYn9CpGjiSgt9/view) têm numeração independente. As bases e os acessórios deste lote continuam fora do cliente de referência. O exemplo do Vigia acima tem histórico próprio. Na tabela, a coluna de acessórios abre a pasta de cada revisão no Drive.
 
 | Família e ficha | Base | Acessórios e avaliação | Pivô (x, y) | Lado na prévia a 1× |
 | --- | --- | --- | ---: | ---: |
-| Bruma · `wolf` | [v2](https://drive.google.com/drive/folders/1YCxYAnrZhZ1fvziPhzsSWl57xkaMEOcI) | [v1](https://drive.google.com/drive/folders/1O0B3_oTqzCF-CZ_YlqG-NsOj9-sVl1mv) · Piloto aprovado. Cristas e corrente | 64, 110 | 103 px × 1,14 |
-| Rubra · `giant_spider` | [v1](https://drive.google.com/drive/folders/1UL8epxrzZ65nk81R326TEvm5nZnAYXJ4) | [v1](https://drive.google.com/drive/folders/1kAqLt934MVbYrPVRVGJAViG2nr35yHJy) · Seda, grinalda e esporões entregues | 64, 120 | 103 px × 1,04 |
-| Seiva · `slime` | [v1](https://drive.google.com/drive/folders/1pDCrPqDCuODALyly0r-mL4aLhejJHTDS) | [v2](https://drive.google.com/drive/folders/1cncMxOi92Juil6Sae47v56ChvfDhrcNK) · Gel entregue. Frutinha interna em revisão | 64, 103 | 103 px × 1,18 |
-| Trinca · `goblin` | [v3](https://drive.google.com/drive/folders/1PE5irUtOYBD9NZjsZP1u_Hu6VBNGLIDr) | [v2](https://drive.google.com/drive/folders/1rDs8_XsvKRI7GpKO1x8wtOf5PQu_65Oy) · Capa de guerra entregue para avaliação | 64, 114 | 103 px × 1,18 |
-| Gume · `bandit` | [v2](https://drive.google.com/drive/folders/19UcoJbdNOiAQWbbhYJQ7YlQlrPr9u926) aprovada | [v1](https://drive.google.com/drive/folders/1JdBURGitRuwP7-Ro7Bmph5W5JLHGSctY) · Chave dourada aprovada. Adagas em revisão | 64, 113 | 103 px × 1,16 |
-| Brasa · `demon` (especial) | [v2](https://drive.google.com/drive/folders/17S2XqdH1ih2GUyjdDgCUIBjOzbeUMdMg) aprovada | [v1](https://drive.google.com/drive/folders/11Ge5Znkvs4iNNv_--RwU7OMax2_Uu6tj) · Coroas, aros e viseira entregues para avaliação | 64, 118 | 103 px × 1,18 |
-| Âmbar · `scorpion` | [v1](https://drive.google.com/drive/folders/12YCNUyM1YiK7SUmc74bnczJZSplay4du) | Acessórios pendentes | 64, 115 | 78 px |
-| Seda · `sand_serpent` | [v1](https://drive.google.com/drive/folders/1Wl1onHRhBdpnkuOrSi0estTqKr4XoAVf) | Acessórios pendentes | 64, 115 | 80 px |
-| Linho · `mummy` | [v1](https://drive.google.com/drive/folders/1V30RyZMuWb4pWMQ57eEQgPD-qlOahGG4) | Acessórios pendentes | 64, 115 | 83 px |
-| Siroco · `vulture` | [v1](https://drive.google.com/drive/folders/1vbCMl9y5qmyxfTiqnLQeeJiDNzr1m1TD) | Acessórios pendentes | 64, 65 | 83 px |
-| Zafir · `fire_djinn` | [v1](https://drive.google.com/drive/folders/12S6d7S2cQ583f3KslrRSp7Tj-QDlerek) | Acessórios pendentes | 64, 119 | 78 px |
+| Bruma · `wolf` | [v2](https://drive.google.com/drive/folders/1YCxYAnrZhZ1fvziPhzsSWl57xkaMEOcI) | [v1](https://drive.google.com/drive/folders/1O0B3_oTqzCF-CZ_YlqG-NsOj9-sVl1mv) · Aprovada · Cristas e corrente | 64, 110 | 103 px × 1,14 |
+| Rubra · `giant_spider` | [v1](https://drive.google.com/drive/folders/1UL8epxrzZ65nk81R326TEvm5nZnAYXJ4) | [v1](https://drive.google.com/drive/folders/1kAqLt934MVbYrPVRVGJAViG2nr35yHJy) · Aprovada · Seda, grinalda e esporões | 64, 120 | 103 px × 1,04 |
+| Seiva · `slime` | [v1](https://drive.google.com/drive/folders/1pDCrPqDCuODALyly0r-mL4aLhejJHTDS) | [v3](https://drive.google.com/drive/folders/1DUZid_lVWFWk64aWdnkz78GccyhjYMGG) · Aprovada · Gel, fruta e flores | 64, 103 | 103 px × 1,18 |
+| Trinca · `goblin` | [v3](https://drive.google.com/drive/folders/1PE5irUtOYBD9NZjsZP1u_Hu6VBNGLIDr) | [v2](https://drive.google.com/drive/folders/1rDs8_XsvKRI7GpKO1x8wtOf5PQu_65Oy) · Aprovada · Penacho e capa de guerra | 64, 114 | 103 px × 1,18 |
+| Gume · `bandit` | [v2](https://drive.google.com/drive/folders/19UcoJbdNOiAQWbbhYJQ7YlQlrPr9u926) aprovada | [v2](https://drive.google.com/drive/folders/1i89hd2uvTTGpbbgiCGaleCg5Ea0QYSeP) · Aprovada · Adagas e chave | 64, 113 | 103 px × 1,16 |
+| Brasa · `demon` (especial) | [v2](https://drive.google.com/drive/folders/17S2XqdH1ih2GUyjdDgCUIBjOzbeUMdMg) aprovada | [v1](https://drive.google.com/drive/folders/11Ge5Znkvs4iNNv_--RwU7OMax2_Uu6tj) · Aprovada · Coroas, aros e viseira | 64, 118 | 103 px × 1,18 |
+| Âmbar · `scorpion` | [Repouso v1 e ataque v1.1](https://drive.google.com/drive/folders/12YCNUyM1YiK7SUmc74bnczJZSplay4du) | [v1](https://drive.google.com/drive/folders/1jDpLAvzKb_3uNPRIosDFNkcIJFSUZnXP) · Aprovada · Placas de cauda e pinças | 64, 115 | 78 px |
+| Seda · `sand_serpent` | [v1](https://drive.google.com/drive/folders/1Wl1onHRhBdpnkuOrSi0estTqKr4XoAVf) | [v1](https://drive.google.com/drive/folders/1vm-ga51U6Efm1YXppm1FCrOVhM9aUVOO) · Aprovada · Padrão do dorso e pele | 64, 115 | 80 px |
+| Linho · `mummy` | [v1](https://drive.google.com/drive/folders/1V30RyZMuWb4pWMQ57eEQgPD-qlOahGG4) | [v1](https://drive.google.com/drive/folders/1-v_XVRoBg50ja9Ahw1QxjuLs7-ijbYoP) · Aprovada · Joias e faixas | 64, 115 | 83 px |
+| Siroco · `vulture` | [v1](https://drive.google.com/drive/folders/1vbCMl9y5qmyxfTiqnLQeeJiDNzr1m1TD) | [v2](https://drive.google.com/drive/folders/12A1NKfzyJlFsqWgZ0r6H-LBXIHdyMbq5) · Aguarda aprovação · Gola solar do Único | 64, 65 | 83 px |
+| Zafir · `fire_djinn` | [v1](https://drive.google.com/drive/folders/12S6d7S2cQ583f3KslrRSp7Tj-QDlerek) | [v1](https://drive.google.com/drive/folders/1kbfC6PCHq4XWfqpf_DYzW9LkzZWwtXR7) · Aguarda aprovação · Selos e espiral de fogo | 64, 119 | 78 px |
 
-As cinco últimas linhas são as famílias do Deserto. As bases v1 estão entregues. A criação de acessórios para essas famílias permanece pendente.
+As cinco últimas linhas são do Deserto. Brasa é um encontro especial. Os estados da tabela referem-se à revisão de acessórios.
+
+### Arquivos e evidências por família
+
+O ZIP de **fonte e testes** inclui `gerador.cjs`, os projetos `.editor.json`, `props.json` e o relatório `testes.json`. Confira também o `LEIA-ME.md` de cada pacote para localizar as dependências da respectiva base. O ZIP de **PNGs e manifesto** traz as peças separadas para compor sobre a base. Os links exigem acesso aos arquivos no Drive. O número de projetos soma repouso e ataque.
+
+| Família | Prévias | Exportação | Fonte e testes | Projetos |
+| --- | --- | --- | --- | ---: |
+| Bruma v1 | [15 aparências](https://drive.google.com/file/d/1FJXAH2Riz0ONTUWO8I0TeCPsAbNZCdLP/view) · [Arena](https://drive.google.com/file/d/1kxLsacnsDN9xweTuRQHGrdkZljDV7Tze/view) | [PNGs e manifesto](https://drive.google.com/file/d/1Xm7Um9jSZb9G4FJmz2lZ66PzRNqZ6GA_/view) | [ZIP editável](https://drive.google.com/file/d/1uKcJfFD2k20eeFFvu3OuxPBGMQevOE4V/view) | 2 |
+| Brasa v1 | [15 aparências](https://drive.google.com/file/d/1P3H9qwnmZ9PirA61zbryW6nO-R88UHgj/view) · [Arena](https://drive.google.com/file/d/1TEPOq-q9NR7GTE0sh5xkfjXqPv9vkDyT/view) | [PNGs e manifesto](https://drive.google.com/file/d/1qoG9gUOI3XwnUIm3uB-8u_eN7Ah3hq48/view) | [ZIP editável](https://drive.google.com/file/d/1Xr1h05ouutnumP6b2mF1icI18--xtMB5/view) | 2 |
+| Rubra v1 | [15 aparências](https://drive.google.com/file/d/1013Rdn-EVMQ7sZ5yfu43IyIjurRkQSyE/view) · [Arena](https://drive.google.com/file/d/1MOqigoCeRv6dkIcn9ZkOCkuD2UbVmzBa/view) | [PNGs e manifesto](https://drive.google.com/file/d/1z7nVeljzoC5JwX8DsXLVwfCKrk0qzcau/view) | [ZIP editável](https://drive.google.com/file/d/18rXRBlt_FyN4_ed5Ml8fW-9xVPE9Stz2/view) | 2 |
+| Seiva v3 | [15 aparências](https://drive.google.com/file/d/1MrwosK57qoYo7GQ2XuExfG8GphvPe4xp/view) · [Arena](https://drive.google.com/file/d/1Hl_q-8GTj6-Ph_xIH1tXz3Md6GhG_vbk/view) | [PNGs e manifesto](https://drive.google.com/file/d/1uTqQzPK7synEW-4Gy3FE06o4CLWu1t3a/view) | [ZIP editável](https://drive.google.com/file/d/16cdUbJP8y6U9aQ3Go0kAmFW7NckJsYWP/view) | 2 |
+| Trinca v2 | [15 aparências](https://drive.google.com/file/d/1D0ThgXYMUP1sLqG-T_HrqYzKPZI_IMfu/view) · [Arena](https://drive.google.com/file/d/1Et1GFGaL4sbk1O9NZ2yUSASyJJlf-CBe/view) | [PNGs e manifesto](https://drive.google.com/file/d/1_EZH7vZ05JVZJzECAvddxhZVCbEtZxML/view) | [ZIP editável](https://drive.google.com/file/d/1pmPbm4OoAdyORtt06dnWy9fPD3tE4kj-/view) | 2 |
+| Gume v2 | [15 aparências](https://drive.google.com/file/d/1QFiHSUafxkfpFWhrWmGEVjrXgMjxSlkx/view) · [Arena](https://drive.google.com/file/d/1b7sVBgKxVkg1jLZpJ1UTdOBHc6k_WJzR/view) | [PNGs e manifesto](https://drive.google.com/file/d/1VKBv4ziVk9Etd1AueoZvFzoNTL6PAoRY/view) | [ZIP editável](https://drive.google.com/file/d/1rudIIzucffCaWEbzi-9pKCYytLaR8oJh/view) | 2 |
+| Âmbar v1 | [15 aparências](https://drive.google.com/file/d/1Yo4s4_CI3ia-2gkzI-slzWozIhTvqCYu/view) · [Arena](https://drive.google.com/file/d/1hqEyK9oNz04_oQNknVKxsnE_nZsiMpF0/view) · [Noite](https://drive.google.com/file/d/1J6CuY40HI87PGaLYYbItPaZqYSIw_l68/view) | [PNGs e manifesto](https://drive.google.com/file/d/1Lhtn-IAr5JaDHOOUhOSR1mN5lBKSS4oF/view) | [ZIP editável](https://drive.google.com/file/d/1WpqtSq3o1fjKk8m-ZvPX-VTj9rMwLARe/view) | 2 |
+| Seda v1 | [15 aparências](https://drive.google.com/file/d/1nH9G4UX3QE8A9SB8OTK-dqF7cJgBMVDM/view) · [Arena](https://drive.google.com/file/d/1xCeTDlKs8i4FqxpmQ6mFLTOWuH95SqdS/view) · [Noite](https://drive.google.com/file/d/1JUr3FDFxLZS9ThynQLA-TZwCiLzCPyyv/view) | [PNGs e manifesto](https://drive.google.com/file/d/1ArEZQdq43yoxJHh7LwH0B6IEZwfZR2th/view) | [ZIP editável](https://drive.google.com/file/d/1AtPraw5avdUrGTUjodayyK71-UwNhaNG/view) | 6 |
+| Linho v1 | [15 aparências](https://drive.google.com/file/d/1_6VvoG7Vk8zjzgRadL6CM3BTxtSaOuA8/view) · [Arena](https://drive.google.com/file/d/1VJ6Vut2AxLj8deba0f1E-cn2F7FciscE/view) · [Noite](https://drive.google.com/file/d/1RqEcH2QCagNRFvN6J3u4-9OXg9vVVuvB/view) | [PNGs e manifesto](https://drive.google.com/file/d/1Sp4u1vbUT5qRKmhiLuYzPy6IC2kvZz6w/view) | [ZIP editável](https://drive.google.com/file/d/1V7cmJ0emyUI4Sq3LdeSPvbltMW7gpCcM/view) | 2 |
+| Siroco v2 | [15 aparências](https://drive.google.com/file/d/1ejevseY_7WjlCps4qN_4h2NJvgtEYGMh/view) · [Arena](https://drive.google.com/file/d/1NLrR1WcVlJVsSFVBjpQGOuHDBn01Qt2T/view) · [Noite](https://drive.google.com/file/d/1pjRqa7sPEI4nVHg2Iezi32AlO6sEILH9/view) | [PNGs e manifesto](https://drive.google.com/file/d/1jU7_CPQFyLxDW8VSJOzHSrJMcZY9MUYS/view) | [ZIP editável](https://drive.google.com/file/d/14QZPTKd8nGfk57j1GKbmjIrUXM1_vLXo/view) | 6 |
+| Zafir v1 | [15 aparências](https://drive.google.com/file/d/12FFOOZP_9M-v9LQBa54ReSb7PPS1Sb1I/view) · [Arena](https://drive.google.com/file/d/14FgBuGEsACeygU1KrWBB2Vlmq4vxAtGy/view) · [Noite](https://drive.google.com/file/d/1mEam-8uLCAt1oxRSR1z_vr6kG9XEwiGl/view) | [PNGs e manifesto](https://drive.google.com/file/d/1EL36Kh6aUct0-SVVQRoCherk68HKh_gq/view) | [ZIP editável](https://drive.google.com/file/d/1RhvFpdEie1jQ9yPwjwjBnmXo4sqiiMwb/view) | 6 |
 
 O pivô está em pixels da célula de 128 × 128, a partir do canto superior esquerdo. O lado exibido inclui a margem transparente. Na Floresta, os fatores partem da caixa de 103 px. No Deserto, os estudos mediram a silhueta dos emojis de referência no Chromium e ajustaram a célula para conservar o tamanho visível. O resultado do emoji depende da plataforma. Siroco usa uma âncora de voo a 53 px acima da base da caixa. Não alinhe o centro da ave ao chão.
 
@@ -52,14 +74,16 @@ No repouso, faça respirar o tronco sem arrastar os apoios. Atrase ligeiramente 
 1. **Localize a versão.** Leia a [ficha](../../src/data/monsters.ts), [UnitSprite](../../src/components/UnitSprite.tsx), as [folhas anteriores da Floresta](../../src/components/icons/MonsterSprites.tsx) e o `LEIA-ME.md` do pacote escolhido. Anote direção, caixa visível, pivô, duração, alcance e camadas que precisam permanecer idênticas. Crie uma pasta de revisão nova. Guarde os originais para comparação.
 2. **Desenhe por código.** No `gerador.cjs` do Vigia, `layer` cria um plano de pixels, `origin` muda a origem local e `dot`, `l`, `poly` e `oval` desenham pontos, linhas, polígonos e elipses. `edge` fecha o contorno. As letras selecionam cores da tabela `colors`. Construa as formas diretamente na grade com coordenadas arredondadas. Use semente fixa para variações de textura. O método dispensa geração de imagem.
 3. **Separe o que se move.** Desenhe do fundo para a frente. Distinga membros distantes, tronco, peças próximas, arma, luva e efeito. Agrupe cada peça em torno da articulação que a conduz. Interpole poses-chave e redesenhe os planos visíveis em cada quadro. Confira o movimento em sequência para eliminar tremores de arredondamento ou texturas que piscam.
-4. **Edite por camada.** Nos pacotes recentes, `idle.layers.json` e `attack.layers.json` guardam paleta, tempos e pixels por plano. O ponto representa transparência. O `editor.cjs` do pacote de acessórios cria uma grade transparente, preenche as células de cada camada e configura os passos da animação. Salve os dois `.editor.json`, reabra e compare os pixels RGBA com a composição de origem. Se houver retoque manual, preserve o projeto retocado e incorpore o ajuste à fonte reproduzível antes de regenerar.
+4. **Edite por camada.** Nos pacotes recentes, `idle.layers.json` e `attack.layers.json` guardam paleta, tempos e pixels por plano. O ponto representa transparência. O `editor.cjs` do pacote de acessórios cria uma grade transparente, preenche as células de cada camada e configura os passos da animação. Salve todos os `.editor.json` de cada clipe, reabra e compare os pixels RGBA com a composição de origem. Se houver retoque manual, preserve o projeto retocado e incorpore o ajuste à fonte reproduzível antes de regenerar.
 5. **Exporte.** O Editor pode usar várias linhas. Cada folha de produção é um PNG transparente horizontal, sem intervalos, na ordem temporal. Uma célula de 128 px com 24 quadros resulta em 3072 × 128 px. Exporte cada camada modular separadamente por clipe, com as mesmas margens da base. Arquivos `ref-*`, pranchas e GIFs servem para comparação.
 
 ### Reprodução local
 
 O gerador original do Vigia funciona com Node.js 24. Em uma cópia, salve o arquivo do Drive como `gerador.cjs` e rode `node gerador.cjs --editor --gif`. Ele regrava os seis PNGs, produz a grade 8 × 4 de preparação e golpe e gera GIFs. Nesse gerador, `--editor` exporta uma **imagem** da grade. Os documentos editáveis dos estudos posteriores usam scripts próprios.
 
-O limite observado na conta online foi de **50 projetos**. Enquanto estiver cheio, mantenha o fluxo local. Preserve os projetos anteriores e não tente contornar a cota. Nos pacotes com `reabrir.cjs`, como os acessórios v2 de Seiva e Trinca, o motor do Editor é lido de `editor/index.html` no commit `ba817162633eca2b823353d79b0b561999f4b0f5`. Os scripts usam Playwright e Chromium com a rede bloqueada durante a montagem. A reabertura local valida o documento salvo, sem confirmar sincronização na nuvem.
+O limite observado na conta online foi de **50 projetos**. Enquanto estiver cheio, mantenha o fluxo local. Preserve os projetos anteriores e não tente contornar a cota. Nos pacotes com `reabrir.cjs`, como Seiva v3 e Trinca v2, o motor do Editor é lido de `editor/index.html` no commit `ba817162633eca2b823353d79b0b561999f4b0f5`. Os scripts usam Playwright e Chromium com a rede bloqueada durante a montagem. A reabertura local valida o documento salvo, sem confirmar sincronização na nuvem.
+
+Ao atingir **4 MiB de manifesto ou histórico** no Editor local, divida a montagem por grupos de camadas. Mantenha o mesmo pivô, a mesma grade e os mesmos tempos em cada grupo. Em Seda, Siroco e Zafir há três projetos por clipe. Após reabrir os arquivos, componha os grupos visíveis antes de comparar o RGBA com a fonte. Consulte `reaberto-idle.json` e `reaberto-attack.json` quando disponíveis.
 
 Exemplo reproduzível com **Trinca, acessórios v2**. Extraia o ZIP completo da revisão em uma pasta nova. Extraia a base em `../Goblin-da-Floresta-v3` e os [acessórios v1](https://drive.google.com/drive/folders/1CakVxT5OcM77zTSqVR0fCevuetsYkFdT) em `../Trinca-props-v1` para o comparativo. O caminho do clone deve conter o histórico do Editor e ter Playwright instalado. Na pasta extraída da v2, execute os comandos abaixo. Para outras famílias, siga a sequência do respectivo pacote.
 
@@ -108,7 +132,9 @@ No Trinca, a simulação parte de centros separados por 212 px locais. Em 1× a 
 
 O cliente de referência usa o caminho legado de `MonsterSprite` na Floresta, com a sequência própria do lobo. Nas famílias do Deserto, `UnitSprite` recorre a `SpriteSlot` e ao emoji quando falta a folha. A reprodução genérica distribui os passos uniformemente. Copiar PNGs não reproduz tempos variáveis, deslocamentos nem a montagem de acessórios. Qualquer integração futura depende de validação no cliente por [DEV].
 
-No Zafir, `fire_djinn-attack.png` mostra a composição local de edição. Na simulação, `fire_djinn-actor.png` e `fire_djinn-flame.png` usam o mesmo índice com trajetórias diferentes, `zafir(p)` e `projetil(p)`. A chama sai aos 600 ms e representa o contato aos 800 ms. Evite desenhar a folha composta junto com as duas partes ou gerar outro evento de dano.
+No Zafir, `fire_djinn-attack.png` mostra a composição local de edição. Na simulação, `fire_djinn-actor.png` e `fire_djinn-flame.png` usam o mesmo índice com trajetórias diferentes, `zafir(p)` e `projetil(p)`. A chama sai aos 600 ms (índice 6) e representa o contato aos 800 ms (índice 10). Em repouso, a chama já está em `fire_djinn-idle.png`. No ataque, aplique os acessórios ao ator e desenhe a chama separada uma única vez por cima. Reserve a folha composta para conferir a edição. Os selos e as fagulhas usam a trajetória do ator. Não gere outro evento de dano.
+
+Na [sequência simulada do Zafir](https://drive.google.com/file/d/1ZNl7tJ5H2rmxY4hmVyEoaBMZyha52ZQk/view), no instante do contato o corpo avança 10 px e a chama avança 142 px. O corpo mantém pelo menos 130,94 px de folga no teste. Confira `medidas.json` e a seção `flight` de `testes.json`. Um avanço genérico de corpo a corpo ou a distribuição uniforme dos 24 quadros muda a leitura do disparo.
 
 ## Raridades e variantes
 
@@ -129,20 +155,35 @@ Desenhe apenas os pixels adicionais. Prenda a peça ao crânio, ao ombro ou ao c
 
 Nos acessórios v2 do Trinca, o penacho mostra a raridade. A bolsa de dobrões identifica Dourado. Para Furioso, a gola passa sobre a ombreira e o tecido fica atrás do corpo. A camada `enraged` funciona sozinha. A orla de fogo (`aura`) e as faíscas (`embers`) podem ser desligadas. Confira se o pano continua preso ao ombro quando o braço passa à frente.
 
+No Siroco v2, `extras.unique` ativa a camada `ruff` **somente no Único**. Monte base, variante, raridade e por último o extra indicado para a raridade. A gola solar cobre parte das asas e do manto. O recorte respeita o pescoço exposto, a cabeça, o bico e as garras. Os arquivos `ruff-idle.png` e `ruff-attack.png` acompanham a inclinação do mergulho. Desative a gola nas outras quatro raridades e confira Único com e sem cada variante.
+
 ### 2. Recolorir com máscara e paleta
 
-Na Seiva v2 de acessórios, preserve a base e aplique a cor **antes** da flor. Na máscara de cada clipe, alfa zero preserva a base. Onde o alfa vale 255, o byte vermelho seleciona a coluna de `paletas.png` a partir de zero. A primeira linha é Dourado e a segunda, Furioso. Leia sem interpolação, substitua RGB e mantenha o alfa original. A alternativa exportada é sobrepor a folha de recoloração correspondente. Use um método por vez e compare o resultado dos dois pixel a pixel.
+Preserve o alfa da base. Aplique a cor antes da raridade. Escolha a folha de recoloração pronta **ou** leia a máscara e a paleta da mesma revisão. Não aplique as duas técnicas juntas. Na máscara, alfa zero preserva o original. Com alfa 255, leia o byte vermelho `R` sem interpolação. A primeira linha da paleta corresponde a Dourado e a segunda a Furioso.
 
-As gotas existentes acompanham a paleta. Os olhos e a cápsula da semente ficaram protegidos na v2. **Ainda falta harmonizar a frutinha interna nas variantes.** Ao revisar a camada `04 • Semente de carvalho`, preserve a forma e a leitura da semente. Confira a transição com o gel tanto no salto quanto na compressão. Mantenha as flores já entregues.
+| Pacote | Coluna de `paletas.png` | Região |
+| --- | --- | --- |
+| Seiva v3 | `R`, de 0 a 22 | Gel e gotas nas colunas 0–14. Fruta e folhas nas colunas 15–22. |
+| Seda v1 | `R - 1`, de 0 a 6 | Pele visível sob o padrão de raridade do dorso. |
+| Linho v1 | `R - 1`, de 0 a 11 | Faixas visíveis e olhos. Preserve a joia da testa e o punho do golpe. |
+| Siroco v2 | `R - 1`, de 0 a 6 | Manto e peito. A gola solar tem uma camada própria. |
+| Zafir v1 | `R - 1`, de 0 a 10 | Espiral, cauda e coroa do ator. A chama lançada conserva a cor original. |
+
+A frutinha da Seiva e as folhas da camada `04 • Semente de carvalho` usam cobre e mel em Dourado, vinho e âmbar em Furioso. Sem variante, o verde permanece. Confira o miolo, a expressão e os respingos na compressão e no salto. Aplique a flor por último. Compare o resultado da máscara com a folha pronta pixel a pixel.
 
 ### 3. Substituir uma peça na fonte
 
-**Gume tem base v2 aprovada e acessórios v1 entregues. As adagas por raridade ainda são uma proposta de revisão.** A chave dourada está aprovada e continua independente da arma. Hoje os acessórios v1 distinguem raridades pelo capuz. O procedimento abaixo orienta a próxima revisão de arte.
+**Gume usa base v2 e acessórios v2 aprovados.** O capuz preserva o desenho original. Normal usa Ferro. Incomum, Raro, Épico e Único usam Espinho, Maré, Víbora e Eclipse, respectivamente. A chave dourada e o lenço de fúria permanecem independentes da escolha do par.
 
-1. Abra o gerador e os projetos da **base v2**. A guarda usa `04 • Braço em guarda`, `05 • Adaga de guarda` e `05b • Luva em guarda`. A estocada usa `10 • Braço da estocada`, `11 • Adaga de ataque` e `11b • Luva da estocada`. A camada de cada arma reúne aço, cabo, guarda e pomo. A luva já está separada.
-2. Gere uma composição de trabalho com as duas adagas originais desativadas. Refaça cada arma na posição original da pilha. Se mudar somente o aço, reutilize o desenho do cabo, da guarda e do pomo e gere apenas uma lâmina por encaixe. Recalcule o contorno. Pintar sobre o PNG achatado deixa pontas e bordas antigas quando a nova silhueta é menor. Apagar no composto também pode abrir buracos no corpo.
-3. Preserve a origem local `(h, j)`, o ângulo `deg` e a transformação `T` da arma. Mantenha as luvas acima dos cabos, os dedos fechados e o braço distante atrás do tronco quando cruzar o corpo. Aos 700 ms, mão e adaga de guarda ficam ocultas juntas por 50 ms. Verifique também a camada `12 • Reflexos e faíscas` para que nenhum reflexo denuncie a lâmina anterior.
-4. Confira as duas mãos nos 44 quadros, sobretudo em 650, 700, 750, 800, 1.000 e 1.100 ms. Compare eixo, alcance, ponta, pulso e visibilidade. Desligar as armas deve deixar o fundo correto. Reativar as originais deve reproduzir a base aprovada. Teste uma lâmina mais estreita para revelar resíduos. Mantenha pivô, tempos e contato. Registre a ordem de montagem junto às peças exportadas antes de encaminhar a [DEV].
+**Na pilha do Editor**, desligue as duas armas ativas e selecione um único par da mesma raridade. Preserve o eixo, a rotação e os 22 px entre o punho e a ponta. Mantenha a ordem `04` (braço), `05` (adaga) e `05b` (luva) para a guarda, e `10`, `11` e `11b` para a estocada. As luvas cobrem o cabo com os dedos e polegares originais. As variantes ficam entre `09` e `10`. O rastro e a faísca da camada `12` ficam acima do golpe.
+
+**Para compor a partir da folha achatada**, siga `montar.cjs` do pacote de Gume. O manifesto relaciona os 38 PNGs a seus clipes. Trabalhe sobre uma cópia em memória, com as máscaras da mesma revisão e sem interpolação.
+
+1. Zere RGBA onde `erase` é opaco. Essa máscara alcança apenas as partes visíveis das armas antigas. Pinte `restore` para recompor a roupa e o fundo que ficavam sob as lâminas. Onde o fundo era vazio, preserve a transparência.
+2. Desenhe a variante escolhida com seus recortes. Aplique a nova arma de guarda `05` ignorando os pixels opacos de `block05`. Repita para `11` com `block11`. As máscaras preservam as oclusões de cada mão. Sobrepor a arma nova sem remover a antiga deixa resíduos nas lâminas estreitas.
+3. Confira a ocultação simultânea da mão distante e da arma por 50 ms aos 700 ms, o rastro aos 750 ms e o aço no contato aos 800 ms. O teste de alcance exclui o efeito. Confira a volta à guarda.
+
+O pacote registra 440 encaixes em `armas.json` e 660 composições nos dois clipes. O par Normal sem variante recuperou a base nos 44 quadros. Espinho deixou expostos 704 pixels acumulados no repouso e 714 no ataque, sem restos da arma original. Repita essas verificações se mudar corpo, pilha, pivô ou trajetória.
 
 ## Conferência e entrega
 
