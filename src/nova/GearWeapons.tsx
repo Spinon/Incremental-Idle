@@ -1,3 +1,4 @@
+import { HeroSprite } from '../components/icons/hero/HeroComposer'
 import { useWeaponPreview } from '../components/battle/heroSheets'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -111,7 +112,7 @@ export default function GearWeapons({ en, first }: { en: boolean; first?: Weapon
     </div>
     <section className="ne-detail" ref={detail} aria-label={name(type, en)}>
       <div className="ne-card">
-        <Picture name={type} />
+        {blocked ? <Picture name={type} /> : <div className="ne-model" aria-hidden="true"><HeroSprite size={61} preview={after} /></div>}
         <div>
           <b>{name(type, en)} T{p.tier}</b>
           <span>{effectText(type, progress, blocked ? { mainHand: 'sword', offHand: 'shield' } : after, en)}.</span>

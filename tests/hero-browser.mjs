@@ -2,6 +2,18 @@ import assert from 'node:assert/strict'
 
 // Measure the actual painted pixels, not the transparent sprite boxes.
 async function checkGround(page, mini = false) {
+  // The arena mounts before the two async atlases have painted. A pose
+  // label alone can still refer to an empty canvas on a cold cache.
+  const panel = page.locator(mini ? '.mini-arena' : '.ii-arena')
+  await panel.locator('[aria-label="Hero"] canvas[data-main=staff][data-pose]').waitFor()
+  await page.waitForFunction(mini => {
+    const arena = document.querySelector(mini ? '.mini-arena' : '.ii-arena')
+    return ['[aria-label="Hero"] canvas', mini ? '.mini-enemy canvas' : '.ii-enemy .ii-unit canvas'].every(selector => {
+      const canvas = arena?.querySelector(selector)
+      return canvas?.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+        .some((value, i) => i % 4 === 3 && value > 120)
+    })
+  }, mini)
   const errors = await page.evaluate(async mini => {
     const arena = document.querySelector(mini ? '.mini-arena' : '.ii-arena')
     const bounds = arena.getBoundingClientRect()

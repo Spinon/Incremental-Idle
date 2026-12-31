@@ -1,3 +1,4 @@
+import { HeroSprite } from './icons/hero/HeroComposer'
 import { useWeaponPreview } from './battle/heroSheets'
 import {
   canEquipWeapon,
@@ -149,7 +150,7 @@ export default function WeaponsPanel({
   return <div className="gear-layout gear-weapons">
     <div className="gear-side">
       <div className="gear-heading"><h3>{label}</h3>T{p.tier} · {level} {p.level}/{p.maxLevel}</div>
-      <div className="gear-scene"><GearIcon type={type}/><h3>{effect}</h3></div>
+      <div className="gear-scene">{blocked ? <GearIcon type={type}/> : <HeroSprite preview={preview} size={108}/>}<h3>{effect}</h3></div>
       <Hands loadout={loadout} isEn={isEn} onSelect={select}/>
       <small>{isEn ? 'In use' : 'Em uso'} · {current}</small>
     </div>
@@ -203,6 +204,7 @@ export default function WeaponsPanel({
           </button>
         </div>}
         <div className="gear-preview">
+          {!blocked && <div className="gear-model" aria-hidden="true"><HeroSprite preview={preview} size={48}/></div>}
           <LoadoutIcons value={loadout} isEn={isEn}/>
           {(blocked || canEquip) && <ChevronRight size={19}/>}
           {blocked ? <span className="gear-pair gear-loss"><GearIcon type={type}/>{isEn ? 'Unavailable' : 'Indisponível'}</span>

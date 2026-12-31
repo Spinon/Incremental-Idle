@@ -1,3 +1,5 @@
+import { weaponLayers, guardSlots } from '../src/components/icons/hero/weaponLayers.ts'
+import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { HERO_SKINS } from '../src/data/skins.ts'
@@ -33,5 +35,25 @@ test('each ranged presentation has a complete clip and a projectile that meets t
     assert.equal(sheet.attack.durationMs, ATTACK_MS)
     assert.ok(art.layers.length && art.impactFrame < art.frames)
     assert.deepEqual(sheet.idle.pivot, sheet.attack.pivot)
+  }
+})
+
+test('the forge composes independent hands or one two-handed rig across all melee clips', () => {
+  for (const mainHand of ['dagger', 'sword']) {
+    for (const [offHand, layer] of [[null,'empty'], ['shield','shield'], ['sword','offSword'], ['dagger','offDagger']]) {
+      assert.deepEqual(weaponLayers({ mainHand, offHand }), ['rear', 'body', layer, mainHand])
+    }
+  }
+  for (const mainHand of ['axe', 'staff']) {
+    assert.deepEqual(weaponLayers({mainHand, offHand: 'shield'}), ['support', 'body', mainHand])
+  }
+  assert.deepEqual(weaponLayers({mainHand:'bow', offHand:'bow'}), [])
+  const folder = new URL('../src/assets/hero/forge/', import.meta.url)
+  assert(existsSync(new URL('guards.webp', folder)))
+  for (const clip of ['idle', 'attack', 'walk', 'bridge']) {
+    for (const layer of Object.keys(guardSlots)) {
+      const file = clip + '-' + layer + '.webp'
+      assert(existsSync(new URL(file, folder)), file)
+    }
   }
 })

@@ -102,3 +102,15 @@ Quando houver autorização, registrar versões ART, decisões, evidências de t
 ### Conferência do quadro de contato no miniplayer
 
 A troca da chave React no acerto recriava a tela do alvo e podia ocultá-lo no primeiro quadro do impacto. O miniplayer agora reinicia o brilho no mesmo elemento. O teste de navegador lê os pixels dos dois personagens no instante do contato, nos dois sentidos.
+
+### ART-011 / ART-012 · Forja da Batedora a 45° · revisão local
+
+Pedido de Lucas para vincular as duas mãos à Forja. Branch `codex/batedora-armas-forja` sobre `c71cbe7`. Aguardando avaliação visual, sem publicação.
+
+- `weaponLayers.ts` resolve as oito combinações de espada ou adaga com escudo, espada, adaga ou mão vazia. Machado e cajado compartilham a postura de duas mãos. O arco mantém a animação v2 e o projétil independente. O estado persistente continua sendo `equippedWeapons`. A seleção no painel é uma simulação até equipar.
+- `src/assets/hero/forge` contém 11 camadas por clipe e uma prancha de guardas. O braço distante e o corpo são seguidos pela secundária e pela principal ou por uma única arma de duas mãos. Cada módulo de arma já inclui a oclusão da luva. Os WebP em células de 288 px derivam dos projetos de 512 px de repouso, ataque v4, caminhada v3 e transições. O ataque usa o pivô (224, 477), os demais usam (256, 477). Os tempos em `batedora.ts` foram preservados.
+- `meleeReach.ts` ajusta só o avanço visual para a distância da arena e do miniplayer. O contato segue no quadro 28 a 800 ms. O cajado mantém o golpe de perto. Nenhuma mudança em dano, atributos, progressão ou save.
+- O pacote local `Batedora-Forja-v1.zip` reúne fontes, âncoras e quatro projetos de conferência do Editor 2D. Foram renderizadas 1.460 composições de corpo a corpo. A galeria independente e as capturas do cliente estão no mesmo pacote.
+- `node tests/forge-appearance.mjs` passou nas interfaces clássica e nova em PT móvel emulado e EN desktop, com troca pelas duas mãos e comparação de pixels entre prévia e personagem equipado. Conferido também o arco após a troca, inclusive o disparo. `node --test tests/appearance.mjs tests/batedora.mjs` e `npm run build:pages` passaram. Contato visual verificado contra o Djinn de Fogo em combate local com dados sintéticos, incluindo o miniplayer. A aproximação varia com a silhueta do inimigo. Não houve conferência individual de todos os alvos.
+- A mão vazia aparece ao sair de uma arma de duas mãos. A regra prévia de `normalizeEquippedWeapons` pode restabelecer o escudo ao conceder XP. Mudar essa regra afetaria atributos e progressão e fica fora deste ajuste visual.
+- QA local desta revisão avançou pelas dez primeiras etapas de `npm run qa`. A aferição do chão em sandbox falhou ao ler os canvases antes de ambos exibirem pixels. O teste agora aguarda os desenhos e exige o cajado, mantendo a tolerância de 1,5 px. `node tests/sandbox.mjs testHero` e a repetição completa de `node tests/sandbox.mjs` passaram com API simulada. O build e os testes de Forja foram repetidos após o ajuste do avanço.

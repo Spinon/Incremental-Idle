@@ -9,10 +9,10 @@ export const guards: Record<RangedAnimation, { x: number; y: number }> = {
 
 // Existing skins are dyes over one shared set of poses. Keep this selection
 // independent of the weapon, the saved hero configuration and derived stats.
-export function battleAppearance(skin: string | null, { mainHand }: EquippedWeapons) {
+export function battleAppearance(skin: string | null, hands: EquippedWeapons) {
   const dye = HERO_SKINS.find(item => item.id === skin)?.id ?? null
-  const attack: WeaponAttack = WEAPON_ATTACKS[mainHand] ?? WEAPON_ATTACKS.sword
-  return { dye, attack, guard: attack.kind === 'ranged' ? guards[attack.animation] : undefined }
+  const attack: WeaponAttack = WEAPON_ATTACKS[hands.mainHand] ?? WEAPON_ATTACKS.sword
+  return { dye, hands, attack, guard: attack.kind === 'ranged' ? guards[attack.animation] : undefined }
 }
 
 export type HeroMotion = {

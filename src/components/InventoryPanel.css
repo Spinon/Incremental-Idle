@@ -257,6 +257,7 @@
     & progress::-webkit-progress-value { background: #87baff; }
     & button[aria-pressed="true"] progress::-webkit-progress-value { background: var(--gold); }
   }
+  & .gear-model { display: none; }
   & .gear-preview { min-height: 56px; background: var(--panel); gap: 15px; border-radius: 5px; }
   & .gear-compare > svg, & .gear-preview > svg { color: var(--gold); }
   & .gear-hand-choice {
@@ -349,7 +350,8 @@
     & .gear-summary .gear-icon { width: 26px; }
     & .gear-filters { grid-template-columns: 100%; }
     & .gear-actions button { padding-inline: 6px; }
-    & .gear-preview { gap: 8px; }
+    & .gear-preview { gap: 7px; flex-wrap: wrap; }
+    & .gear-model { display: grid; place-items: center; width: 80px; height: 82px; }
     & .gear-pair { gap: 4px; }
   }
 }

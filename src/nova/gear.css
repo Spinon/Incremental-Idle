@@ -45,6 +45,7 @@ button.ne-slot:hover { filter: brightness(1.14) }
 .ne-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
 .ne-card { display: flex; align-items: start; gap: 12px; padding: 10px 12px 10px 14px; background: var(--ii-surface); box-shadow: inset 5px 0 0 var(--r, var(--ii-gold)) }
 .ne-cards .nv-item { --t: 1.5 }
+.ne-model { display: grid; place-items: center; flex: 0 0 100px; height: 104px; align-self: center; background: radial-gradient(ellipse, #465344, #182528); border-radius: 4px }
 .ne-card > div { min-width: 0 }
 .ne-card :is(b, small, span) { display: block }
 .ne-card .ng-kind { display: flex }

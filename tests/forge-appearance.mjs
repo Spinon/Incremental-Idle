@@ -88,6 +88,43 @@ try {
           : page.locator('.gear-weapon-grid button').filter({ hasText: label })).click()
         const equip = () => page.locator(nova ? '.ne-actions [data-strong]:visible' : '.gear-actions .gear-primary:visible').click()
         await open()
+        if (!process.env.MEASURE) {
+          const stage = nova ? arena : page.locator('.mini-arena')
+          const model = page.locator(nova ? '.ne-model:visible' : '.gear-weapons :is(.gear-model, .gear-scene):visible')
+          const snapshot = async (host, main, off) => {
+            const sprite = host.locator('canvas[data-main=' + main + '][data-off=' + off + '][data-pose=guard]')
+            await sprite.waitFor({ state: 'attached' })
+            return sprite.evaluate(c => c.toDataURL())
+          }
+          const seen = new Set()
+          for (const [key, label, slot, main, off] of [
+            ['dagger', /Adaga|Dagger/, 0, 'dagger', 'shield'],
+            ['dagger', /Adaga|Dagger/, 1, 'dagger', 'dagger'],
+            ['sword', /Espada|Sword/, 1, 'dagger', 'sword'],
+            ['sword', /Espada|Sword/, 0, 'sword', 'sword'],
+            ['dagger', /Adaga|Dagger/, 1, 'sword', 'dagger'],
+            ['axe', /Machado|Axe/, null, 'axe', 'axe'],
+            ['dagger', /Adaga|Dagger/, null, 'dagger', null],
+            ['staff', /Cajado|Staff/, null, 'staff', 'staff'],
+            ['sword', /Espada|Sword/, null, 'sword', null],
+            ['shield', /Escudo|Shield/, null, 'sword', 'shield'],
+          ]) {
+            const before = await read()
+            await choose(key, label)
+            if (slot !== null) await page.locator(nova ? '.ne-detail .ng-chips button' : '.gear-hand-choice button').nth(slot).click()
+            assert.deepEqual(await read(), before)
+            const proposed = await snapshot(model, main, off ?? 'empty')
+            assert(!seen.has(proposed), 'duplicate preview for ' + main + '/' + off)
+            seen.add(proposed)
+            if (key === 'axe' || main === 'sword' && off === 'dagger') {
+              await model.scrollIntoViewIfNeeded()
+              await capture(main + '-' + off)
+            }
+            await equip()
+            assert.deepEqual((await read()).hands, { mainHand: main, offHand: off })
+            assert.equal(await snapshot(stage, main, off ?? 'empty'), proposed)
+          }
+        }
         await choose('bow', /Arco|Bow/)
         assert.deepEqual(await read(), start)
         await capture('01-select')
