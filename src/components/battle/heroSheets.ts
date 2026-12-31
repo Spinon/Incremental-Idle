@@ -5,7 +5,7 @@ import { prepareRangedRenderer } from '../icons/hero/HeroComposer'
 import { rangedClips } from './shots'
 import type { RangedAnimation } from './appearance'
 
-const urls = import.meta.glob<string>('../../assets/hero/*/runtime/*.png', {
+const urls = import.meta.glob<string>('../../assets/hero/*/runtime/*.{png,webp}', {
   eager: true, import: 'default', query: '?url&no-inline',
 })
 

@@ -1,6 +1,18 @@
 # [DEV] UI-ART-02 | Herói modular
 
-**Estado** · Integração parcial autorizada em 29/12/2026. A Batedora a 45° substitui o personagem provisório. O arco está vinculado ao equipamento no DEV. Outras poses por arma e direções continuam pendentes.
+**Estado** · Armas da Batedora a 45° aprovadas para publicação. As demais direções continuam pendentes.
+
+### Release 1.0.69 · todas as armas da Forja
+
+[Notas para jogadores](../1.0.69.md). Base c71cbe7, revisão da Forja 1c9e50d. A entrega reúne as lâminas e o escudo da Forja v7, Arco v5, Machado v11 e Cajado v1 com Estilhaço de Ametista v3. Os registros anteriores de avaliação local são históricos.
+
+A prévia dos dois painéis usa o equipamento proposto. Só equipar muda o visual na arena e no miniplayer. As lâminas independentes permitem as quatro duplas. A secundária participa do gesto aos 950 ms. A chance de golpe duplo da espada e os demais efeitos continuam no motor de combate.
+
+O cajado usa a apresentação à distância e a pose de lançamento sem corte corpo a corpo. A carga segue a gema de 340 até 720 ms. O quadro 20 inicia a rotação para a frente. A partir desse instante, a origem fica fixa e o voo ocupa 80 ms até o quadro 28 do ator. O relógio do combate libera o impacto aos 800 ms. A animação pode pular quadros conforme a taxa de atualização. A carga e o projétil usam quatro camadas cada em `src/assets/hero/staff/`. A referência tem célula de 512 px e as páginas do cliente usam 288 px.
+
+Validação com dados sintéticos em Chromium. `node tests/forge-appearance.mjs` cobre as duas interfaces, PT móvel e EN desktop. `node tests/projectile-browser.mjs` e a opção `--staff` cobrem arena nova, clássica e miniplayer, incluindo pausa, movimento reduzido, contato contra Zafir e finalização a 3× na arena nova. Em ensaio determinístico das quatro duplas, machado e duas combinações de escudo, os quadros 28 e 37 mantiveram a mesma vida do alvo. O teste de desempenho da abertura da batalha mediu 896.635 bytes de JavaScript no perfil de QA. A mira corpo a corpo importa apenas a geometria dos alvos.
+
+No build de Pages, as duas páginas do Editor têm os mesmos bytes da publicação d912b6c. Permanecem 151 recursos de imagem e fontes com conteúdo idêntico. Oito folhas antigas da Batedora saem do build. Os testes usam contas simuladas ou modo local e não acessam progresso real.
 
 ### Release 1.0.65 · forja e projéteis
 

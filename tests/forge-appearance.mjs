@@ -122,7 +122,12 @@ try {
             }
             await equip()
             assert.deepEqual((await read()).hands, { mainHand: main, offHand: off })
-            assert.equal(await snapshot(stage, main, off ?? 'empty'), proposed)
+            if (main === 'staff') {
+              const caster = stage.locator('[data-ranged=casting] canvas[data-main=staff][data-pose]')
+              await caster.waitFor({ state: 'attached' })
+              assert.ok(await caster.evaluate(c => c.getContext('2d').getImageData(0,0,288,288).data.some(v => v)))
+              await capture('staff')
+            } else assert.equal(await snapshot(stage, main, off ?? 'empty'), proposed)
           }
         }
         await choose('bow', /Arco|Bow/)

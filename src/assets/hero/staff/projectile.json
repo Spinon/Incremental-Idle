@@ -1,0 +1,41 @@
+{
+  "layers": [
+    "fx-veu.png",
+    "fx-ametista.png",
+    "fx-ouro.png",
+    "fx-fagulhas.png"
+  ],
+  "cell": 192,
+  "size": 96,
+  "pivot": {
+    "x": 124,
+    "y": 96
+  },
+  "facing": "right",
+  "frames": 16,
+  "frameMs": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    20,
+    25,
+    30,
+    35,
+    40,
+    50,
+    55,
+    65
+  ],
+  "playbackRate": 1,
+  "impactFrame": 8,
+  "releaseMs": 720,
+  "travelMs": 80,
+  "arc": 4,
+  "alignToPath": true,
+  "contactStep": 4
+}

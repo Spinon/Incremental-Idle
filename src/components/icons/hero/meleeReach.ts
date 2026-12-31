@@ -1,6 +1,6 @@
 import { CONTACT_MS } from '../../../modules/fight/clock'
 import { FRAME_SCALE, sheets } from './batedora'
-import { monsterTarget } from '../../battle/shots'
+import { monsterTarget } from '../../battle/target'
 import type { WeaponType } from '../../../types/weapon'
 
 // Sample the layout, not the animated transform. The classic arena and the

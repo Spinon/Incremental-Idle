@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { sampleProjectile } from '../../battle/projectile'
-import { projectiles, monsterTarget, rangedClips } from '../../battle/shots'
+import { projectiles, shotTarget, rangedClips, chargePose, staffCharge } from '../../battle/shots'
 import { drawProjectile, ProjectileSprite } from '../../battle/ProjectileSprite'
 import { startSpriteClock, useSpriteClock } from '../../battle/spriteClock'
 import { frameIndex } from '../monsterMotion'
@@ -15,6 +15,7 @@ export default function RangedSprite({ motion, size, attack }: {
   const art = projectiles[attack.projectile]
   const { sheet, pages } = rangedClips[attack.animation]
   const body = useRef<HTMLCanvasElement>(null)
+  const charge = useRef<HTMLSpanElement>(null)
   const projectile = useRef<HTMLSpanElement>(null)
   const clock = useSpriteClock()
   const { action, speed, encounter, target } = motion
@@ -68,8 +69,9 @@ export default function RangedSprite({ motion, size, attack }: {
         canvas.dataset.frame = String(frame)
         last = frame
       }
+      if (charge.current) drawProjectile(charge.current, staffCharge, attacking && ready ? chargePose(ms) : null)
       drawProjectile(fire, art, attacking
-        ? sampleProjectile(sheet.initiator, monsterTarget(target, gap), art, ms) : null)
+        ? sampleProjectile(sheet.initiator, shotTarget(attack.projectile, target, gap), art, ms) : null)
       if (speed > 0) schedule()
     }
     const unsubscribe = assets.listen(schedule)
@@ -84,16 +86,17 @@ export default function RangedSprite({ motion, size, attack }: {
       observer.disconnect()
       cancelAnimationFrame(raf)
     }
-  }, [action, speed, encounter, target, art, sheet, pages, attack.animation, attacking, clip, clock])
+  }, [action, speed, encounter, target, art, sheet, pages, attack.animation, attack.projectile, attacking, clip, clock])
 
   return <span aria-label="Hero" data-ranged={attack.animation} style={{ ...heroDye(motion.appearance.dye), width: size, height: Math.round(size * 1.5),
     display: 'inline-flex', verticalAlign: 'bottom', position: 'relative', overflow: 'visible' }}>
-    <canvas ref={body} width={288} height={288} style={{
+    <canvas ref={body} data-main={motion.appearance.hands.mainHand} data-off={motion.appearance.hands.offHand} width={288} height={288} style={{
       position: 'absolute', width: sheet.size * zoom, height: sheet.size * zoom,
       bottom: -(clip.cell - clip.pivot.y) * sheet.scale * zoom,
       left: size / 2 - clip.pivot.x * sheet.scale * zoom,
       filter: 'var(--ii-hero-dye, brightness(1)) drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
     }} />
+    {attack.animation === 'casting' && <ProjectileSprite ref={charge} art={staffCharge} zoom={zoom} />}
     <ProjectileSprite ref={projectile} art={art} zoom={zoom} />
   </span>
 }

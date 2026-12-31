@@ -3,12 +3,41 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { sampleProjectile } from '../src/components/battle/projectile.ts'
 import { guards } from '../src/components/battle/appearance.ts'
-import { arrow, flamePose, monsterTarget, fireball, hand, fireTarget } from '../src/components/battle/shots.ts'
+import { amethyst, chargePose, staffCharge, rangedClips, shotTarget, arrow, flamePose, monsterTarget, fireball, hand, fireTarget } from '../src/components/battle/shots.ts'
 import { frameIndex } from '../src/components/icons/monsterMotion.ts'
 import { ATTACK_MS, CONTACT_MS } from '../src/modules/fight/clock.ts'
 import bow from '../src/assets/hero/bow/arco.json' with { type: 'json' }
 import fire from '../src/assets/zafir/projectile.json' with { type: 'json' }
 import clips from '../src/assets/monsters/clips.json' with { type: 'json' }
+
+test('amethyst v3 stays on the staff until the swing, then makes one contact', () => {
+  const { sheet } = rangedClips.casting
+  const actor = sheet.attack.frameMs
+  const target = shotTarget('amethyst', 'demon', 212)
+  assert.deepEqual(target, { x: 181, y: -69 })
+  assert.equal(frameIndex(actor, amethyst.releaseMs), 20)
+  assert.equal(frameIndex(actor, CONTACT_MS), 28)
+  assert.equal(amethyst.releaseMs, 720)
+  assert.equal(staffCharge.startMs, 340)
+  for (const layer of [...staffCharge.layers, ...amethyst.layers]) {
+    const data = readFileSync(new URL('../src/assets/hero/staff/' + layer, import.meta.url))
+    assert.equal(data.readUInt32BE(16), 3072)
+    assert.equal(data.readUInt32BE(20), 192)
+  }
+  for (let t = 0; t < ATTACK_MS; t++) {
+    const charge = chargePose(t)
+    const pose = sampleProjectile(sheet.initiator, target, amethyst, t)
+    assert.equal(!!charge, t >= 340 && t < 720)
+    assert.equal(!!pose, t >= 720 && t < 1120)
+    if (charge) assert.equal(charge.frame, frameIndex(staffCharge.frameMs, t - 340))
+    if (pose) {
+      assert.equal(pose.impact, t >= CONTACT_MS)
+      assert.equal(pose.frame, frameIndex(amethyst.frameMs, t - 720))
+      if (t === 720) assert.deepEqual({ x: pose.x, y: pose.y }, sheet.initiator)
+      if (pose.impact) assert.deepEqual({ x: pose.x, y: pose.y }, target)
+    }
+  }
+})
 
 const release = bow.initiator
 

@@ -11,6 +11,7 @@ import { useInventoryStore } from '../../../store/inventoryStore'
 import type { EquippedWeapons } from '../../../types/weapon'
 import { guardSlots, weaponLayers, weaponPages } from './weaponLayers'
 import guards from '../../../assets/hero/forge/guards.webp'
+import caster from '../../../assets/hero/staff/runtime/guard.png'
 import archer from '../../../assets/hero/bow/runtime/ranged-guard-0.png'
 
 export type { HeroConfig }
@@ -37,7 +38,7 @@ function load(src: string) {
 // need just the small guard atlas, never a complete animation.
 function loadPages(hands: EquippedWeapons) {
   const layers = weaponLayers(hands)
-  const guard = load(layers.length ? guards : archer)
+  const guard = load(layers.length ? guards : hands.mainHand === 'staff' ? caster : archer)
   const clips: Partial<Record<Sheet, HTMLImageElement[]>> = {}
   function pages(sheet: Sheet) {
     return clips[sheet] ??= weaponPages(layers, sheet).map(layer =>
@@ -61,7 +62,7 @@ export function HeroSprite(props: HeroSpriteProps) {
   if (motion && attack?.kind === 'ranged') {
     const RangedSprite = warmed ?? LazyRanged
     return <Suspense fallback={null}>
-      <RangedSprite motion={motion} size={props.size ?? 40} attack={attack} />
+      <RangedSprite key={attack.animation} motion={motion} size={props.size ?? 40} attack={attack} />
     </Suspense>
   }
   return <EquippedSprite {...props} />

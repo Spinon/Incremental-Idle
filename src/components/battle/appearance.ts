@@ -4,6 +4,7 @@ import type { EquippedWeapons, WeaponAttack } from '../../types/weapon.ts'
 
 export type RangedAnimation = Extract<WeaponAttack, { kind: 'ranged' }>['animation']
 export const guards: Record<RangedAnimation, { x: number; y: number }> = {
+  casting: { x: 18, y: -62 },
   archery: { x: 38, y: -51 },
 }
 

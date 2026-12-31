@@ -3,7 +3,10 @@ import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdir } from 'node:fs/promises'
 
-const out = '.qa/bow'
+const staff = process.argv.includes('--staff')
+const weapon = staff ? 'staff' : 'bow'
+const impactFrame = staff ? 8 : 5
+const out = '.qa/' + weapon
 await mkdir(out, { recursive: true })
 const server = await createServer({
   envFile: false, configLoader: 'runner', cacheDir: out + '/cache', logLevel: 'error',
@@ -41,20 +44,20 @@ try {
         await tab('equips')
         if (layout === 'nova') {
           await page.locator('.nv-sheet:not([hidden]) [data-hand=offHand]').click()
-          await page.locator('[data-weapon=bow]:visible').click()
+          await page.locator('[data-weapon=' + weapon + ']:visible').click()
           await page.locator('.ne-actions [data-strong]:visible').click()
         } else {
           await page.locator('.gear-nav button').nth(2).click()
-          await page.locator('.gear-weapon-grid button').filter({ hasText: /Arco|Bow/ }).click()
+          await page.locator('.gear-weapon-grid button').filter({ hasText: staff ? /Cajado|Staff/ : /Arco|Bow/ }).click()
           await page.locator('.gear-actions .gear-primary').click()
         }
         await tab(layout === 'mini' ? 'map' : 'battle')
         if (layout === 'nova') await page.keyboard.press('Escape')
-        await page.evaluate(async () => {
+        await page.evaluate(async weapon => {
           const { useBattleStore: battle } = await import('/src/store/battleStore.ts')
           const { useInventoryStore: bag } = await import('/src/store/inventoryStore.ts')
           const { initialRandomState } = await import('/src/core/simulation.ts')
-          if (bag.getState().equippedWeapons.mainHand !== 'bow') throw Error('Bow not equipped')
+          if (bag.getState().equippedWeapons.mainHand !== weapon) throw Error(weapon + ' not equipped')
           window.battle = battle
           window.start = (attacker, monsterType = 'fire_djinn') => {
             battle.setState({ combatRng: initialRandomState(20260617), speed: 0 })
@@ -64,13 +67,13 @@ try {
               player: { ...player, dodgeChance: 0 }, enemy: { ...enemy, dodgeChance: 0 } })
           }
           window.start('player')
-        })
+        }, weapon)
         const arena = page.locator(layout === 'mini' ? '.mini-arena' : layout === 'nova' ? '.nv-stage' : '.ii-arena').first()
         await arena.locator('[data-ranged] canvas[data-pose=idle]').waitFor()
         await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 800))
         if (name === 'nova-pt') {
-          const contacts = await page.evaluate(async () => {
-            const { monsterTarget } = await import('/src/components/battle/shots.ts')
+          const contacts = await page.evaluate(async projectile => {
+            const { shotTarget } = await import('/src/components/battle/shots.ts')
             const { default: clips } = await import('/src/assets/monsters/clips.json')
             const canvas = document.createElement('canvas')
             canvas.width = canvas.height = 128
@@ -80,7 +83,7 @@ try {
               const image = new Image()
               image.src = '/src/assets/monsters/' + id + '-body.png'
               await image.decode()
-              const target = monsterTarget(id, 212)
+              const target = shotTarget(projectile, id, 212)
               const scale = clip.size / 128
               const x = Math.round(64 + (target.x - 212) / scale)
               const y = Math.round(clip.pivot + (target.y + clip.lift) / scale)
@@ -95,7 +98,7 @@ try {
               }
             }
             return checks
-          })
+          }, staff ? 'amethyst' : 'arrow')
           console.log('Contacts', contacts)
           assert.equal(Object.keys(contacts).length, 11)
         }
@@ -125,11 +128,14 @@ try {
           await page.clock.runFor(570)
           assert.equal((await state()).count, 0)
           await capture(side + '-charge')
-          await page.clock.runFor(130)
+          const casting = staff && side === 'player'
+          assert.equal(await arena.locator('[data-charging]').count(), casting ? 1 : 0)
+          await page.clock.runFor(casting ? 190 : 130)
+          assert.equal(await arena.locator('[data-charging]').count(), 0)
           const flight = await state()
           console.log(side, 'flight', flight)
           assert.ok(!flight.hitLanded && flight.hits === 0 && flight.count === 1)
-          assert.equal(flight.layers, side === 'enemy' ? 4 : 3)
+          assert.equal(flight.layers, side === 'enemy' || casting ? 4 : 3)
           assert.equal(flight.anchor, start.anchor)
           await capture(side + '-flight')
           await speed(0)
@@ -137,7 +143,7 @@ try {
           await page.clock.runFor(400)
           assert.deepEqual(await state(), paused)
           await speed(1)
-          await page.clock.runFor(99)
+          await page.clock.runFor(casting ? 39 : 99)
           assert.equal((await state()).hits, 0)
           await page.clock.runFor(1)
           const impact = await state()
@@ -149,9 +155,10 @@ try {
           assert.ok(painted, 'both actors visible on the contact frame')
           await capture(side + '-impact')
           assert.ok(impact.hitLanded && impact.hits === 1 && impact.hp < start.hp)
-          assert.ok(impact.count === 1 && impact.frame === (side === 'enemy' ? 4 : 5))
+          assert.ok(impact.count === 1 && impact.frame === (side === 'enemy' ? 4 : impactFrame))
           assert.equal(impact.x > flight.x, side === 'player')
-          await page.clock.runFor(340)
+          // 320 ms of amethyst fragments plus the tick and paint boundaries.
+          await page.clock.runFor(casting ? 360 : 340)
           assert.equal((await state()).count, 0)
           await speed(2)
           await page.clock.runFor(480)
@@ -159,7 +166,7 @@ try {
         }
         if (name === 'nova-pt') {
           // A 3x tick spans 600 ms. Even a lethal hit crossing the 800 ms
-          // boundary must show frame 5 once, without the sword finish.
+          // boundary must show the first impact once, without the sword finish.
           await page.evaluate(() => {
             window.start('player', 'slime')
             const b = window.battle.getState()
@@ -170,7 +177,7 @@ try {
           for (let i = 0; i < 205 && !(await state()).hitLanded; i++) await page.clock.runFor(1)
           const lethal = await state()
           console.log('3x lethal', lethal)
-          assert.ok(lethal.phase === 'over' && lethal.count === 1 && lethal.frame === 5 && lethal.hits === 1)
+          assert.ok(lethal.phase === 'over' && lethal.count === 1 && lethal.frame === impactFrame && lethal.hits === 1)
           assert.equal(lethal.lunging, false)
           await page.clock.runFor(200)
           assert.equal((await state()).count, 0)

@@ -19,6 +19,7 @@ test('every skin and legal hand pairing resolve independently, without changing 
         assert.equal(dye,skin)
         assert.equal(attack,WEAPON_ATTACKS[mainHand])
         if (mainHand === 'bow') assert.deepEqual(attack,{kind:'ranged',animation:'archery',projectile:'arrow'})
+        else if (mainHand === 'staff') assert.deepEqual(attack,{kind:'ranged',animation:'casting',projectile:'amethyst'})
         else assert.deepEqual(attack,{kind:'melee',animation:'swing'})
       }
     }
@@ -34,7 +35,11 @@ test('each ranged presentation has a complete clip and a projectile that meets t
     assert.equal(art.releaseMs + art.travelMs, CONTACT_MS)
     assert.equal(sheet.attack.durationMs, ATTACK_MS)
     assert.ok(art.layers.length && art.impactFrame < art.frames)
-    assert.deepEqual(sheet.idle.pivot, sheet.attack.pivot)
+    assert.equal(sheet.idle.pivot.y, sheet.attack.pivot.y)
+    for (const clip of [sheet.idle, sheet.attack]) {
+      assert.equal(clip.frameMs.reduce((a,b) => a+b), clip.durationMs)
+      assert(clip.pivot.x > 0 && clip.pivot.x < clip.cell)
+    }
   }
 })
 
@@ -50,9 +55,8 @@ test('the forge composes independent hands or one two-handed rig across all mele
       }
     }
   }
-  for (const mainHand of ['axe', 'staff']) {
-    assert.deepEqual(weaponLayers({mainHand, offHand: 'shield'}), ['support', 'body', mainHand])
-  }
+  assert.deepEqual(weaponLayers({mainHand:'staff', offHand:'staff'}), [])
+  assert.deepEqual(weaponLayers({mainHand: 'axe', offHand: 'shield'}), ['support', 'body', 'axe'])
   assert.deepEqual(weaponLayers({mainHand:'bow', offHand:'bow'}), [])
   const folder = new URL('../src/assets/hero/forge/', import.meta.url)
   assert(existsSync(new URL('guards.webp', folder)))

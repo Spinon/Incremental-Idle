@@ -13,7 +13,8 @@ import type {
 export const WEAPON_TYPES: WeaponType[] = ['sword', 'dagger', 'axe', 'staff', 'bow', 'shield']
 const melee = { kind: 'melee', animation: 'swing' } as const
 export const WEAPON_ATTACKS: Readonly<Record<WeaponType, WeaponAttack>> = {
-  sword: melee, dagger: melee, axe: melee, staff: melee, shield: melee,
+  sword: melee, dagger: melee, axe: melee, shield: melee,
+  staff: { kind: 'ranged', animation: 'casting', projectile: 'amethyst' },
   bow: { kind: 'ranged', animation: 'archery', projectile: 'arrow' },
 }
 export const TWO_HANDED_WEAPONS = new Set<WeaponType>(['axe', 'staff', 'bow'])
