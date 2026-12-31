@@ -1,11 +1,14 @@
 # Direção visual e criação de sprites
 
-Guia de trabalho de [ART] para o Incremental Idle. A referência do jogo é a [versão 1.0.63](https://github.com/Spinon/Incremental-Idle/tree/c5ca9a130bbcf9563071d6441c5112dfc4f47314). Antes de começar outra versão, confira a ficha, a arte que o cliente carrega e a revisão indicada por Lucas. Trabalhe **uma família por vez** e preserve o pacote anterior.
+Guia de trabalho de [ART] para o Incremental Idle. **Repouso (`idle`), ataque (`attack`) e reação ao acerto recebido (`hit`/`reaction`) são obrigatórios para toda nova família de inimigos.** Isso inclui chefes nas fases em que recebem golpes diretos na arena. Animações especiais de fase são adicionais.
+
+Os estudos originais usam como referência a [versão 1.0.63](https://github.com/Spinon/Incremental-Idle/tree/c5ca9a130bbcf9563071d6441c5112dfc4f47314). Para a reação, siga a [implementação da 1.0.70](https://github.com/Spinon/Incremental-Idle/tree/e2e8af04897a8f17bd93dc844e68fed7ff3c5086). Antes de começar outra versão, confira a ficha, a arte que o cliente carrega e a revisão indicada por Lucas. Trabalhe **uma família por vez** e preserve o pacote anterior.
 
 - [Catálogo e estado das entregas](#catálogo-e-estado-das-entregas)
 - [Desenho e movimento](#desenho-e-movimento)
 - [Da fonte ao Editor 2D](#da-fonte-ao-editor-2d)
 - [Tempos e contato](#tempos-e-contato)
+  - [Reação ao acerto recebido](#reação-ao-acerto-recebido)
   - [Projétil de fogo do Zafir](#projétil-de-fogo-do-zafir)
 - [Raridades e variantes](#raridades-e-variantes)
 - [Conferência e entrega](#conferência-e-entrega)
@@ -14,7 +17,7 @@ Guia de trabalho de [ART] para o Incremental Idle. A referência do jogo é a [v
 
 **Entregue** significa que há arquivos e prévia para avaliar. **Aprovado** registra a decisão sobre aquela versão ou peça. **Em revisão** indica um ajuste pedido. **Integrado** exige que o cliente use a arte. **Publicado** exige confirmação na versão distribuída. Registre esses estados separadamente e identifique o que foi avaliado.
 
-O **Vigia do Outono** e as esferas foram aprovados, [integrados na interface Nova](https://github.com/Spinon/Incremental-Idle/commit/ee4a53a04df5b5d77bffa4a2340ac76a3a1188a2) e publicados com a [1.0.62](https://github.com/Spinon/Incremental-Idle/commit/a2aaf848d0d052a990359033a5d45daebfba7efb). As [seis folhas](../../src/assets/sprites/vigia/) são específicas da Nova. A Clássica conserva as anteriores. Veja [FIGHT-02](../fila/FIGHT-02.md) e [UI-NOVA-DEV](../fila/UI-NOVA-DEV.md) para o histórico da integração.
+O **Vigia do Outono** e as esferas foram aprovados, [integrados na interface Nova](https://github.com/Spinon/Incremental-Idle/commit/ee4a53a04df5b5d77bffa4a2340ac76a3a1188a2) e publicados com a [1.0.62](https://github.com/Spinon/Incremental-Idle/commit/a2aaf848d0d052a990359033a5d45daebfba7efb). As [seis folhas](../../src/assets/sprites/vigia/) eram específicas da Nova. Na 1.0.70, Nova, Clássica e miniplayer compartilham repouso, ataque e reação do Vigia na arena. Veja [FIGHT-02](../fila/FIGHT-02.md) e [UI-NOVA-DEV](../fila/UI-NOVA-DEV.md) para o histórico da integração.
 
 [**Catálogo ilustrado de acessórios (PDF, 2ª edição)**](https://drive.google.com/file/d/1v84-vkZTKGqV1uMM7t0WdNANsMl8EDhz/view) · [Pasta da entrega](https://drive.google.com/drive/folders/1eFWKrbbHyVezayY1eE7bw3RmksuOo0ur)
 
@@ -68,7 +71,9 @@ Use o Vigia como referência de acabamento. A copa larga, a máscara de coruja e
 - **Anatomia.** Marque chão ou altura de voo, quadril, ombros, cotovelos e punhos. Em quadrúpedes e artrópodes, distribua os apoios antes de mover o tronco. Na Seda mantenha o corpo contínuo. No Âmbar, leia pinças, patas e ferrão separadamente. No Siroco, coordene asas, cabeça e mergulho.
 - **Preensão.** Defina o eixo do cabo e os dois pontos de pega antes de detalhar os dedos. Gire antebraço, pulso e polegar com a arma. Na clava do Trinca v3 a mão esquerda anatômica, superior, faz alavanca em sentido oposto à inferior. A inversão inclui o pulso. Confira o encaixe também durante o giro e a troca de plano.
 
-No repouso, faça respirar o tronco sem arrastar os apoios. Atrase ligeiramente tecido, penas ou cauda. No ataque, desenhe guarda, antecipação, aceleração, contato e recuperação. Confira o peso na volta e a passagem para o primeiro quadro do repouso. Os onze estudos usam apenas `idle` e `attack`. Caminhada é do herói. A prova do Guardião tem sequências próprias.
+No repouso, faça respirar o tronco sem arrastar os apoios. Atrase ligeiramente tecido, penas ou cauda. No ataque, desenhe guarda, antecipação, aceleração, contato e recuperação. Confira o peso na volta e a passagem para o primeiro quadro do repouso. Caminhada é do herói. A prova do Guardião tem sequências próprias.
+
+Na reação, mostre como a anatomia da família absorve o golpe e recupera o equilíbrio. Comprima o gel da Seiva e deixe a fruta acompanhar com atraso. Na Rubra, flexione as patas mantendo os apoios. No Siroco, compense o impacto com as asas e recupere a altura de voo. Preserve a silhueta, a empunhadura e a continuidade com o repouso. Um tremor genérico do corpo não substitui o gesto.
 
 ## Da fonte ao Editor 2D
 
@@ -112,12 +117,20 @@ O [relógio do combate](../../src/modules/fight/clock.ts) define `ATTACK_MS = 20
 
 Some as durações **anteriores** ao quadro. No grupo de 24 quadros, 6 × 100 + 4 × 50 = 800 ms. Para comparar a base e o manifesto, expanda um tempo uniforme para uma duração por quadro. A base da Rubra grava `120` no repouso e o manifesto repete `120` dezesseis vezes. A grade de edição tem quatro colunas nesses exemplos recentes. Com um ciclo completo de repouso antes do ataque, o contato no GIF cai em 2,24 s para Bruma, 2,72 s para Rubra e 2,80 s nos demais. Confira sempre os atrasos gravados no arquivo.
 
+### Reação ao acerto recebido
+
+- **Disparo.** No combate animado, toque a reação do inimigo uma vez por novo evento `directHit` com `attacker === 'player'` e `result === 'contact'`. O quadro 0 começa no contato confirmado. Os 800 ms pertencem ao ataque. Não some outro atraso nem use a recuperação do atacante como relógio da reação. [O motor](https://github.com/Spinon/Incremental-Idle/blob/e2e8af04897a8f17bd93dc844e68fed7ff3c5086/src/modules/fight/combat.ts) marca `hitLanded` antes de resolver erro ou esquiva. Ambos retornam `miss` e não geram impacto. Dano periódico (DoT), consumíveis, registros no log e variações de vida não disparam o clipe. A reação é visual e não aplica dano, bloqueio ou mitigação.
+- **Manifesto.** No `manifesto.json` da reação, preserve `cell`, `pivot`, `displaySize`, orientação e elevação da base. Registre `frames`, uma duração em `frameMs` por quadro e a soma em `durationMs`. No [catálogo de tempos da 1.0.70](https://github.com/Spinon/Incremental-Idle/blob/e2e8af04897a8f17bd93dc844e68fed7ff3c5086/src/assets/reactions/clips.json), os inimigos usam `lead: 0` e `times` na ordem de `frameMs`. Bruma usa 16 quadros em 640 ms e o Vigia, 24 em 960 ms. Ajuste a duração à família.
+- **Camadas.** Exporte o corpo uma vez e acompanhe cada pose com os acessórios, recolorações, armas e efeitos aplicáveis. Use o mesmo pivô e os mesmos tempos em todas as folhas da reação. Respeite a ordem de oclusão da família. Confira os encaixes quadro a quadro com máscaras de colisão visual quando necessário. O [importador](https://github.com/Spinon/Incremental-Idle/blob/e2e8af04897a8f17bd93dc844e68fed7ff3c5086/scripts/import-reactions.mjs) compara as composições com a fonte.
+- **Retorno.** A [camada de reação](https://github.com/Spinon/Incremental-Idle/blob/e2e8af04897a8f17bd93dc844e68fed7ff3c5086/src/components/battle/ReactionLayer.tsx) substitui visualmente a pose normal enquanto toca. Evite corpo duplicado, recortes e tremor CSS simultâneo. Se faltar uma folha no contato, mantenha a pose normal sem reproduzir o impacto quando o arquivo chegar. Volte ao repouso sem salto e não repita o evento ao remontar a arena ou mudar de fase.
+
 ### Exceção do Vigia e da esfera
 
-| Folhas da Nova | Célula | Quadros | Reprodução |
+| Folhas do Vigia e da prova | Célula | Quadros | Reprodução |
 | --- | ---: | ---: | --- |
 | `white_guardian-idle` | 128 px | 12 | Ciclo de 120 ms por quadro |
 | `white_guardian-attack` | 128 px | 20 | Fonte a 100 ms por quadro. O cliente sincroniza o contato a 40% |
+| `white_guardian-body` (reação na arena, 1.0.70) | 128 px | 24 | Uma vez, 40 ms por quadro, pivô (64, 128) |
 | `white_guardian-cast` | 256 px | 12 | Ciclo de 120 ms por quadro |
 | `white_guardian-strike` | 256 px | 20 | Uma vez em 1,6 s |
 | `trial_target-idle` | 80 px | 12 | Ciclo de 120 ms por quadro |
@@ -199,7 +212,8 @@ O pacote registra 440 encaixes em `armas.json` e 660 composições nos dois clip
 
 - [ ] **Leitura.** Veja a silhueta a 1× sobre o cenário, depois amplie sem suavização. Compare lado a lado com a revisão anterior e uma referência aprovada. Verifique dia e noite, contraste do rosto, espessura de armas, margens, apoio e transição do ataque para repouso.
 - [ ] **Movimento.** Assista ao ciclo e percorra os quadros manualmente. Procure peças soltas, pixels cortados, mãos trocadas e mudanças de profundidade. Registre quais camadas devem ficar idênticas. Compare os PNGs preservados e o alfa de cada camada após reabrir os projetos.
-- [ ] **Matriz.** Cruze os estados por quadro. São 480 composições no Bruma, 540 na Rubra e 660 por família com 44 quadros quando as 15 aparências existirem. Para duas mãos em 44 quadros, são 88 encaixes. Verifique também a composição sobre a base e os efeitos desligados.
+- [ ] **Matriz.** Cruze os estados por quadro nos três clipes. Os estudos de repouso e ataque somam 480 composições no Bruma, 540 na Rubra e 660 por família com 44 quadros quando as 15 aparências existirem. Para duas mãos em 44 quadros, são 88 encaixes. Some os quadros da reação multiplicados pelas aparências aplicáveis (Bruma acrescenta 16 × 15 = 240). No Vigia, confira apenas a composição de chefe. Verifique também a composição sobre a base e os efeitos desligados.
+- [ ] **Reação.** Entregue o projeto editável, as folhas separadas, o manifesto e prévias normal e lenta. Na Nova, na Clássica e no miniplayer, confira `idle → hit → idle` em 1× e 3×. Pause no contato, confirme que o quadro congela e retome sem reiniciar. Teste erro, esquiva, DoT e carregamento a frio. No Vigia, cruze 60% e 30% de vida com golpes diretos e confira a entrada nas provas sem pose tardia, preservando o relógio real e `trial_target-break`.
 - [ ] **Arena.** Grave a comparação em escala de jogo e o ataque com deslocamento. Identifique a pose de contato, os tempos do GIF, o alcance e as limitações da simulação. Para eventual integração aprovada, valide Nova e Clássica quando aplicável, PT/EN, desktop, celular, movimento reduzido, velocidades e miniplayer quando compartilhar o comportamento.
 - [ ] **Pacote.** Inclua `LEIA-ME.md`, gerador, dependências e comandos, dados de camadas, documentos do Editor, scripts de movimento e testes usados, resultados, PNGs separados, prévias PNG/GIF e ZIP. Em `props.json`, confira base e versão, célula, pivô, raridades, variantes, contato, arquivos, ordem de composição e durações de cada clipe. Nos pacotes antigos, `ms` pode ser um valor uniforme ou uma lista. Confira a ordem também no gerador.
 - [ ] **Revisão.** Abra o ZIP e os links do Drive. Entregue uma prévia legível no celular, o que mudou, o que ficou intacto e o que ainda falta testar. Preserve versões anteriores. Registre a decisão de Lucas para a família e a peça específicas. Encaminhe a referência aprovada para [DEV] conforme o [AGENTS.md](../../AGENTS.md). Integração e publicação são etapas separadas.
