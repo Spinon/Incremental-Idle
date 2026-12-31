@@ -1,0 +1,1 @@
+var e={wolf:[41,50],demon:[32,81.7257882882883],giant_spider:[37,65],slime:[36,43],goblin:[27,70],bandit:[30,72],scorpion:[34,50],sand_serpent:[25,72],mummy:[18,72],vulture:[32,52],fire_djinn:[11,75]};function t(t,n){let[r,i]=e[t]??[24,54];return{x:n-r,y:-i}}export{t};
