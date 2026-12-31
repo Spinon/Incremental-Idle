@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useFloatExpiry, useNewHits, type BattleView } from '../../hooks/useBattleView'
-import { ATTACK_MS } from '../../modules/fight/clock'
 import { cn } from '../../lib/utils'
 
 // Floating number: a positive value is a heal (green), a negative one is damage
@@ -8,12 +7,11 @@ interface DmgFloat { id: number; value: number; missed: boolean; isCrit: boolean
 
 /** Damage numbers and the flash of whoever was hit, from the shared battle log. */
 export function useBattleFloats(store: BattleView, motion: boolean) {
-  const [impact, setImpact] = useState(false)
 
   const [floats, setFloats] = useState<DmgFloat[]>([])
   const floatId = useRef(0)
   const expire = useFloatExpiry(1300)
-  useNewHits(store.log, store.skipAnim, newEntries => {
+  useNewHits(store.log, store.skipAnim || !motion, newEntries => {
     const nextFloats: DmgFloat[] = []
 
     newEntries.forEach((entry, index) => {
@@ -52,19 +50,7 @@ export function useBattleFloats(store: BattleView, motion: boolean) {
     }
   })
 
-  useEffect(() => {
-    if (!motion || !store.hitLanded || store.skipAnim) {
-      setImpact(false)
-      return
-    }
-    setImpact(true)
-    const timer = setTimeout(() => setImpact(false), ATTACK_MS * 0.22 / Math.max(0.1, store.speed))
-    return () => clearTimeout(timer)
-  }, [store.hitLanded, store.skipAnim, store.encounterId, motion])
-
-  const playerHit = store.attacker === 'enemy'  && impact
-  const enemyHit  = store.attacker === 'player' && impact
-  return { floats, playerHit, enemyHit }
+  return { floats }
 }
 
 export function BattleFloats({ floats }: { floats: DmgFloat[] }) {

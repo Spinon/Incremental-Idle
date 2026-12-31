@@ -28,7 +28,7 @@ const allowMotion = () => !reduced.matches && !document.hidden
 export function useBattleView() {
   const store = useBattleStore(useShallow(s => ({
     player: s.player, enemy: s.enemy, phase: s.phase, winner: s.winner, attacker: s.attacker,
-    log: s.log, speed: s.speed, turn: s.turn, hitLanded: s.hitLanded, skipAnim: s.skipAnim,
+    trialActive: !!s.trial, log: s.log, speed: s.speed, turn: s.turn, hitLanded: s.hitLanded, skipAnim: s.skipAnim,
     encounterId: s.encounterId, comboSize: s.comboSize, hitsLeft: s.hitsLeft, enemyBase: s.enemyBase,
     enemyStatuses: s.enemyStatuses, heroStatuses: s.heroStatuses, enemyBleedPower: s.enemyBleedPower,
   })))
@@ -69,9 +69,9 @@ export function useBattleView() {
   const skin = useMapStore(s => s.cycle.cosmetics.skin)
   const appearance = battleAppearance(skin, loadout)
   const ranged = appearance.attack.kind === 'ranged'
-  const animate = motion && !store.skipAnim
-  const heroMotion: HeroMotion | undefined = ranged || (animate && store.speed) ? {
-    appearance, target: store.enemy.monsterType ?? '',
+  const animate = motion && !store.skipAnim && !store.trialActive
+  const heroMotion: HeroMotion | undefined = ranged || animate ? {
+    reactions: animate, appearance, target: store.enemy.monsterType ?? '',
     speed: animate ? store.speed : 0, encounter: store.encounterId,
     action: !animate ? 'idle' : store.phase === 'attacking' && playerTurn ? (store.hitLanded ? 'recover' : 'swing')
       : store.phase === 'over' && store.winner === 'player' ? (playerTurn && store.hitLanded ? 'finish' : 'walk')
@@ -82,7 +82,7 @@ export function useBattleView() {
     // SpriteSlot encounters (including the Guardian) keep their original CSS lunge.
     slotAttacking: attacking && store.attacker === 'enemy'
       && !Object.prototype.hasOwnProperty.call(monsterClips, store.enemy.monsterType ?? ''),
-    enemyMotion: motion && !store.skipAnim ? {
+    enemyMotion: animate ? {
       speed: store.speed, encounter: store.encounterId,
       guard: appearance.guard,
       attacking: store.attacker === 'enemy' && (store.phase === 'attacking'

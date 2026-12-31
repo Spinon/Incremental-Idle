@@ -1,3 +1,4 @@
+import { ReactionSlot } from '../../battle/ReactionSlot'
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef } from 'react'
 import type { HeroConfig } from '../../../types/hero'
 import { DEFAULT_HERO_CONFIG } from '../../../types/hero'
@@ -178,6 +179,8 @@ function EquippedSprite({ size = 40, className, motion, onTravel, preview }: Her
       verticalAlign: 'bottom', position: 'relative', overflow: 'visible',
     }}>
       <canvas ref={canvas} width={288} height={288} style={style} />
+      {motion?.reactions && <ReactionSlot hands={motion.appearance.hands} speed={motion.speed}
+        encounter={motion.encounter} style={style} />}
     </span>
   )
 }

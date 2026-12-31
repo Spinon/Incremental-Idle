@@ -127,6 +127,7 @@
 .nv-hero, .nv-enemy { position: absolute; bottom: 0; width: calc(120px * var(--unit)); transition: opacity .25s }
 .nv-hero { left: calc(50% - var(--offset) - var(--half-unit)) }
 .nv-enemy { left: calc(50% + var(--offset) - var(--half-unit)) }
+.nv-enemy[data-gone=true]:has(canvas[data-reaction]:not([hidden])) { opacity: 1 }
 .nv-enemy[data-gone=true] { opacity: 0; pointer-events: none }
 .nv-above { position: absolute; z-index: 3; left: 50%; bottom: calc(118px * var(--unit)); width: max-content; max-width: calc(170px * max(1, var(--unit))); translate: -50% 0; display: grid; gap: 5px; justify-items: center }
 .nv-above .ii-effects { position: static; width: auto; flex-wrap: wrap; justify-content: center; overflow: visible }

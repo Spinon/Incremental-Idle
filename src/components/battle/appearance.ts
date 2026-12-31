@@ -3,8 +3,14 @@ import { WEAPON_ATTACKS } from '../../formulas/weapons.ts'
 import type { EquippedWeapons, WeaponAttack } from '../../types/weapon.ts'
 
 export type RangedAnimation = Extract<WeaponAttack, { kind: 'ranged' }>['animation']
-export const guards: Record<RangedAnimation, { x: number; y: number }> = {
-  casting: { x: 18, y: -62 },
+// The staff is braced closer to the torso. Insets are visual only, sampled
+// from the silhouettes at contact in the reference 212 px arena.
+export type Guard = { x: number; y: number; inset?: Record<string, number> }
+export const guards: Record<RangedAnimation, Guard> = {
+  casting: { x: 18, y: -62, inset: {
+    wolf: 8, giant_spider: 9, slime: 6, goblin: 18, demon: 18, bandit: 18,
+    scorpion: 18, sand_serpent: 18, mummy: 18, vulture: 18,
+  } },
   archery: { x: 38, y: -51 },
 }
 
@@ -17,6 +23,7 @@ export function battleAppearance(skin: string | null, hands: EquippedWeapons) {
 }
 
 export type HeroMotion = {
+  reactions?: boolean
   appearance: ReturnType<typeof battleAppearance>
   target: string
   action: 'idle' | 'swing' | 'recover' | 'finish' | 'walk'

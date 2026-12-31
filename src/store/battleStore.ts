@@ -63,6 +63,8 @@ export interface StartBattleOptions {
 type HeroSync = ReturnType<typeof battleStats>
 
 interface BattleStore extends Fight {
+  // Transient identity, never persisted. Extra logs, DoTs and items don't create swings.
+  directHit?: { attacker: Fight['attacker']; result: 'contact' | 'miss' }
   timeline: Timeline
   /** Guardian blow waiting for the player. The world stands still meanwhile. */
   trial: Trial | null
@@ -196,6 +198,7 @@ export const useBattleStore = create<BattleStore>()(
       set((st) => {
         st.encounterId++
         st.timeline.stage = ''
+        st.directHit = undefined
         st.hitLanded = false
         st.trial = null
         st.trialsDone = 0
@@ -349,6 +352,7 @@ export const useBattleStore = create<BattleStore>()(
         || battle.hitsLeft !== expected.hitsLeft || battle.hitLanded !== expected.hitLanded) return
       let endOfRound = false
       set(st => {
+        st.directHit = undefined
         endOfRound = advanceCombatStage(st, () => {
           // Prepending to an Immer draft proxies every old log entry. Use a
           // fresh array so a long skip retains the same history as live play.
@@ -356,12 +360,13 @@ export const useBattleStore = create<BattleStore>()(
           const { weaponProgress, equippedWeapons } = useInventoryStore.getState()
           const { activeBuffs } = useSpellStore.getState()
           const rng = resumeRandom(st.combatRng)
-          applyHit(st, {
+          const result = applyHit(st, {
             weaponProfile: getWeaponCombatProfile(weaponProgress, equippedWeapons),
             attackElement: activeBuffs.find(b => b.attackElement)?.attackElement,
             elementalForm: activeBuffs.find(b => b.elementalForm)?.elementalForm,
             random: rng.random,
           })
+          if (result && !instant && !st.skipAnim) st.directHit = { attacker: st.attacker, result }
           st.combatRng = [...rng.snapshot()]
         }, instant)
       })
@@ -547,6 +552,7 @@ export const useBattleStore = create<BattleStore>()(
       set((st) => {
         st.encounterId++
         st.timeline.stage = ''
+        st.directHit = undefined
         st.hitLanded = false
         st.trial = null
         st.trialsDone = 0
@@ -590,6 +596,7 @@ export const useBattleStore = create<BattleStore>()(
         state.phase = 'attacking'
         state.hitLanded = true
       }
+      state.directHit = undefined
       state.skipAnim = false
       if (state.trial && !state.trial.ended) state.trial = { ...state.trial, running: false }
       state.encounterId = current.encounterId + 1

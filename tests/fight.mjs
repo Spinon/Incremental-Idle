@@ -22,6 +22,24 @@ function fixture() {
 }
 
 const hit = { weaponProfile: {}, random: () => 0.5 }
+test('a direct swing reports one visual result even with no HP loss or several logs', () => {
+  const miss = fixture()
+  miss.heroStatuses = [{ type: 'blind', turnsLeft: 1 }]
+  assert.equal(applyHit(miss, { ...hit, random: () => 0 }), 'miss')
+  assert.equal(miss.hitLanded, true)
+  const dodge = fixture()
+  dodge.enemy.dodgeChance = 1
+  assert.equal(applyHit(dodge, hit), 'miss')
+  const shield = { ...fixture(), attacker: 'enemy', heroShield: 500 }
+  assert.equal(applyHit(shield, hit), 'contact')
+  assert.equal(shield.log[0].dmg, 0)
+  const extra = fixture()
+  assert.equal(applyHit(extra, { ...hit, weaponProfile: { swordExtraHitChance: 1 } }), 'contact')
+  assert.equal(extra.log.length, 2)
+  assert.equal(applyHit(extra, hit), undefined)
+  assert.equal(extra.log.length, 2)
+})
+
 test('clock preserves the remaining fraction through speed, pause and replacement', () => {
   let clock = newTimeline()
   let state = { ...fixture(), speed: 1, encounterId: 41 }

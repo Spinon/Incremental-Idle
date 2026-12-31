@@ -1,3 +1,5 @@
+import type { Guard } from '../battle/appearance'
+import { ReactionSlot } from '../battle/ReactionSlot'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { startSpriteClock, useSpriteClock } from '../battle/spriteClock'
 import type { MonsterRarity } from '../../types/monster'
@@ -11,7 +13,7 @@ const urls = import.meta.glob<string>('../../assets/monsters/*.png', {
 })
 
 export interface EnemyMotion {
-  guard?: { x: number; y: number }
+  guard?: Guard
   speed: number
   attacking: boolean
   hit: boolean
@@ -120,7 +122,7 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
         const move = (node: HTMLElement, pose: typeof rest) => {
           node.style.transform = 'translate(' + pose.x * zoom + 'px,' + pose.y * zoom + 'px) scale(' + pose.scale + ')'
         }
-        move(actor, attacking ? monsterPose(id, ms, separation) : rest)
+        move(actor, attacking ? monsterPose(id, ms, separation + (guard?.inset?.[id] ?? 0)) : rest)
         if (fire && shot && casting && attacking) {
           const pose = casting.flamePose(ms, separation, guard)
           const flying = 'shot' in pose ? pose.shot : null
@@ -149,11 +151,13 @@ export function MonsterSprite({ monsterId: id, rarity = 'normal', enraged, varia
     transformOrigin: '50% ' + clip.pivot / 128 * 100 + '%',
     position: 'absolute' as const, imageRendering: 'pixelated' as const, maxWidth: 'none',
   }
+  const bodyStyle = { ...style, filter: variant === 'predator' ? 'drop-shadow(0 0 6px #a855f7)' : undefined }
   return (
     <span className="relative inline-flex align-bottom pointer-events-none" aria-label={id}
       data-skin={skin} data-rarity={rarity} style={{ width: size, height: size }}>
-      <canvas ref={body} width={128} height={128} aria-hidden style={{ ...style,
-        filter: variant === 'predator' ? 'drop-shadow(0 0 6px #a855f7)' : undefined }} />
+      <canvas ref={body} width={128} height={128} aria-hidden style={bodyStyle} />
+      {motion && <ReactionSlot id={id} parts={layers(id, clip, rarity, skin)} speed={speed}
+        encounter={motion.encounter} style={bodyStyle} />}
       {id === 'fire_djinn' && casting && <casting.ProjectileSprite art={casting.fireball} ref={projectile} zoom={zoom} lift={clip.lift} />}
       {id === 'fire_djinn' && <canvas ref={flame} hidden={!attacking} width={128} height={128} aria-hidden style={style} />}
     </span>

@@ -1,20 +1,21 @@
 import { MONSTER_MAP } from '../data/monsters'
-import { cn } from '../lib/utils'
+import { ReactionSlot } from './battle/ReactionSlot'
 import type { HeroMotion } from './battle/appearance'
 import { HeroSprite } from './icons/hero/HeroComposer'
 import { useHeroStore } from '../store/heroStore'
-import SpriteSlot from './SpriteSlot'
+import SpriteSlot, { SpriteOverrides } from './SpriteSlot'
+import stand from '../assets/sprites/vigia/white_guardian-idle.png'
+import guardianAttack from '../assets/sprites/vigia/white_guardian-attack.png'
 import { MonsterSprite, MONSTER_PIXEL_SPRITES, type EnemyMotion } from './icons/MonsterSprites'
 import type { MonsterRarity } from '../types/monster'
 
+const guardianArt = { 'white_guardian-idle': stand, 'white_guardian-attack': guardianAttack }
 const MONSTER_SPRITE_SIZE = 103
 const MONSTER_EMOJI_SIZE = 103
 const MONSTER_EMOJI_FONT_SIZE = 70
 
 interface Props {
   side: 'player' | 'enemy'
-  isHit: boolean
-  hitDuration: string
   monsterType?: string
   monsterRarity?: MonsterRarity
   enraged?: boolean
@@ -48,7 +49,7 @@ function EnemyEmoji({ emoji }: { emoji: string }) {
   )
 }
 
-export default function UnitSprite({ side, isHit, hitDuration, monsterType, monsterRarity, enraged, monsterVariant, enemyMotion, slotAttacking, attackDurationMs, heroMotion, onTravel }: Props) {
+export default function UnitSprite({ side, monsterType, monsterRarity, enraged, monsterVariant, enemyMotion, slotAttacking, attackDurationMs, heroMotion, onTravel }: Props) {
   function renderSprite() {
     if (side === 'player') return <HeroSvg heroMotion={heroMotion} onTravel={onTravel} />
 
@@ -67,6 +68,9 @@ export default function UnitSprite({ side, isHit, hitDuration, monsterType, mons
         />
       )
     }
+    if (template.id === 'white_guardian') {
+      return <Guardian motion={enemyMotion} attacking={slotAttacking} duration={attackDurationMs} />
+    }
     const emoji = <EnemyEmoji emoji={template.emoji} />
     const idle = <SpriteSlot name={template.id + '-idle'} size={MONSTER_SPRITE_SIZE}>{emoji}</SpriteSlot>
     return slotAttacking
@@ -74,17 +78,18 @@ export default function UnitSprite({ side, isHit, hitDuration, monsterType, mons
       : idle
   }
 
-  return (
-    <div
-      className={cn('relative', isHit && 'anim-shake')}
-      style={isHit ? { animationDuration: hitDuration } : undefined}
-    >
-      <div
-        className={cn(isHit && 'anim-flash')}
-        style={isHit ? { animationDuration: hitDuration } : undefined}
-      >
-        {renderSprite()}
-      </div>
-    </div>
-  )
+  return <div className="relative">{renderSprite()}</div>
+}
+
+export function Guardian({ motion, attacking, duration, size = 103 }: {
+  motion?: EnemyMotion; attacking?: boolean; duration?: number; size?: number
+}) {
+  const idle = <SpriteSlot name="white_guardian-idle" size={size}>🛡️</SpriteSlot>
+  return <span className="relative inline-flex align-bottom" aria-label="white_guardian" style={{ width: size, height: size }}>
+    <SpriteOverrides value={guardianArt}>
+      {attacking ? <SpriteSlot name="white_guardian-attack" size={size} onceMs={duration}>{idle}</SpriteSlot> : idle}
+    </SpriteOverrides>
+    {motion && <ReactionSlot id="white_guardian" parts={['white_guardian-body']} speed={motion.speed}
+      encounter={motion.encounter} style={{ position: 'absolute', inset: 0, width: size, height: size, imageRendering: 'pixelated' }} />}
+  </span>
 }

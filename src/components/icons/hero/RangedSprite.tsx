@@ -1,3 +1,4 @@
+import { ReactionSlot } from '../../battle/ReactionSlot'
 import { useLayoutEffect, useRef } from 'react'
 import { sampleProjectile } from '../../battle/projectile'
 import { projectiles, shotTarget, rangedClips, chargePose, staffCharge } from '../../battle/shots'
@@ -88,14 +89,20 @@ export default function RangedSprite({ motion, size, attack }: {
     }
   }, [action, speed, encounter, target, art, sheet, pages, attack.animation, attack.projectile, attacking, clip, clock])
 
+  const style = {
+    position: 'absolute' as const, width: sheet.size * zoom, height: sheet.size * zoom,
+    bottom: -(sheet.idle.cell - sheet.idle.pivot.y) * sheet.scale * zoom,
+    left: size / 2 - sheet.idle.pivot.x * sheet.scale * zoom,
+    filter: 'var(--ii-hero-dye, brightness(1)) drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
+  }
   return <span aria-label="Hero" data-ranged={attack.animation} style={{ ...heroDye(motion.appearance.dye), width: size, height: Math.round(size * 1.5),
     display: 'inline-flex', verticalAlign: 'bottom', position: 'relative', overflow: 'visible' }}>
     <canvas ref={body} data-main={motion.appearance.hands.mainHand} data-off={motion.appearance.hands.offHand} width={288} height={288} style={{
-      position: 'absolute', width: sheet.size * zoom, height: sheet.size * zoom,
+      ...style,
       bottom: -(clip.cell - clip.pivot.y) * sheet.scale * zoom,
       left: size / 2 - clip.pivot.x * sheet.scale * zoom,
-      filter: 'var(--ii-hero-dye, brightness(1)) drop-shadow(0 2px 8px rgba(0,0,0,0.55))',
     }} />
+    {motion.reactions && <ReactionSlot hands={motion.appearance.hands} speed={speed} encounter={encounter} style={style} />}
     {attack.animation === 'casting' && <ProjectileSprite ref={charge} art={staffCharge} zoom={zoom} />}
     <ProjectileSprite ref={projectile} art={art} zoom={zoom} />
   </span>

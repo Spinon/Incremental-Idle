@@ -239,7 +239,9 @@ export function advanceCombatStage(st: Fight, hit: () => void, instant = false) 
   return finishSwing(st)
 }
 
-export function applyHit(st: Fight, context: HitContext) {
+// Resolution advances the attack even on a miss. Only a direct contact
+// may trigger a defender impact, including a fully absorbed blow.
+export function applyHit(st: Fight, context: HitContext): 'miss' | 'contact' | undefined {
   if (!liveFight(st) || st.hitLanded || st.hitsLeft <= 0) return
   st.phase = 'attacking'
   st.hitLanded = true
@@ -255,14 +257,14 @@ export function applyHit(st: Fight, context: HitContext) {
   if (missChance > 0 && random() < missChance) {
     st.log.unshift({ attacker: atkUnit.name, defender: defUnit.name, dmg: 0, missed: true })
     st.hitsLeft -= 1
-    return
+    return 'miss'
   }
 
   // ── Dodge, unless a status pins the defender (shock) ──────────────────
   if (!defenderCannotDodge(defSt) && checkDodge(random, atkUnit, defUnit)) {
     st.log.unshift({ attacker: atkUnit.name, defender: defUnit.name, dmg: 0, missed: true })
     st.hitsLeft -= 1
-    return
+    return 'miss'
   }
 
   // ── Build effective copies with status modifiers ──────────────────────
@@ -410,6 +412,7 @@ export function applyHit(st: Fight, context: HitContext) {
       if (pHp === 0) { st.winner = 'enemy'; st.phase = 'over' }
     }
   }
+  return 'contact'
 }
 
 // Returns true only when a full player turn hands control to the enemy.

@@ -125,13 +125,12 @@ export default function BattleArena() {
   const showDeathLog = history === 'deaths'
   const { deathHistory, hasUnseenDeath } = useDeathLog(showDeathLog)
 
-  const { floats, playerHit, enemyHit } = useBattleFloats(store, motion)
+  const { floats } = useBattleFloats(store, motion)
   const partyFollowers = usePartyFollowers()
 
   const animationSpeed = Math.max(0.1, store.speed)
   const lunging = isPlayerAttacking || (heroMotion?.action === 'finish' && heroMotion.appearance.attack.kind === 'melee')
   const attackDur = `${ATTACK_MS / animationSpeed}ms`
-  const hitDur    = `${(ATTACK_MS / animationSpeed) * 0.22}ms`
 
   // Combo indicator dots
   const showCombo = store.comboSize > 1 && store.phase !== 'over'
@@ -201,7 +200,7 @@ export default function BattleArena() {
             className={cn('ii-unit', lunging && 'anim-attack-right')}
             style={lunging ? { animationDuration: attackDur } : undefined}
           >
-            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDur} heroMotion={heroMotion} />
+            <UnitSprite side="player" heroMotion={heroMotion} />
           </div>
         </div>
 
@@ -240,8 +239,6 @@ export default function BattleArena() {
             <UnitSprite
               side="enemy"
               slotAttacking={slotAttacking}
-              isHit={enemyHit}
-              hitDuration={hitDur}
               monsterType={store.enemy.monsterType}
               monsterRarity={store.enemy.rarity}
               enraged={store.enemy.enraged}

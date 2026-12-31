@@ -40,7 +40,7 @@ type History = 'battle' | 'deaths' | 'stats'
 
 export default function NovaStage({ paused, roomOpen, onRoom, onFollower }: { onFollower(id: string): void; paused: boolean; roomOpen: boolean; onRoom(): void }) {
   const { store, motion, heroMotion, isPlayerAttacking, slotAttacking, enemyMotion } = useBattleView()
-  const { floats, playerHit, enemyHit } = useBattleFloats(store, motion)
+  const { floats } = useBattleFloats(store, motion)
   const t = useT()
   const lang = useSettingsStore(s => s.lang)
   const en = lang === 'en'
@@ -95,7 +95,6 @@ export default function NovaStage({ paused, roomOpen, onRoom, onFollower }: { on
   }, [size.unit])
 
   const attackMs = ATTACK_MS / speed
-  const hitDuration = `${attackMs * 0.22}ms`
   const combo = store.comboSize > 1 && !over
   const fury = Math.min(100, enemy.fury / Math.max(1, enemy.furyMax) * 100)
   const furyLabel = `${en ? 'Fury' : 'Fúria'}: ${Math.floor(enemy.fury)}/${enemy.furyMax}`
@@ -159,7 +158,7 @@ export default function NovaStage({ paused, roomOpen, onRoom, onFollower }: { on
             {store.attacker === 'player' && dots}
           </div>
           <div key={store.turn} className={isPlayerAttacking ? 'ii-unit anim-attack-right' : 'ii-unit'} style={{ animationDuration: `${attackMs}ms` }}>
-            <UnitSprite side="player" isHit={playerHit} hitDuration={hitDuration} heroMotion={heroMotion} onTravel={follow} />
+            <UnitSprite side="player" heroMotion={heroMotion} onTravel={follow} />
           </div>
         </div>
         <div className="nv-enemy" data-kind={enemy.monsterVariant} data-gone={over && winner === 'player'}>
@@ -178,7 +177,7 @@ export default function NovaStage({ paused, roomOpen, onRoom, onFollower }: { on
             <EnemyEffects store={store} isEn={en} />
           </div>
           <div className={slotAttacking ? 'ii-unit anim-attack-left' : 'ii-unit'} style={{ animationDuration: `${attackMs}ms` }}>
-            <UnitSprite side="enemy" slotAttacking={slotAttacking} isHit={enemyHit} hitDuration={hitDuration} monsterType={enemy.monsterType} monsterRarity={enemy.rarity}
+            <UnitSprite side="enemy" slotAttacking={slotAttacking} monsterType={enemy.monsterType} monsterRarity={enemy.rarity}
               enraged={enemy.enraged} monsterVariant={enemy.monsterVariant} enemyMotion={enemyMotion} attackDurationMs={attackMs} />
           </div>
         </div>

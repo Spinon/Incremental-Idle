@@ -1,3 +1,4 @@
+import { useBattleStore } from '../../store/battleStore'
 import type { Ref } from 'react'
 import type { sampleProjectile, Projectile } from './projectile'
 
@@ -32,6 +33,7 @@ export function ProjectileSprite({ art, ref, zoom, lift = 0 }: {
 }
 
 export function drawProjectile(el: HTMLElement, art: Effect, pose: ReturnType<typeof sampleProjectile>) {
+  if (pose?.impact && useBattleStore.getState().directHit?.result === 'miss') pose = null
   el.toggleAttribute(art.facing ? 'data-flying' : 'data-charging', !!pose)
   el.style.visibility = pose ? 'visible' : 'hidden'
   if (pose) {

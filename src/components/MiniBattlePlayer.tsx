@@ -1,3 +1,5 @@
+import { ATTACK_MS } from '../modules/fight/clock'
+import { Guardian } from './UnitSprite'
 import { automaticTower } from '../modules/scene/interiors'
 import { useState, useRef, useLayoutEffect } from 'react'
 import { useMediaQuery } from '../hooks/useMediaQuery'
@@ -198,23 +200,6 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
     setWidth(Math.min(available, Math.max(260, next)))
   }
 
-  // Restart the flash in place. Rekeying the target recreated an empty
-  // canvas on the exact frame when a projectile should touch it.
-  const heroUnit = useRef<HTMLSpanElement>(null)
-  const enemyUnit = useRef<HTMLSpanElement>(null)
-  function clearFlash(event: React.AnimationEvent<HTMLSpanElement>) {
-    if (event.target === event.currentTarget) event.currentTarget.classList.remove('anim-flash')
-  }
-  function flash(unit: HTMLSpanElement | null) {
-    if (!unit) return
-    unit.classList.add('anim-flash')
-    for (const animation of unit.getAnimations()) {
-      if (animation instanceof CSSAnimation && animation.animationName === 'flash-hit') {
-        animation.currentTime = 0
-      }
-    }
-  }
-
   // ── Floating texts ────────────────────────────────────────────────────────
   interface FloatEntry { id: number; text: string; side: 'player' | 'enemy'; color: string; stack: number }
   const [floats,     setFloats]     = useState<FloatEntry[]>([])
@@ -236,7 +221,6 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
         if (spell.effectType === 'damage') {
           text  = `-${spell.value}`
           color = 'text-yellow-300'
-          flash(enemyUnit.current)
         } else if (spell.effectType === 'heal') {
           text  = `+${spell.value}`
           color = 'text-emerald-400'
@@ -248,20 +232,12 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
         text  = `⚡-${entry.dmg}`
         if (entry.weaponEffect) text = `${entry.weaponEffect.icon} ${text}`
         color = 'text-amber-300 text-[13px]'
-        if (hitsPlayer) flash(heroUnit.current)
-        else            flash(enemyUnit.current)
       } else if (entry.weaponEffect) {
         text  = entry.dmg > 0 ? `${entry.weaponEffect.icon} -${entry.dmg}` : entry.weaponEffect.icon
         color = hitsPlayer ? 'text-red-400' : 'text-yellow-300'
-        if (entry.dmg > 0) {
-          if (hitsPlayer) flash(heroUnit.current)
-          else            flash(enemyUnit.current)
-        }
       } else {
         text  = `-${entry.dmg}`
         color = hitsPlayer ? 'text-red-400' : 'text-yellow-300'
-        if (hitsPlayer) flash(heroUnit.current)
-        else            flash(enemyUnit.current)
       }
 
       if (!text) return
@@ -322,7 +298,9 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
   const statusLabels = isEn ? STATUS_LABEL_EN : STATUS_LABEL_PT
   const heroName = player.name === 'Hero' ? (isEn ? 'Adventurer' : 'Aventureiro') : player.name
   const level = isEn ? 'Lv.' : 'Nv.'
-  const enemyVisual = enemyTemplate && MONSTER_PIXEL_SPRITES[enemyTemplate.id]
+  const enemyVisual = enemyTemplate?.id === 'white_guardian'
+    ? <Guardian size={77} motion={enemyMotion} attacking={enemyMotion?.attacking} duration={ATTACK_MS / (store.speed || 1)} />
+    : enemyTemplate && MONSTER_PIXEL_SPRITES[enemyTemplate.id]
     ? (
       <MonsterSprite
         monsterId={enemyTemplate.id}
@@ -435,10 +413,10 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
                 })}
                 <button type="button" className="mini-fight" title={openLabel} aria-label={openLabel}
                   onClick={openBattleTabAndPause}>
-                  <span ref={heroUnit} className="mini-hero" onAnimationEnd={clearFlash}>
+                  <span className="mini-hero">
                     <HeroSprite config={heroConfig} size={54} motion={heroMotion} />
                   </span>
-                  <span ref={enemyUnit} className="mini-enemy" onAnimationEnd={clearFlash}>
+                  <span className="mini-enemy">
                     {enemyVisual}
                   </span>
                   {phase === 'over' && (winner === 'player'

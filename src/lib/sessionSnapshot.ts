@@ -23,7 +23,9 @@ export function captureSession(): SessionData {
     const state = stores[key].getState()
     result[key] = Object.fromEntries(Object.entries(state).filter(([, value]) => typeof value !== 'function'))
   }
+  // Animation identities are local to the mounted encounter, never worker input.
   delete result.battle.encounterId
+  delete result.battle.directHit
   result.battle.log = useBattleStore.getState().log.slice(0, 20)
   return result
 }
@@ -35,7 +37,8 @@ export function loadSession(data: SessionData) {
     const current = stores[key].getState()
     if (!state) throw new Error('Missing store: ' + key)
     for (const [name, value] of Object.entries(current)) {
-      if (typeof value !== 'function' && name !== 'encounterId' && value !== undefined && !Object.prototype.hasOwnProperty.call(state, name)) {
+      if (key === 'battle' && (name === 'encounterId' || name === 'directHit')) continue
+      if (typeof value !== 'function' && value !== undefined && !Object.prototype.hasOwnProperty.call(state, name)) {
         throw new Error('Incomplete session: ' + key + '.' + name)
       }
     }
@@ -47,7 +50,7 @@ export function loadSession(data: SessionData) {
     if (key === 'map' && validCycle(state.cycle)) store.setState({ ...state, cycle: restoreCycle(state.cycle) })
     else store.setState(state)
   }
-  useBattleStore.setState({ encounterId: useBattleStore.getState().encounterId + 1 })
+  useBattleStore.setState({ directHit: undefined, encounterId: useBattleStore.getState().encounterId + 1 })
 }
 
 export type OfflineRequest = { session: SessionData; totalMs: number; trace?: boolean }

@@ -2,6 +2,18 @@
 
 **Estado** · Armas da Batedora a 45° aprovadas para publicação. As demais direções continuam pendentes.
 
+### Release 1.0.70 · defesas e reações
+
+[Notas para jogadores](../1.0.70.md). Base 930153a. As seis defesas V2 da Batedora usam onze montagens da Forja. O escudo tem prioridade e a mão principal conduz as duplas. O cadastro da Forja repete o tipo nas duas mãos para machado, arco e cajado. A defesa escolhe uma só folha nesse caso. O slot de apoio do primeiro desenho em `guards.webp` já estava correto. As quatro folhas de apoio do machado agora contêm apenas sombra e capa.
+
+O contato de referência continua em 800 ms. A preparação começa aos 600 ms com o machado e aos 500 ms com as outras armas. O último quadro de preparação pode permanecer até a resolução do motor. O relógio da reação começa no resultado direto de `applyHit`. A guarda volta sem impacto se houver erro ou esquiva. Um acerto absorvido ainda toca a defesa. Bloqueio, crítico, efeitos secundários, sangramento e consumíveis não criam novas reações. A identidade temporária do golpe fica fora dos saves e das cópias de sessão offline. Ataque, recuperação e projéteis conservam seus próprios tempos.
+
+As reações V1 de Bruma, Brasa, Rubra, Seiva, Trinca, Gume, Âmbar, Seda, Linho, Siroco e Zafir reutilizam a ordem de montagem da família. O Vigia usa uma única tira na arena. Provas, alvos e animações de quebra seguem separados. `ReactionLayer` carrega só a montagem e as camadas em uso. Uma folha atrasada mantém o ator original e deixa o próximo golpe iniciar um novo clipe. A aproximação visual dos dez atacantes corpo a corpo compensa a guarda mais recuada do cajado.
+
+Para reproduzir a importação, use `node scripts/import-reactions.mjs <raiz-dos-pacotes> <correcao-apoio>`. A segunda pasta é a do ZIP Machado-Apoio-1.0.69. A primeira contém os diretórios originais de reação com dependências do Editor instaladas, incluindo pngjs em Vigia-Reacao-v1. O importador valida os hashes do apoio, tempos, pivôs e composição por pixel das 165 combinações visuais das famílias. Essa matriz gráfica não altera a disponibilidade de encontros. A folha completa do Vigia confere com seus três grupos de camadas.
+
+Verificação em Chromium com dados sintéticos. `node tests/reactions-browser.mjs` cobre arena Nova, clássica e miniplayer em PT móvel e EN desktop, contato, pausa, 3×, golpe letal, esquiva, movimento reduzido, relógio das provas e retorno. `node tests/forge-appearance.mjs` confere a troca pela Forja e as skins. `node tests/projectile-browser.mjs` e a opção `--staff` conferem os projéteis. No perfil de QA, a abertura da batalha usa 898.363 bytes de JavaScript para o limite de 900.000. Na arena Nova, a composição do primeiro quadro no canvas conferiu nas 165 combinações e no Vigia. Um teste reteve a folha de Bruma até depois do contato e confirmou que o atraso de rede não repete o golpe. Na revisão inicial, o replay divergiu pelo campo visual `directHit`. A cópia de sessão agora o descarta e a retomada limpa o campo, assim como a identidade do encontro. Os replays de rota, Torre Branca, conjurador, masmorra e retomada longa voltaram a coincidir. A reprodução em aparelho físico e o tempo de entrega de cada imagem em redes móveis reais não foram medidos.
+
 ### Release 1.0.69 · todas as armas da Forja
 
 [Notas para jogadores](../1.0.69.md). Base c71cbe7, revisão da Forja 1c9e50d. A entrega reúne as lâminas e o escudo da Forja v7, Arco v5, Machado v11 e Cajado v1 com Estilhaço de Ametista v3. Os registros anteriores de avaliação local são históricos.
