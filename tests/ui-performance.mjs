@@ -238,7 +238,7 @@ try {
       for (const panel of Object.values(panels)) assert.ok(!loaded(panel), 'eager ' + panel)
     }
     page.on('pageerror', e => errors.push(e.message))
-    let failQuest = false
+    let failQuest = false, failMini = false
     await page.route('**/*', route => {
       const request = route.request()
       if (checkingAuth && !['GET', 'HEAD'].includes(request.method())) {
@@ -249,6 +249,7 @@ try {
       if (!href.startsWith(url)) return route.abort()
       const name = new URL(href).pathname.split('/').pop()
       if (failQuest && name.startsWith('QuestPanel-')) return route.abort()
+      if (failMini && name.startsWith('MiniBattlePlayer-') && name.endsWith('.js')) return route.abort()
       if (name.endsWith('.js')) js.add(name)
       return route.continue()
     })
@@ -326,10 +327,12 @@ try {
       await tab(id).press('Enter')
       await page.waitForSelector('[data-tab="' + id + '"][aria-current="page"]:visible')
     }
+    assert.ok(!loaded('MiniBattlePlayer'), 'closed mini player loaded on battle entry')
     const visited = new Set()
     for (const [id, panel] of Object.entries(panels)) {
       await open(id)
       await page.locator('#mini-battle-player').waitFor()
+      assert.ok(loaded('MiniBattlePlayer'), 'mini player should load on demand')
       assert.equal(await page.locator('#battle-panel').count(), 0)
       await page.locator('.ii-tab-content > :not([role="status"]):not([role="alert"])').first().waitFor({ state: 'attached' })
       if (mobile) {
@@ -430,6 +433,21 @@ try {
     await button(en ? 'Reload' : 'Recarregar').waitFor()
     await open('battle')
     await page.locator('#battle-panel').waitFor()
+
+    // The optional dock must fail independently of the map and bottom navigation.
+    failQuest = false
+    failMini = true
+    await page.reload()
+    await page.locator('#battle-panel').waitFor()
+    await open('map')
+    await page.locator('.ii-map-viewport').waitFor()
+    const retry = page.locator('#ii-mini-dock [role=alert]').getByRole('button', { name: en ? 'Reload' : 'Recarregar' })
+    await retry.waitFor()
+    failMini = false
+    await Promise.all([page.waitForEvent('load'), mobile ? retry.tap() : retry.click()])
+    await page.locator('#battle-panel').waitFor()
+    await open('map')
+    await page.locator('#mini-battle-player').waitFor()
     assert.deepEqual(errors, [])
     await page.close()
   }

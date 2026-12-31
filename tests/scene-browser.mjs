@@ -83,7 +83,9 @@ export async function testSceneTowers(page, url) {
     ui.getState().setActiveTab('map')
     ui.getState().setShowMiniPlayer(true)
   })
-  await page.getByText(/Teleporting in/).first().waitFor()
+  // Advance the frozen clock past React's Suspense fallback for the map and dock.
+  await page.clock.runFor(500)
+  await page.locator('#mini-battle-player').getByText(/Teleporting in/).waitFor()
   await page.evaluate(() => window.scenes.ui.getState().pauseSceneAuto())
   await page.clock.runFor(6500)
   assert.deepEqual(await state(page), ['tower', 0, 4, 'empty'])

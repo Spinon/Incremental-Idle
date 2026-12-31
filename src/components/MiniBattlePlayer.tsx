@@ -125,13 +125,7 @@ function MiniAutoBar({ kind }: { kind: 'home' | 'market' | 'tower' | 'redTower' 
   )
 }
 
-export default function MiniBattlePlayer() {
-  const show = useUIStore(s => s.showMiniPlayer)
-  const [width, setWidth] = useState<number>()
-  return show ? <VisibleMini width={width} setWidth={setWidth} /> : null
-}
-
-function VisibleMini({ width, setWidth }: { width?: number; setWidth: (value: number) => void }) {
+export default function MiniBattlePlayer({ width, setWidth }: { width?: number; setWidth: (value: number) => void }) {
   const setShow = useUIStore(s => s.setShowMiniPlayer)
   const setActiveTab = useUIStore(s => s.setActiveTab)
   const pauseSceneAuto = useUIStore(s => s.pauseSceneAuto)

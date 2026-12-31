@@ -83,6 +83,20 @@
   padding-block: 10px calc(var(--ii-nav-height) + var(--ii-mini-height, 0px) + 18px);
 }
 .ii-main > *, .ii-stage { min-width: 0 }
+/* The dock's own CSS may still be loading or unavailable. */
+@media (width < 1024px) {
+  .ii-mini-dock > :is([role=status], [role=alert]) {
+    position: fixed;
+    z-index: 30;
+    inset-inline: var(--ii-gutter);
+    bottom: calc(var(--ii-nav-height) + 8px);
+    padding: 12px;
+    background: var(--ii-panel);
+    border: 1px solid var(--ii-line);
+    border-radius: 6px;
+  }
+  .ii-mini-dock > [role=alert] button { min-height: 44px }
+}
 .ii-battle-layout { display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); align-items: start }
 @media (min-width:1024px) {
   :root { --ii-nav-height: 0px; --ii-header-height: 122px; --ii-gutter: 30px }

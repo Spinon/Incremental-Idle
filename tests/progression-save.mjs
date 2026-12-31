@@ -191,6 +191,11 @@ export async function testAchievementUpgrade(page, url) {
     })
   }
   await page.goto(url)
+  // A legacy journey at 200 tiles opens the White Tower notice on the map.
+  const notice = page.getByTestId('interruption')
+  await notice.getByRole('button', { name: /Continuar/ }).click()
+  await notice.waitFor({ state: 'detached' })
+  await page.locator('nav [data-tab="battle"]:visible').click()
   const earned = await read()
   assert.deepEqual(earned, { version: 1, unlocked: ['first-victory'], points: 10, lifetimePoints: 10 })
   await page.evaluate(async () => {
@@ -201,6 +206,7 @@ export async function testAchievementUpgrade(page, url) {
   })
   await page.reload()
   assert.deepEqual(await read(), earned)
+  assert.equal(await notice.count(), 0)
   console.log('PASS: legacy cycle grants only proven achievements once, without deriving past journeys')
 }
 

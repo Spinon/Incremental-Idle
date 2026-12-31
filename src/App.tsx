@@ -1,7 +1,6 @@
 import { saveStorage } from './store/save'
 import './game-shell.css'
-import { lazy, useEffect, useLayoutEffect, useRef } from 'react'
-import MiniBattlePlayer from './components/MiniBattlePlayer'
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import BattleArena from './components/BattleArena'
 import TabBoundary from './components/TabBoundary'
 import { useSceneLifecycle } from './hooks/useInteriorTimer'
@@ -44,6 +43,7 @@ import type { OfflineSyncState } from './hooks/useGameLoop'
 
 const NovaShell = __UI_NOVA__ ? lazy(() => import('./nova/NovaShell')) : null
 if (__UI_NOVA__ && NOVA) void import('./nova/NovaShell').catch(() => {})
+const MiniBattlePlayer = lazy(() => import('./components/MiniBattlePlayer'))
 const MapSection = lazy(() => import('./components/map/MapSection'))
 const InventoryPanel = lazy(() => import('./components/InventoryPanel'))
 const SpellbookPanel = lazy(() => import('./components/SpellbookPanel'))
@@ -54,6 +54,19 @@ const GuardianTrial = lazy(() => import('./components/GuardianTrial'))
 const TileMarketInterior = lazy(() => import('./components/TileMarketInterior'))
 const RedTowerVictory = lazy(() => import('./components/RedTowerVictory'))
 const PartyPanel = lazy(() => import('./components/PartyPanel'))
+
+// Keep the chosen width while the player is closed, without loading its UI on entry.
+function MiniBattleDock({ show, isEn }: { show: boolean; isEn: boolean }) {
+  const [width, setWidth] = useState<number>()
+  return (
+    <div id="ii-mini-dock" className="ii-mini-dock">
+      {show && <TabBoundary isEn={isEn}
+        errorMessage={isEn ? 'Could not open the mini player.' : 'Não foi possível abrir o miniplayer.'}>
+        <MiniBattlePlayer width={width} setWidth={setWidth} />
+      </TabBoundary>}
+    </div>
+  )
+}
 
 // Zustand catches merge/migration exceptions and leaves the store at defaults.
 export function allStoresHydrated() {
@@ -388,7 +401,7 @@ function GameRoot() {
             </TabBoundary>
           </div>
         )}
-        <div id="ii-mini-dock" className="ii-mini-dock"><MiniBattlePlayer /></div>
+        <MiniBattleDock show={showMini} isEn={lang === 'en'} />
       </main>
 
       <GameNav mobile />
