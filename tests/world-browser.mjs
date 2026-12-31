@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 
 async function ready(page) {
   await page.locator('#hero-panel').waitFor({ state: 'attached' })
+  await loadWorld(page)
+}
+
+async function loadWorld(page) {
   await page.evaluate(async () => {
     const { useMapStore: map } = await import('/src/store/mapStore.ts')
     const { useBattleStore: battle } = await import('/src/store/battleStore.ts')
@@ -26,7 +30,7 @@ async function setup(page, url, mapState = {}) {
     localStorage['incremental-idle-local-play'] = '1'
     const seed = (key, state) => { localStorage['incremental-idle-' + key] = JSON.stringify({ version: 2, state }) }
     seed('battle', { speed: 0 })
-    seed('map', { scene: 'map', autoExplore: 'manual', ...mapState })
+    if (mapState) seed('map', { scene: 'map', autoExplore: 'manual', ...mapState })
   }, mapState)
   await page.goto(url)
   await ready(page)
@@ -224,6 +228,67 @@ export async function testAutoGap(page, url) {
   assert.equal(await page.evaluate(() => window.world.map.getState().autoLevelGap), 3)
 }
 
+export async function testStartingMarket(page, url) {
+  await setup(page, url, null)
+  const markets = () => page.evaluate(() => Object.entries(window.world.map.getState().sightedCells)
+    .filter(([, cell]) => cell.type === 'market').map(([key]) => key))
+  const initial = await markets()
+  assert.equal(initial.length, 1)
+  await page.evaluate(() => {
+    window.world.map.getState().clearSightedCells()
+    window.world.flushLocalSave()
+  })
+  await page.reload()
+  await ready(page)
+  assert.deepEqual(await markets(), initial)
+  const result = await page.evaluate(key => {
+    const { map, battle, flushLocalSave } = window.world
+    const [x, y] = key.split(',').map(Number)
+    const steps = Math.abs(x) + Math.abs(y)
+    const deck = Array.from({ length: steps }, (_, i) => ({
+      id: 'road' + i, level: 1, biome: 'forest', connections: x ? ['W', 'E'] : ['N', 'S'], content: { type: 'empty' },
+    }))
+    map.setState({ deck, autoExplore: 'manual' })
+    for (let i = 1; i <= steps; i++) {
+      if (!map.getState().placeTile(deck[i - 1].id, i * Math.sign(x), i * Math.sign(y))) throw Error('Invalid route')
+    }
+    map.getState().setDestination(x, y)
+    for (let i = 0; i < steps; i++) {
+      battle.getState().reset()
+      map.getState().moveOneStep()
+    }
+    flushLocalSave()
+    const { scene, grid, sightedCells, interruptions } = map.getState()
+    return [scene, grid[key].content.type, key in sightedCells, interruptions]
+  }, initial[0])
+  assert.deepEqual(result, ['market', 'market', false, []])
+  await page.clock.runFor(500)
+  await page.locator('#market-panel').waitFor()
+  await page.reload()
+  await page.locator('#market-panel').waitFor()
+  await loadWorld(page)
+  assert.deepEqual(await markets(), [])
+  await page.evaluate(() => window.world.map.getState().resetMap(12))
+  assert.equal((await markets()).length, 1)
+  // Replay the same hand and draw with other exits marked as destinations.
+  const picks = await page.evaluate(() => {
+    const { map } = window.world
+    const { grid, worldRng, deck } = map.getState()
+    function pick(sightedCells) {
+      map.setState({ grid, deck: [{ ...deck[0], connections: ['N', 'E', 'S', 'W'] }],
+        worldRng, sightedCells, tilesPlaced: 0, autoExplore: 'full' })
+      if (!map.getState().tryAutoPlace(12)) throw Error('Expected an automatic placement')
+      return Object.keys(map.getState().grid).find(key => key !== '0,0')
+    }
+    const baseline = pick({})
+    const alternatives = ['1,0', '-1,0', '0,1', '0,-1'].filter(key => key !== baseline)
+    const marked = type => Object.fromEntries(alternatives.map(key => [key, { type }]))
+    return [baseline, pick(marked('market')), pick(marked('whiteTower'))]
+  })
+  assert.deepEqual(picks, [picks[0], picks[0], picks[0]], 'automatic placement ignores markets and towers')
+  console.log('PASS: starting market, trail placement, entry, reload without duplication and journey reset')
+}
+
 export async function testWorldPlacement(page, url) {
   await setup(page, url)
   const result = await page.evaluate(() => {
@@ -249,7 +314,8 @@ export async function testWorldPlacement(page, url) {
     const placed = map.getState().tryAutoPlace(12)
     return { initial, beforeReset, restarted, placement: [unchanged, full.deck.length, expanded, placed, invalid, valid,
       grid['1,0'].content.type, deck.length, '1,0' in sightedCells, worldRng === before,
-      reset.deck.map(t => t.level), Object.keys(reset.sightedCells).length] }
+      reset.deck.map(t => t.level), Object.keys(reset.sightedCells).filter(key =>
+        key.split(',').every(coord => Math.abs(Number(coord)) <= 5)).length] }
   })
   const { initial, beforeReset, restarted, placement } = result
   assert.deepEqual(placement, [true, 5, 1224, true, false, true, 'redTower', 0, false, true, [7, 7, 7, 7], 120])
@@ -562,4 +628,247 @@ export async function testGuardianTrial(page, url) {
   })
   assert.deepEqual(skip, [true, [null, 0], 'player'])
   console.log('PASS: guardian trial by mouse and keyboard, pause, reload, missed blow, skip and offline')
+}
+
+export async function testTowerInterruption(page, url) {
+  await page.clock.install()
+  await page.addInitScript(() => {
+    localStorage['incremental-idle-local-play'] = '1'
+    localStorage['incremental-idle-battle'] ??= JSON.stringify({ version: 2, state: { speed: 0 } })
+  })
+  const dialog = page.getByTestId('interruption')
+  const target = page.locator('[data-event-target="205,0"]')
+  const read = () => page.evaluate(() => {
+    const { map, battle, spells } = window.world
+    const { deckAccum, tilesPlaced, playerPos, interruptions } = map.getState()
+    const { timeline, speed, phase } = battle.getState()
+    return { deckAccum, tilesPlaced, playerPos, interruptions, timeline, speed, phase, sand: spells.getState().wordSand }
+  })
+  for (const [layout, lang, width, height] of [['classic', 'en', 1280, 800], ['nova', 'pt', 390, 844],
+    ['classic', 'pt', 393, 852], ['nova', 'en', 1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(url + '?ui=' + layout)
+    await page.locator(layout === 'nova' ? '.nv-stage' : '#hero-panel').waitFor({ state: 'attached', timeout: 30000 })
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1200))
+    await page.evaluate(async lang => {
+      const { useMapStore: map } = await import('/src/store/mapStore.ts')
+      const { useBattleStore: battle } = await import('/src/store/battleStore.ts')
+      const { useSpellStore: spells } = await import('/src/store/spellStore.ts')
+      const { useSettingsStore } = await import('/src/store/settingsStore.ts')
+      const { useUIStore } = await import('/src/store/uiStore.ts')
+      useSettingsStore.getState().setLang(lang)
+      useUIStore.getState().setActiveTab('party')
+      window.world = { map, battle, spells }
+    }, lang)
+    await page.clock.runFor(500)
+    const placed = await page.evaluate(async () => {
+      const { map, battle } = window.world
+      const road = x => ({ id: 'r' + x, biome: 'forest', level: 1, content: { type: 'empty' }, connections: x ? ['W', 'E'] : ['E'] })
+      const grid = {}
+      for (let x = 0; x < 200; x++) grid[x + ',0'] = { ...road(x), x, y: 0, explored: true }
+      map.setState({ grid, tilesPlaced: 199, scene: 'map', autoExplore: 'manual', playerPos: { x: 0, y: 0 },
+        deck: [road(200), road(201)], sightedCells: { '204,1': { type: 'blueTower' },
+          '206,1': { type: 'redTower' }, '205,1': { type: 'market' } } })
+      battle.getState().setSpeed(1)
+      return [map.getState().placeTile('r200', 201, 0), map.getState().interruptions.length,
+        map.getState().placeTile('r200', 200, 0)]
+    })
+    assert.deepEqual(placed, [false, 0, true])
+    await dialog.waitFor()
+    const advance = dialog.getByRole('button', { name: lang === 'pt' ? 'Continuar' : 'Continue', exact: true })
+    assert.match(await advance.innerText(), /\(10s\)/)
+    await page.clock.runFor(600)
+    await target.waitFor()
+    assert.ok((await dialog.innerText()).includes(lang === 'pt' ? 'A Torre Branca' : 'The White Tower'))
+    const paused = await read()
+    assert.deepEqual(paused.interruptions, [{ id: 'whiteTower', focus: { x: 205, y: 0 } }])
+    assert.equal(paused.tilesPlaced, 200)
+    assert.equal(paused.speed, 1)
+    await page.clock.runFor(6200)
+    assert.deepEqual(await read(), paused)
+    assert.match(await advance.innerText(), /\(4s\)/)
+    for (const kind of ['whiteTower', 'redTower', 'blueTower']) {
+      assert.ok(await page.locator('.ii-map-preview [data-kind=' + kind + ']').isVisible())
+    }
+    assert.equal(await page.locator('.ii-map-preview [data-kind=market]').count(), 0)
+    const viewport = await page.locator('.ii-map-viewport').boundingBox()
+    const tile = await target.boundingBox()
+    const popup = await dialog.boundingBox()
+    assert.ok(await page.locator('.ii-map-viewport .ii-map-cell').last().evaluate(el => {
+      const cell = el.getBoundingClientRect()
+      const map = el.closest('.ii-map-viewport').getBoundingClientRect()
+      return cell.left >= map.left && cell.right <= map.right && cell.top >= map.top && cell.bottom <= map.bottom
+    }), 'the road end must be visible alongside the tower')
+    assert.ok(Math.abs(tile.x + tile.width / 2 - viewport.x - viewport.width / 2) <= 2)
+    assert.ok(Math.abs(tile.y + tile.height / 2 - viewport.y - viewport.height / 2) <= 2)
+    assert.ok(popup.x + popup.width <= tile.x || popup.x >= tile.x + tile.width ||
+      popup.y + popup.height <= tile.y || popup.y >= tile.y + tile.height, JSON.stringify({ tile, popup }))
+    const checkHeld = async () => {
+      await page.clock.runFor(10500)
+      const state = await read()
+      assert.equal(state.interruptions[0]?.paused, true)
+      assert.equal(state.deckAccum, paused.deckAccum)
+      assert.equal(await dialog.getByRole('status').innerText(), lang === 'pt' ? 'Ação automática pausada' : 'Auto action paused')
+      assert.doesNotMatch(await advance.innerText(), /\(\d+s\)/)
+    }
+    if (layout === 'classic' && lang === 'en') {
+      await page.keyboard.press('Tab')
+    } else if (layout === 'classic') {
+      await dialog.locator('h2').dispatchEvent('pointerdown', { pointerType: 'touch' })
+    } else if (lang === 'pt') {
+      await page.mouse.click(5, 5)
+    } else {
+      await dialog.dispatchEvent('wheel', { deltaY: 100 })
+    }
+    await checkHeld()
+    if (layout === 'classic' && lang === 'en') {
+      await page.evaluate(async () => (await import('/src/store/save.ts')).flushLocalSave())
+      await page.reload()
+      await dialog.waitFor()
+      await loadWorld(page)
+      await page.clock.runFor(500)
+      await target.waitFor()
+      await checkHeld()
+    }
+
+    // The next event starts fresh. Test both the direct click and the full timeout.
+    await page.evaluate(() => window.world.map.getState().interrupt({ id: 'whiteTower', focus: { x: 206, y: 0 } }))
+    await advance.click()
+    await page.locator('[data-event-target="206,0"]').waitFor()
+    assert.match(await advance.innerText(), /\(10s\)/)
+    if (layout === 'classic') {
+      await advance.click()
+    } else {
+      await page.clock.runFor(9999)
+      assert.match(await advance.innerText(), /\(1s\)/)
+      assert.equal((await read()).interruptions.length, 1)
+      await page.clock.runFor(1)
+    }
+    await dialog.waitFor({ state: 'detached' })
+    await page.clock.runFor(600)
+    const resumed = await read()
+    assert.deepEqual(resumed.interruptions, [])
+    assert.equal(resumed.speed, 1)
+    assert.ok(resumed.deckAccum > paused.deckAccum)
+    assert.ok(await page.locator('.ii-map-viewport [data-kind=whiteTower]').isVisible())
+    const connected = await page.evaluate(() => {
+      const { map, battle } = window.world
+      battle.getState().setSpeed(0)
+      const deck = Array.from({ length: 5 }, (_, i) => ({ ...map.getState().deck[0], id: 'trail' + i }))
+      map.setState({ deck })
+      return deck.every((tile, i) => map.getState().placeTile(tile.id, 201 + i, 0))
+        && map.getState().grid['205,0'].content.type === 'whiteTower'
+    })
+    assert.ok(connected)
+    await page.locator('.ii-map-cell[data-visibility=clear] [data-kind=whiteTower]').waitFor()
+    await page.clock.resume()
+  }
+  console.log('PASS: tower milestone, fog, camera, pause on input, reload, manual skip and 10s per interruption')
+}
+
+async function prepareTowerMilestone(page) {
+  await page.evaluate(() => {
+    const { map, battle, spells, cell, hero } = window.world
+    hero.setState({ attributes: { ...hero.getState().attributes, forca: 100, vitalidade: 100 } })
+    const deck = ['a', 'b'].map(id => ({
+      id, biome: 'forest', level: 1, content: { type: 'empty' }, connections: ['W', 'E'],
+    }))
+    const grid = { '0,0': cell(0, 'empty') }
+    map.setState({ grid, tilesPlaced: 199, autoExplore: 'full', deck, sightedCells: {} })
+    spells.getState().advanceProgression(0)
+    battle.getState().setSpeed(1)
+    battle.getState().startBattle({ level: 1, monsterType: 'wolf' })
+    battle.getState().applyMagicDamage(100000)
+  })
+}
+
+export async function testAutoTowerInterruption(page, url) {
+  await setup(page, url)
+  const legacy = await page.evaluate(() => {
+    const { map, cell } = window.world
+    const { merge } = map.persist.getOptions()
+    const previous = { grid: { '10,0': { ...cell(0, 'empty'), x: 10 } }, tilesPlaced: 201, sightedCells: {} }
+    const restored = merge(previous, map.getState())
+    const known = merge({ ...previous, sightedCells: restored.sightedCells }, map.getState())
+    return [restored.interruptions, known.interruptions, previous.sightedCells]
+  })
+  assert.deepEqual(legacy, [[{ id: 'whiteTower', focus: { x: 15, y: 0 } }], [], {}])
+  await prepareTowerMilestone(page)
+  const result = await page.evaluate(async () => {
+    const { map } = window.world
+    const { createSession } = await import('/src/lib/session.ts')
+    const { captureSession } = await import('/src/lib/sessionSnapshot.ts')
+    const { default: WorkerClass } = await import('/src/lib/session.worker.ts?worker')
+    const session = structuredClone(captureSession())
+    const live = createSession(false)
+    for (let i = 0; i < 20; i++) live.advance()
+    const { tilesPlaced, interruptions } = map.getState()
+    const worker = new WorkerClass()
+    const offline = await new Promise((resolve, reject) => {
+      worker.onmessage = ({ data }) => {
+        if (data.type === 'error') reject(new Error(data.message))
+        if (data.type === 'ready') resolve(data.session.map)
+      }
+      worker.onerror = reject
+      worker.postMessage({ session, totalMs: 4000 })
+    }).finally(() => worker.terminate())
+    map.getState().handleDefeat()
+    return [tilesPlaced, interruptions, offline.tilesPlaced, offline.interruptions, map.getState().interruptions]
+  })
+  const event = [{ id: 'whiteTower', focus: { x: 6, y: 0 } }]
+  assert.deepEqual(result, [200, event, 201, event, []])
+  console.log('PASS: automatic tower milestone pauses live play, survives offline progress and clears on defeat')
+}
+
+export async function testOfflineInterruption(page, url) {
+  await setup(page, url)
+  const dialog = page.getByTestId('interruption')
+  const accept = page.getByRole('button', { name: 'Usar progresso' })
+  const target = page.locator('[data-event-target]')
+  const queue = () => page.evaluate(() => window.world.map.getState().interruptions)
+  const hide = hidden => page.evaluate(hidden => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: hidden ? 'hidden' : 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, hidden)
+  async function returnToPreview() {
+    await hide(true)
+    await dialog.waitFor({ state: 'detached' })
+    await page.clock.fastForward(31000)
+    await hide(false)
+    await accept.waitFor({ timeout: 30000 })
+    await page.clock.runFor(12000)
+    assert.equal(await dialog.count(), 0)
+    assert.equal(await target.count(), 0)
+    assert.deepEqual(await queue(), [{ id: 'whiteTower', focus: { x: 6, y: 0 } }])
+  }
+
+  await prepareTowerMilestone(page)
+  await returnToPreview()
+  await page.getByRole('button', { name: 'Descartar' }).click()
+  await ready(page)
+  assert.deepEqual(await queue(), [])
+  assert.equal(await page.evaluate(() => window.world.map.getState().tilesPlaced), 199)
+
+  await prepareTowerMilestone(page)
+  await returnToPreview()
+  await accept.click()
+  await dialog.waitFor()
+  await page.clock.runFor(500)
+  await target.waitFor()
+  assert.match(await dialog.innerText(), /\(10s\)/)
+  await page.clock.runFor(6000)
+  assert.match(await dialog.innerText(), /\(4s\)/)
+
+  // An open dialog must survive a second absence, including the preview decision.
+  await page.evaluate(() => window.world.battle.getState().setSpeed(0))
+  await returnToPreview()
+  await accept.click()
+  await dialog.waitFor()
+  await page.clock.runFor(9999)
+  assert.match(await dialog.innerText(), /\(1s\)/)
+  await page.clock.runFor(1)
+  await dialog.waitFor({ state: 'detached' })
+  assert.deepEqual(await queue(), [])
+  console.log('PASS: events and camera wait for offline approval, discard rolls back, hidden time never dismisses')
 }

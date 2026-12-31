@@ -7,6 +7,7 @@ import { TileIcon } from './TileArt'
 import { Flag, Package, Swords } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import type { QuestMapMarker, QuestDifficulty } from '../../types/quest'
+import { useActiveInterruption } from '../../hooks/activeInterruption'
 import { NOVA } from '../../lib/nova'
 import type { PartyExplorerMarker } from '../../types/party'
 
@@ -52,6 +53,10 @@ function MarkerIcon({ kind }: { kind: QuestMapMarker['kind'] }) {
   }
 }
 
+export function baseTileSize(width: number) {
+  return __UI_NOVA__ && NOVA && width > 560 ? (width > 900 ? 88 : 64) : 52
+}
+
 export default function MapViewport({
   grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
 }: Props) {
@@ -59,13 +64,14 @@ export default function MapViewport({
   const objectives = new Set(pins.map(m => gridKey(m.x, m.y)))
   const allies = new Set(partyMarkers.map(m => gridKey(m.x, m.y)))
   const visRadius = getVisionRadius(vision)
+  const focus = useActiveInterruption()?.focus
   const bounds = useMapStore(state => state.dungeonRun ? DUNGEON_BOUNDS : undefined)
 
   // Viewport size — fluid: fills the available width, height clamped by ratio.
   const [vpW, setVpW] = useState(676)
   const [vpH, setVpH] = useState(468)
   // The table of the new interface can be much wider, so its tiles grow with it.
-  const tilePx = Math.round((__UI_NOVA__ && NOVA && vpW > 560 ? (vpW > 900 ? 88 : 64) : 52) * zoom)
+  const tilePx = Math.round(baseTileSize(vpW) * zoom)
 
   // Camera is stored directly in grid units — no rounding, no player follow
   const camX = cameraPos.x
@@ -282,12 +288,11 @@ export default function MapViewport({
         dist <= visRadius     ? 'clear'    :
         dist <= visRadius + 2 ? 'penumbra' :
                                 'fog'
-      const vis: Visibility =
-        tile?.content.type === 'blueTower' && tile.explored
-          ? 'clear'
-          : rawVis
-
       const previewContent = sightedCells[key] ?? null
+      // Only a known landmark rises above the fog, never its neighbours.
+      const kind = (tile?.content ?? previewContent)?.type
+      const tower = kind === 'whiteTower' || kind === 'blueTower' || kind === 'redTower'
+      const vis: Visibility = tower ? 'clear' : rawVis
       const sight = (!tile && (vis !== 'fog' || previewContent?.type === 'dungeonEvent')) ? previewContent : null
       const placement = placementState(gx, gy)
 
@@ -343,6 +348,7 @@ export default function MapViewport({
       {cells.map(({ key, gx, gy, left, top, tile, sight, vis, placement }) => (
         <div
           key={key}
+          data-event-target={focus?.x === gx && focus.y === gy ? key : undefined}
           className="absolute"
           style={{ left, top, width: tilePx, height: tilePx, padding: tilePx < 36 ? 1 : 2 }}
         >

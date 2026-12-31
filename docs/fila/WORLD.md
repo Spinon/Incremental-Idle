@@ -15,6 +15,15 @@ Biomas: `forest` e `desert` ([BIOME-01](BIOME-01.md)). O jogo começa em
   com três peças e mais cinco fáceis. O mapa persiste o estado dos sorteios
   (`worldRng`) para geração, ações, encontros e dungeon. O mercado mantém
   sua própria oferta. Olhar uma região não consome o próximo sorteio do deck.
+- **Mercado inicial.** Cada nova jornada na Floresta reserva um mercado comum
+  a 5–10 casas de (0, 0), ao norte, sul, leste ou oeste. A posição depende da
+  semente da névoa. A visibilidade segue a regra normal e o jogador precisa
+  ligar a trilha para entrar. Outros mercados ainda podem aparecer. A reserva
+  não altera o baralho nem acrescenta locais a mapas já salvos.
+- **Automático.** O encaixe continua por sorteio entre as opções válidas e o
+  movimento busca a casa inexplorada mais próxima dentro do limite de nível.
+  Mercados e torres não recebem prioridade. O jogador decide se vai ligar a
+  trilha até a Torre Branca e precisa escolher enfrentar o Guardião.
 - [Fog](../../src/modules/world/fog.ts): em uma casa nova, a semente da
   jornada e a coordenada definem a chance de 5%. Os pesos, o nível e os
   requisitos são avaliados na primeira revelação. Resgate: mínimo de 200
@@ -44,6 +53,12 @@ Para um bioma novo, siga [BIOME-01](BIOME-01.md#como-adicionar-outro-bioma). Nã
 
 ## Reprodução
 
+- `node --test tests/floors.mjs` verifica a distância e a ligação por peças
+  compatíveis em 512 sementes, cobrindo as 24 posições possíveis. Confere
+  também os sorteios do baralho e a ausência dessa reserva no Deserto.
+- `node tests/sandbox.mjs testStartingMarket testWorldPlacement` usa Chromium
+  com API simulada. Verifica a entrada, recarga, reinício e o mesmo encaixe
+  automático com e sem mercados ou Torres Brancas nas demais saídas.
 - `node scripts/inspect-world.mjs 42 200 10 desert`: semente, peças já colocadas,
   nível e bioma opcional (`forest`). Mostra deck, total de encaixes e cada especial com a mesma rotina
   de entrada, de forma isolada. Compare com `42 199 10`. Não lê saves.

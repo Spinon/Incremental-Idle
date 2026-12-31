@@ -60,6 +60,7 @@ export function useGameLoop(paused = false) {
     elapsedMs: 0,
     processedMs: 0,
   })
+  const [foreground, setForeground] = useState(() => !document.hidden)
   const [startupReady, setStartupReady] = useState(false)
 
   useEffect(() => {
@@ -230,7 +231,9 @@ export function useGameLoop(paused = false) {
     }
 
     function pumpOnResume() {
+      // Check for offline progress before allowing queued events back on screen.
       pump()
+      setForeground(!document.hidden)
     }
 
     const id = setInterval(pump, STEP_MS)
@@ -268,5 +271,5 @@ export function useGameLoop(paused = false) {
     syncActions.current.discard()
   }, [])
 
-  return { offlineSync, startupReady, acceptOfflineProgress, discardOfflineProgress }
+  return { offlineSync, foreground, startupReady, acceptOfflineProgress, discardOfflineProgress }
 }

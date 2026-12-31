@@ -5,7 +5,6 @@ import { generateNpc } from '../../formulas/npcs.ts'
 import type { Biome, PlacedTile, TileContent } from '../../types/map'
 import type { MonsterRarity } from '../../types/monster'
 import { heroRelativeLevel } from './deck.ts'
-import { floorAbove } from './floors.ts'
 import { DUNGEON_BOUNDS, gridKey, type Point } from './grid.ts'
 
 // Fog preview cache limits: prune when the cache passes the max, keeping a
@@ -39,8 +38,6 @@ function pickPredatorRarity(tilesPlaced: number, random: () => number): MonsterR
 }
 
 export const PREDATOR_RESCUE_MIN_TILES = 200
-/** A White Tower appears for every 200 tiles placed on a floor that has another above. */
-export const WHITE_TOWER_TILES = 200
 const SPECIAL_CHANCE = 0.05
 interface Context {
   level: number
@@ -145,15 +142,6 @@ export function revealFog(state: FogState, vision: number, heroLevel: number) {
       if (state.grid[key] || state.sightedCells[key]) continue
       additions[key] = revealCell(state, x, y, heroLevel, biome)
     }
-  }
-  // No draw of its own: the next special cell to come into view becomes the tower.
-  const towers = !state.dungeonRun && floorAbove(biome) ? Math.floor(state.tilesPlaced / WHITE_TOWER_TILES) : 0
-  const special = towers > 0 && Object.keys(additions).find(key => additions[key].type !== 'empty')
-  if (special) {
-    let known = 0
-    for (const { content } of Object.values(state.grid)) if (content.type === 'whiteTower') known++
-    for (const { type } of Object.values(state.sightedCells)) if (type === 'whiteTower') known++
-    if (known < towers) additions[special] = { type: 'whiteTower' }
   }
   const removed: string[] = []
   if (!state.dungeonRun && Object.keys(additions).length && Object.keys(state.sightedCells).length > SIGHTED_CELLS_MAX) {

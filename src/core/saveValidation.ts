@@ -1,6 +1,7 @@
 import { MAX_SKIP_CHARGES, PROGRESSION_VERSION, validAttribute, validLevel, validRandomState, validRates } from './progressionCursor.ts'
 import { OFFLINE_MAX_MS } from './offlineTime.ts'
 import { BIOMES, FLOOR_KEYS } from '../types/map.ts'
+import { INTERRUPTION_IDS } from '../modules/world/interruptions.ts'
 import { validAutoGap } from '../modules/world/exploration.ts'
 import { CYCLE_VERSION, validCycle } from '../modules/progression/cycle.ts'
 import { ACHIEVEMENT_VERSION } from '../modules/progression/achievements.ts'
@@ -55,6 +56,11 @@ const objects = list(record)
 const slots = list(nullable(text))
 const point: Check = value => record(value) && num(value.x) && num(value.y)
   && (!('automatic' in value) || bool(value.automatic))
+const knownInterruption = choice(...INTERRUPTION_IDS)
+const interruption: Check = value => record(value) && knownInterruption(value.id)
+  && (value.paused === undefined || bool(value.paused))
+  && (value.focus === undefined || (record(value.focus)
+    && Number.isSafeInteger(value.focus.x) && Number.isSafeInteger(value.focus.y)))
 const item = partial({ id: text, level: num, slot: text, rarity: text, stats: numbers, attrBonus: numbers })
 const chest = partial({ id: text, level: num, qty: num, rarity: text })
 const npc = partial({ id: text, attributes: numbers, spellIds: strings, explorerPos: point })
@@ -125,7 +131,7 @@ const stores: Record<string, Fields> = {
       if (record(value) && record(value.achievements)) assertVersion(value.achievements.version, ACHIEVEMENT_VERSION)
       return validCycle(value)
     },
-    ...mapFloor, pendingXp: num, pendingGold: num, guardianDefeated: bool,
+    ...mapFloor, interruptions: list(interruption), pendingXp: num, pendingGold: num, guardianDefeated: bool,
     // Stored under its own biome, and complete: it replaces the whole open map.
     floors: value => record(value) && Object.entries(value).every(([biome, floor]) => partial(mapFloor)(floor)
       && (floor as Record<string, unknown>).biome === biome

@@ -86,7 +86,7 @@ export default function NovaShell({ paused, interiorKey, style, children }: Prop
     if (!inRoom && wasOpen.current && open === 'battle') setTab('map')
   }, [inRoom, scene, interiorKey, setTab])
   // Links from notices and from inside the panels change the tab directly.
-  useEffect(() => useUIStore.subscribe((now, before) => {
+  useLayoutEffect(() => useUIStore.subscribe((now, before) => {
     if (now.tabRequests === before.tabRequests) return
     setSettings(false)
     setRoomOpen(now.activeTab === 'battle' && useMapStore.getState().scene !== 'map')

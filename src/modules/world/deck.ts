@@ -1,6 +1,6 @@
 import { initialRandomState, resumeRandom } from '../../core/simulation.ts'
-import type { Biome, MapTile } from '../../types/map'
-import { DIRS } from './grid.ts'
+import type { Biome, MapTile, TileContent } from '../../types/map'
+import { DIRS, DIR_DELTA, gridKey } from './grid.ts'
 
 export interface WorldRandom { worldRng: number[] }
 
@@ -11,11 +11,21 @@ export function withWorldRandom<T>(state: WorldRandom, draw: (random: () => numb
   return result
 }
 
+// The starting tile opens in all four directions. Pick a straight route without
+// consuming a world draw or changing the player's first hand.
+export function startingMarketKey(fogSeed: number) {
+  const { dx, dy } = DIR_DELTA[DIRS[fogSeed % DIRS.length]]
+  const distance = 5 + Math.floor(fogSeed / DIRS.length) % 6
+  return gridKey(dx * distance, dy * distance)
+}
+
 export function createJourney(seed: number, level = 1, biome: Biome = 'forest') {
   const rng = resumeRandom(initialRandomState(seed))
   const fogSeed = Math.floor(rng.random() * 0x100000000)
   const deck = Array.from({ length: 3 }, () => generateTile(level, rng.random, biome))
-  return { biome, deck, fogSeed, worldRng: [...rng.snapshot()] }
+  const sightedCells: Record<string, TileContent> = {}
+  if (biome === 'forest') sightedCells[startingMarketKey(fogSeed)] = { type: 'market' }
+  return { biome, deck, fogSeed, sightedCells, worldRng: [...rng.snapshot()] }
 }
 
 export function shuffle<T>(arr: T[], random: () => number): T[] {

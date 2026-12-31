@@ -12,9 +12,11 @@ import {
   DUNGEON_BOUNDS, gridKey, type Point, samePoint,
   findNearestUnexplored, findNextStep, findTeleportCandidates, findValidPlacements, validPlacements, canPlaceTile,
 } from '../modules/world/grid'
-import { advanceDeck, addSpellTiles, createJourney, generateTile, withWorldRandom } from '../modules/world/deck'
+import { advanceDeck, addSpellTiles, createJourney, generateTile, startingMarketKey, withWorldRandom } from '../modules/world/deck'
 import { autoTileLimit, restoreAutoGap, validAutoGap } from '../modules/world/exploration'
 import { changeFloor, floorAbove, initialTile, newFloor, type Floors } from '../modules/world/floors'
+import { enqueueInterruption, type Interruption } from '../modules/world/interruptions'
+import { revealWhiteTowers, WHITE_TOWER_TILES } from '../modules/world/whiteTower'
 import { getVisionRadius, revealFog } from '../modules/world/fog'
 import {
   processTileEntry, contentFromBounty, reopenEncounter, type MapScene, type TileEntryResult, type TileEnemyQueue,
@@ -176,6 +178,10 @@ interface MapStore {
   floors: Floors
   /** Opens every White Tower until the journey ends. */
   guardianDefeated: boolean
+  interruptions: Interruption[]
+  interrupt(event: Interruption): void
+  pauseInterruption(event: Interruption): void
+  acknowledgeInterruption(event: Interruption): void
   fogSeed: number
   grid: Record<string, PlacedTile>
   deck: MapTile[]
@@ -355,6 +361,7 @@ function placeDeckTile(st: MapStore, tileId: string, x: number, y: number): bool
   delete st.sightedCells[key]
   st.deck.splice(idx, 1)
   st.tilesPlaced++
+  if (st.tilesPlaced % WHITE_TOWER_TILES === 0) revealWhiteTowers(st)
   recordProgress(st.cycle, 'tilesPlaced')
   if (st.dungeonRun) recordProgress(st.cycle, 'dungeonTilesPlaced')
   return true
@@ -382,6 +389,14 @@ export const useMapStore = create<MapStore>()(
       ...createJourney(Math.floor(Math.random() * 0x100000000)),
       floors: {},
       guardianDefeated: false,
+      interruptions: [],
+      interrupt: event => set(st => enqueueInterruption(st.interruptions, event)),
+      pauseInterruption: event => {
+        if (get().interruptions[0] === event && !event.paused) set(st => { st.interruptions[0].paused = true })
+      },
+      acknowledgeInterruption: event => {
+        if (get().interruptions[0] === event) set(st => { st.interruptions.shift() })
+      },
       playerPos: { x: 0, y: 0 },
       destination: null,
       deckAccum: 0,
@@ -391,7 +406,6 @@ export const useMapStore = create<MapStore>()(
       pendingChests: [],
       pendingMonsterXp: [],
       pendingNpcRecruit: null,
-      sightedCells: {},
       blueTowerBossPending: {},
       blueTowerAutoTarget: null,
       blueTowerEntryFrom: null,
@@ -432,8 +446,12 @@ export const useMapStore = create<MapStore>()(
         let removed = 0
         set((st) => {
           if (st.dungeonRun) return
-          removed = Object.keys(st.sightedCells).length
-          st.sightedCells = {}
+          const market = st.biome === 'forest' ? startingMarketKey(st.fogSeed) : null
+          for (const [key, cell] of Object.entries(st.sightedCells)) {
+            if (cell.type === 'whiteTower' || (key === market && cell.type === 'market')) continue
+            delete st.sightedCells[key]
+            removed++
+          }
         })
         return removed
       },
@@ -574,6 +592,7 @@ export const useMapStore = create<MapStore>()(
           recordProgress(st.cycle, success ? 'redTowersCleared' : 'redTowersBlocked')
           // A saved dungeon snapshot must never rewind the live history.
           Object.assign(st, restored, { cycle: st.cycle })
+          revealWhiteTowers(st)
         })
         publishMovement('dungeon-return')
       },
@@ -613,6 +632,7 @@ export const useMapStore = create<MapStore>()(
         st.scene        = 'home'
         st.destination  = null
         st.stuckPending = true
+        st.interruptions = []
       }),
 
       generateSpellTiles: (count, heroLevel) => set(st => addSpellTiles(st, count, heroLevel)),
@@ -660,6 +680,7 @@ export const useMapStore = create<MapStore>()(
           st.scene         = 'home'
           st.destination   = null
           st.defeatPending = true
+          st.interruptions = []
           st.pendingNpcRecruit = null
         })
         useQuestStore.getState().failAllQuests()
@@ -876,6 +897,7 @@ export const useMapStore = create<MapStore>()(
           Object.assign(st, newFloor(st, startLevel, biome))
           st.floors             = {}
           st.guardianDefeated   = false
+          st.interruptions = []
           st.destination        = null
           st.pendingXp          = 0
           st.pendingGold        = 0
@@ -923,16 +945,23 @@ export const useMapStore = create<MapStore>()(
       // mergeSave + normalization: pendingMonsterXp was `object | null` in old
       // saves (and migrate only runs on version bumps), so coerce to array here.
       merge: (persisted, current) => {
-        // Saved grids are complete snapshots. Deep merging would add the world's (0,0) to dungeons.
-        const { grid, riskMode, cycle, ...rest } = (persisted ?? {}) as Partial<MapStore> & { riskMode?: boolean }
+        // The grid and fog belong to the saved journey. Never merge in a fresh
+        // starting tile or market when restoring a different map.
+        const { grid, sightedCells, riskMode, cycle, ...rest } = (persisted ?? {}) as Partial<MapStore> & { riskMode?: boolean }
         const merged = mergeSave(rest, current)
         merged.cycle = restoreCycle(cycle)
         // Maps saved before biomes existed are forests, whatever was open before.
         merged.biome = rest.biome ?? 'forest'
         merged.floors = rest.floors ?? {}
         merged.guardianDefeated = rest.guardianDefeated ?? false
-        merged.autoLevelGap = restoreAutoGap(rest.autoLevelGap, riskMode)
         if (grid && typeof grid === 'object' && !Array.isArray(grid)) merged.grid = grid
+        if (sightedCells || grid || rest.fogSeed !== undefined) merged.sightedCells = sightedCells ?? {}
+        merged.interruptions = rest.interruptions ?? []
+        if (!rest.interruptions && (rest.tilesPlaced ?? 0) >= WHITE_TOWER_TILES && !merged.defeatPending && !merged.stuckPending) {
+          merged.sightedCells = { ...merged.sightedCells }
+          revealWhiteTowers(merged)
+        }
+        merged.autoLevelGap = restoreAutoGap(rest.autoLevelGap, riskMode)
         if (merged.dungeonRun) {
           merged.bountyTiles = {}
           merged.grid = { ...merged.grid }

@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateF
 import './map-controls.css'
 import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
 import { useHeroStats } from '../../lib/heroDerived'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { liveFight } from '../../modules/fight/combat'
 import { MAX_AUTO_GAP, autoTileLimit } from '../../modules/world/exploration'
 import { useMapStore, gridKey, getVisionRadius } from '../../store/mapStore'
@@ -19,10 +19,11 @@ import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
 import DragGhost from './DragGhost'
+import { useActiveInterruption } from '../../hooks/activeInterruption'
 import { NOVA } from '../../lib/nova'
 import FarPlace from '../../nova/FarPlace'
 import { mapLink } from '../../nova/mapLink'
-import MapViewport from './MapViewport'
+import MapViewport, { baseTileSize } from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
 import { partySlotColor } from '../../lib/partySlots'
@@ -117,7 +118,8 @@ export default function MapSection() {
   const removeConsumable = useInventoryStore(s => s.removeConsumable)
 
   const followZoom = useMemo(() => adaptiveFollowZoom(tilesPlaced), [tilesPlaced])
-  const isFollowActive = cameraMode === 'follow' && !followInterrupted
+  const eventFocus = useActiveInterruption()?.focus
+  const isFollowActive = !eventFocus && cameraMode === 'follow' && !followInterrupted
 
   useEffect(() => {
     return () => {
@@ -182,6 +184,27 @@ export default function MapSection() {
     mapLink.holding = !!(draggingId || selectedDeckId || pendingNormalizeId)
     return () => { mapLink.holding = false }
   }, [draggingId, selectedDeckId, pendingNormalizeId])
+
+  useLayoutEffect(() => {
+    if (!eventFocus) return
+    switchToFreeCamera()
+    setCameraPos(eventFocus)
+    setSelectedPos(eventFocus)
+    setDraggingId(null)
+    setSelectedDeckId(null)
+    const viewport = mapRef.current?.querySelector('.ii-map-viewport')
+    if (!viewport) return
+    // Keep the landmark centred while showing where the player can extend the trail.
+    const { clientWidth: width, clientHeight: height } = viewport
+    let size = 0
+    for (const tile of Object.values(useMapStore.getState().grid)) {
+      const cols = 2 * Math.abs(tile.x - eventFocus.x) + 3
+      const rows = 2 * Math.abs(tile.y - eventFocus.y) + 3
+      size = Math.max(size, Math.min(width / cols, height / rows))
+    }
+    setZoom(clampZoom(Math.min(1, size / baseTileSize(width))))
+    viewport.scrollIntoView({ block: 'center', behavior: 'instant' })
+  }, [eventFocus])
 
   function handleCameraModeToggle() {
     if (isFollowActive) switchToFreeCamera()
@@ -494,7 +517,7 @@ export default function MapSection() {
                 {en ? 'Cancel' : 'Cancelar'}
               </button>
             </div>
-          ) : selectedPos && (
+          ) : selectedPos && !eventFocus && (
             <div className="ii-map-place rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
               {NOVA && <button type="button" className="ii-map-place-close" aria-label={en ? 'Close' : 'Fechar'} onClick={() => setSelectedPos(null)}><X size={18} /></button>}
               <ActiveTileInfoPanel

@@ -1,3 +1,4 @@
+import { useActiveInterruption } from './activeInterruption'
 import monsterClips from '../assets/monsters/clips.json'
 import { battleAppearance, type HeroMotion } from '../components/battle/appearance'
 import { useMapStore } from '../store/mapStore'
@@ -60,7 +61,8 @@ export function useBattleView() {
       activate: () => { if (canCast && spell) cast(spell.id) } }
   })
 
-  const motion = useSyncExternalStore(subscribeMotion, allowMotion)
+  const interrupted = useActiveInterruption()
+  const motion = useSyncExternalStore(subscribeMotion, allowMotion) && !interrupted
   const attacking = motion && store.speed > 0 && store.phase === 'attacking'
   const playerTurn = store.attacker === 'player'
   const loadout = useInventoryStore(s => s.equippedWeapons)

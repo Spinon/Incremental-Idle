@@ -13,11 +13,11 @@ if (process.argv.length > 6 || !BIOMES.includes(biome) || ![seed, tilesPlaced, l
 const playerPos = { x: 0, y: 0 }
 const start = { ...playerPos, id: 'start', connections: [...'NSEW'], content: { type: 'empty' }, explored: true, biome, level }
 const state = {
-  ...createJourney(seed, level, biome), tilesPlaced, grid: { '0,0': start }, sightedCells: {}, playerPos,
+  ...createJourney(seed, level, biome), tilesPlaced, grid: { '0,0': start }, playerPos,
   dungeonRun: null, scene: 'map', pendingXp: 0, pendingNpcRecruit: null, bountyTiles: {}, blueTowerBossPending: {},
 }
 const { additions } = revealFog(state, 400, level)
-const spaces = Object.entries(additions).filter(([, content]) => content.type !== 'empty')
+const spaces = Object.entries({ ...state.sightedCells, ...additions }).filter(([, content]) => content.type !== 'empty')
 console.log({ biome, seed, tilesPlaced, level, eligible: availableRules(tilesPlaced).map(rule => rule.type),
   deck: state.deck.map(tile => tile.connections.join('')), legalPlacements: findValidPlacements(state.grid, state.deck).length })
 console.table(spaces.map(([key, content]) => {

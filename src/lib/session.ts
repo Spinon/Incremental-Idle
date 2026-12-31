@@ -93,6 +93,7 @@ function settle(derived: DerivedStats, offline: boolean) {
       let autoPlaced = 0
       while (
         autoPlaced < AUTO_PLACE_MAX_PER_STEP &&
+        (offline || !useMapStore.getState().interruptions.length) &&
         useMapStore.getState().tryAutoPlace(heroLv)
       ) {
         autoPlaced += 1
@@ -275,6 +276,9 @@ export function createSession(offline: boolean, observe?: (event: SessionEvent) 
 
   function advance(remaining = STEP_MS) {
     const battle = useBattleStore.getState()
+    // An accepted absence still earns its full time. Only the live clock waits
+    // for the player, without changing their chosen speed or spending resources.
+    if (!offline && !battle.trial && useMapStore.getState().interruptions.length) return STEP_MS
     const clock = { ...battle.timeline }
     // Nobody can answer a guardian blow from the Worker: it waits for the player.
     if (offline && battle.trial) useBattleStore.setState({ trial: null })

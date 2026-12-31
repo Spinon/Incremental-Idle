@@ -8,6 +8,8 @@ import { useSceneLifecycle } from './hooks/useInteriorTimer'
 import AuthGate from './components/AuthGate'
 import CloudSaveConflictModal from './components/CloudSaveConflictModal'
 import DecisionDialog from './components/DecisionDialog'
+import { ActiveInterruption } from './hooks/activeInterruption'
+import InterruptionDialog from './components/InterruptionDialog'
 import HouseInterior from './components/HouseInterior'
 import MarketInterior from './components/MarketInterior'
 import TowerInterior from './components/TowerInterior'
@@ -221,13 +223,14 @@ function GameRoot() {
     || cloudRemoteCheckPending
     || (!!cloudUser && !cloudRemoteChecked)
 
-  const { offlineSync, startupReady, acceptOfflineProgress, discardOfflineProgress } = useGameLoop(gamePausedForCloudSave || reviewingImport)
+  const { offlineSync, foreground, startupReady, acceptOfflineProgress, discardOfflineProgress } = useGameLoop(gamePausedForCloudSave || reviewingImport)
   const gamePausedForSync = gamePausedForCloudSave || reviewingImport || !startupReady || offlineSync.status !== 'idle'
   useCloudSaveSync(gamePausedForSync)
 
   const lang         = useSettingsStore((s) => s.lang)
   const heroLevel    = useHeroStore((s) => s.level)
   const trial = useBattleStore(s => !!s.trial)
+  const interruption = useMapStore(s => foreground && !trial && !gamePausedForSync ? s.interruptions[0] : undefined)
   const biome        = useMapStore(s => s.biome)
   // On the root, so that dialogs and portals follow the theme too.
   useLayoutEffect(() => {
@@ -340,13 +343,12 @@ function GameRoot() {
     {gamePausedForSync && !reviewingImport && !cloudPendingRemote && (
       <CloudSyncOverlay isEn={lang === 'en'} status={cloudStatus} />
     )}
+    {interruption && <InterruptionDialog event={interruption} />}
     {trial && !gamePausedForSync && <TabBoundary isEn={lang === 'en'}><GuardianTrial /></TabBoundary>}
   </>
-  if (NovaShell && nova) return <TabBoundary isEn={lang === 'en'}>
+  const shell = NovaShell && nova ? <TabBoundary isEn={lang === 'en'}>
     <NovaShell paused={gamePausedForSync} interiorKey={interiorKey} style={heroDye(skin)}>{overlays}</NovaShell>
-  </TabBoundary>
-
-  return (
+  </TabBoundary> : (
     <div className="ii-shell" data-tab-active={activeTab} data-mini={showMini} data-skin={skin ?? 'default'} style={heroDye(skin)}>
       {overlays}
       {/* Keep rewards queued while the player is choosing a timed room action. */}
@@ -392,6 +394,7 @@ function GameRoot() {
       <GameNav mobile />
     </div>
   )
+  return <ActiveInterruption.Provider value={interruption}>{shell}</ActiveInterruption.Provider>
 }
 
 export default function App() {

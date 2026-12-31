@@ -1,0 +1,93 @@
+.ii-interruption {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(410px, 92vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #dec88c;
+  border-radius: 12px;
+  background: #131e2c;
+  box-shadow: 0 0 0 3px #121922, 0 10px 48px #03081299;
+  color: #fff5db;
+}
+.ii-interruption::backdrop { background: #03081799 }
+dialog.ii-interruption.ii-event-map::backdrop { background: #04091255 }
+.ii-event-portal {
+  display: block;
+  width: 100%;
+  height: clamp(88px, 19dvh, 180px);
+  object-fit: cover;
+  object-position: center 46%;
+  border-bottom: 1px solid #dec88c;
+}
+.ii-event-copy { padding: 18px 22px 20px }
+.ii-event-copy h2 { font: 800 24px/1.2 var(--ii-heading); color: #ffe1a0; outline: none }
+.ii-event-copy h2:focus-visible { outline: none; box-shadow: none }
+.ii-event-copy p { font-size: 16px; line-height: 1.42; margin: 8px 0 16px }
+.ii-event-hint { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: .9em }
+.ii-event-copy footer, .ii-event-copy footer :is(span,button) { display: flex; align-items: center; gap: 8px }
+.ii-event-copy footer { flex-wrap: wrap; font-variant-numeric: tabular-nums }
+.ii-event-copy footer span { color: #bfd6e4 }
+.ii-event-copy button small { min-width: 4ch; font-size: .9em }
+.ii-event-copy button {
+  margin-left: auto;
+  min-width: 11em;
+  justify-content: center;
+  cursor: pointer;
+  background: #ffe1a0;
+  color: #20202b;
+  font-weight: 800;
+  padding: 0 16px;
+  min-height: 44px;
+  border-radius: 6px;
+}
+.ii-event-copy button:hover { background: #fff1cb }
+.ii-event-copy button:focus-visible { outline: 2px solid white; outline-offset: 3px }
+.ii-event-map { margin: auto 4vw auto auto; width: min(410px, 40vw) }
+.nova .nv dialog.ii-event-map[open] {
+  margin: auto auto auto 4vw;
+  width: min(430px, 40vw);
+  padding: 11px;
+}
+.nova .ii-interruption .ii-event-copy { padding: 12px }
+.nova .ii-interruption .ii-event-copy button { min-width: 0 }
+.nova .ii-interruption .ii-event-copy span { color: var(--ii-text) }
+@media (max-width: 759px) and (orientation: portrait), (max-aspect-ratio: 1/1) {
+  .ii-event-map { margin: auto auto 4dvh; width: min(410px, 92vw); max-height: 42dvh }
+  .nova .nv dialog.ii-event-map[open] { margin: 3dvh auto auto; width: min(410px, 94vw); max-height: 47dvh }
+  .ii-event-map .ii-event-portal { height: 10dvh }
+}
+@media (max-height: 600px), (max-width: 500px) {
+  .ii-event-copy { padding: 12px 14px }
+  .ii-event-copy p { margin: 6px 0 12px; font-size: 15px }
+  .nova .ii-interruption .ii-event-copy { padding: 8px }
+}
+@media (max-height: 520px) {
+  .ii-event-map .ii-event-portal { display: none }
+  .ii-event-copy button { padding-inline: 8px }
+}
+.ii-map-viewport [data-event-target] {
+  z-index: 45;
+  background: #2f4863;
+  outline: 2px solid #ffecaf;
+  box-shadow: 0 0 26px #83e6ff;
+  pointer-events: none;
+}
+.ii-map-viewport [data-event-target] .ii-map-preview { inset: 6%; opacity: 1 }
+.ii-map-viewport [data-event-target]::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 2px solid #fff3c5;
+  border-radius: 50%;
+  box-shadow: 0 0 12px #8cdcff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ii-map-viewport [data-event-target]::after { animation: ii-event-ring 1.7s ease-out infinite }
+  .ii-interruption[open] { animation: ii-event-arrive .3s ease-out }
+}
+@keyframes ii-event-ring { to { transform: scale(1.65); opacity: 0 } }
+@keyframes ii-event-arrive { from { transform: translateY(12px); opacity: 0 } }
