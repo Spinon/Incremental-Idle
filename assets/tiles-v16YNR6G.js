@@ -1,0 +1,1 @@
+var e=`/Incremental-Idle/assets/tiles-DFctsGo2.webp`;export{e as t};
