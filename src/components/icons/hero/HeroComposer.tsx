@@ -9,7 +9,7 @@ import { meleeReach, reachWeight } from './meleeReach'
 import { heroDye } from './HeroDyes'
 import { useInventoryStore } from '../../../store/inventoryStore'
 import type { EquippedWeapons } from '../../../types/weapon'
-import { guardSlots, weaponLayers } from './weaponLayers'
+import { guardSlots, weaponLayers, weaponPages } from './weaponLayers'
 import guards from '../../../assets/hero/forge/guards.webp'
 import archer from '../../../assets/hero/bow/runtime/ranged-guard-0.png'
 
@@ -40,7 +40,7 @@ function loadPages(hands: EquippedWeapons) {
   const guard = load(layers.length ? guards : archer)
   const clips: Partial<Record<Sheet, HTMLImageElement[]>> = {}
   function pages(sheet: Sheet) {
-    return clips[sheet] ??= layers.map(layer =>
+    return clips[sheet] ??= weaponPages(layers, sheet).map(layer =>
       load(urls['../../../assets/hero/forge/' + sheet + '-' + layer + '.webp']))
   }
   return { layers, guard, pages }

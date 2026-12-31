@@ -1,4 +1,4 @@
-import { weaponLayers, guardSlots } from '../src/components/icons/hero/weaponLayers.ts'
+import { weaponLayers, weaponPages, guardSlots } from '../src/components/icons/hero/weaponLayers.ts'
 import { existsSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -41,7 +41,13 @@ test('each ranged presentation has a complete clip and a projectile that meets t
 test('the forge composes independent hands or one two-handed rig across all melee clips', () => {
   for (const mainHand of ['dagger', 'sword']) {
     for (const [offHand, layer] of [[null,'empty'], ['shield','shield'], ['sword','offSword'], ['dagger','offDagger']]) {
-      assert.deepEqual(weaponLayers({ mainHand, offHand }), ['rear', 'body', layer, mainHand])
+      const guard = weaponLayers({ mainHand, offHand })
+      assert.deepEqual(guard, ['rear', 'body', layer, mainHand])
+      const dual = offHand === 'sword' || offHand === 'dagger'
+      for (const clip of ['attack', 'bridge', 'idle', 'walk']) {
+        const slash = dual && (clip === 'attack' || clip === 'bridge')
+        assert.deepEqual(weaponPages(guard, clip), [slash ? 'dual' : 'rear', 'body', layer, mainHand])
+      }
     }
   }
   for (const mainHand of ['axe', 'staff']) {
@@ -51,6 +57,7 @@ test('the forge composes independent hands or one two-handed rig across all mele
   const folder = new URL('../src/assets/hero/forge/', import.meta.url)
   assert(existsSync(new URL('guards.webp', folder)))
   for (const clip of ['idle', 'attack', 'walk', 'bridge']) {
+    if (clip === 'attack' || clip === 'bridge') assert(existsSync(new URL(clip + '-dual.webp', folder)))
     for (const layer of Object.keys(guardSlots)) {
       const file = clip + '-' + layer + '.webp'
       assert(existsSync(new URL(file, folder)), file)
