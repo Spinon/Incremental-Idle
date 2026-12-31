@@ -1,0 +1,1 @@
+import{r as e}from"./jsx-runtime-DGeXAQPT.js";import{t}from"./react-DpcjFzLd.js";var n=e(t(),1),r=(0,n.createContext)(void 0),i=()=>(0,n.useContext)(r);export{i as n,r as t};
