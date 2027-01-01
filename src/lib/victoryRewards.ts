@@ -1,3 +1,4 @@
+import { regularXpBonus } from '../modules/world/tier'
 import { generateItem, getItemDisplayName } from '../formulas/items'
 import { pickWeaponMaterialDrop } from '../formulas/weapons'
 import { useBattleStore } from '../store/battleStore'
@@ -81,8 +82,13 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   useBattleStore.setState({ rewardsClaimed: true, encounterReward: null })
   const defeatedEnemy = battle.enemy
   const { level, gainXp, earnGold } = useHeroStore.getState()
-  const grantMonsterXp = createMonsterXpGrant(level, derived.xpBonus, gainXp)
   const map = useMapStore.getState()
+  const { x, y } = battle.encounterOrigin ?? map.playerPos
+  // The Blue Tower uses a regular demon with a pending boss marker.
+  const boss = defeatedEnemy.monsterVariant === 'boss' || defeatedEnemy.specialVictoryScript
+    || map.blueTowerBossPending[x + ',' + y]
+  const regular = regularXpBonus(map.biome, level, derived.xpBonus)
+  const grantMonsterXp = createMonsterXpGrant(level, boss ? derived.xpBonus : regular, gainXp)
   map.recordProgress('victories')
   if (defeatedEnemy.monsterVariant === 'boss') map.recordProgress('bossesDefeated')
   const rescuedNpc = map.drainNpcRecruit()
@@ -98,7 +104,6 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   const script = defeatedEnemy.specialVictoryScript
   if (script && VICTORY_SCRIPT_HANDLERS[script]?.(derived, grantMonsterXp)) return true
 
-  const { x, y } = battle.encounterOrigin ?? map.playerPos
   if (defeatedEnemy.monsterVariant === 'golden') {
     map.claimTreasureAt(x, y, battle.rollCombatRandom, rewardId('chest'))
   }
@@ -107,7 +112,7 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   grantMonsterXp(Math.round(defeatedEnemy.maxHp * (doom ? 2 : 1)), defeatedEnemy.level)
 
   const tileXp = useMapStore.getState().drainXp()
-  if (tileXp > 0) gainXp(tileXp, derived.xpBonus)
+  if (tileXp > 0) gainXp(tileXp, regular)
 
   const monsterRewards = battle.encounterReward ? [battle.encounterReward] : legacy.rewards
   for (const reward of monsterRewards) grantMonsterXp(reward.xp, reward.monsterLevel)

@@ -146,3 +146,59 @@ test('save validation accepts legacy maps and rejects malformed world streams or
   validate('battle', { encounterOrigin: null })
   assert.throws(() => validate('battle', { encounterOrigin: { x: 3 } }))
 })
+
+import { tileScaling } from '../src/modules/world/tileScaling.ts'
+import { estimateMonster, buildMonster } from '../src/formulas/monsters.ts'
+import { MONSTERS } from '../src/data/monsters.ts'
+import { rollEncounterReward } from '../src/modules/loot/encounters.ts'
+
+test('White Tower gates both encounter scales without changing placed tiles or other floors', () => {
+  for (const [tilesPlaced, guardianDefeated, biome, count, mult, max] of [
+    [199, false, 'forest', 199, 1.95, 3], [200, false, 'forest', 200, 2, 3],
+    [201, false, 'forest', 200, 2, 3], [201, true, 'forest', 201, 2, 4],
+    [350, false, 'forest', 200, 2, 3], [350, true, 'forest', 350, 2.75, 5],
+    [400, false, 'forest', 200, 2, 3], [400, true, 'forest', 400, 3, 5],
+    [350, false, 'desert', 350, 2.75, 5],
+  ]) {
+    const state = Object.freeze({ tilesPlaced, guardianDefeated, biome })
+    const scale = tileScaling(state)
+    assert.deepEqual([scale.effective, +scale.multiplier.toFixed(2), scale.maxEnraged], [count, mult, max])
+    assert.equal(scale.capped, biome === 'forest' && !guardianDefeated && tilesPlaced >= 200)
+    const roll = () => 0.5
+    const reward = rollEncounterReward('monster', 10, scale.effective, roll)
+    assert.deepEqual([reward.gold, reward.xp], [Math.round(95 * mult), Math.round(50 * mult)])
+  }
+})
+
+test('old journeys keep all tiles and roll the same capped fights as 200, including special encounters', () => {
+  const enter = (type, tilesPlaced, guardianDefeated) => {
+    const st = { ...fixture(), tilesPlaced, guardianDefeated }
+    const { enemy } = processTileEntry(st, { x: 0, y: 0, level: 10, biome: 'forest', content: { type } })
+    assert.equal(st.tilesPlaced, tilesPlaced)
+    return { enemy, rng: st.worldRng }
+  }
+  for (const kind of ['empty', 'monster', 'blueTower', 'npcRescue', 'dungeonEvent', 'treasure']) {
+    const capped = enter(kind, 350)
+    assert.deepEqual(capped, enter(kind, 200, false))
+    const unlocked = enter(kind, 350, true)
+    assert.equal(unlocked.enemy.tilesPlaced, 350)
+    assert.deepEqual(capped.rng, unlocked.rng)
+    if (kind === 'blueTower') assert.ok(unlocked.enemy.encounterReward.gold > capped.enemy.encounterReward.gold)
+  }
+  for (const make of [buildMonster, estimateMonster]) {
+    const hp = count => make(MONSTERS[0], 20, 'normal', count, () => 0.5).maxHp
+    assert.ok(hp(350) > hp(200))
+  }
+})
+
+test('regular XP depends on floor position and hero level independently of tile milestones', async () => {
+  const { regularXpFactor, regularXpBonus, runTier } = await import('../src/modules/world/tier.ts')
+  assert.equal(runTier('forest'), 1)
+  assert.equal(runTier('desert'), 2)
+  for (const [level, expected] of [[1, 1], [19, 1], [20, .9], [21, .81], [25, .531441],
+    [30, .313811], [32, .254187], [33, .25], [99, .25]]) {
+    assert.ok(Math.abs(regularXpFactor(1, level) - expected) < 1e-6)
+    assert.ok(Math.abs(regularXpFactor(2, level + 20) - 1.5 * expected) < 2e-6)
+  }
+  assert.equal(regularXpBonus('desert', 39, 1.2), 1.2 * 1.5)
+})

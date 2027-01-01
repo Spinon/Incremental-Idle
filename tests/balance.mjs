@@ -133,7 +133,16 @@ function measure({ level, build, totalMs, gap }, result) {
   for (let l = level; l < hero.level; l++) xp += xpForLevel(l)
   assert.equal(hero.xpToNext, xpForLevel(hero.level))
   assert.equal(xp > 0, gap < 10)
-  if (totalMs === 8 * hour) assert.ok(firstLevelMs > 0)
+  if (totalMs === 8 * hour) {
+    // Level 60 on the first floor is at the 25% floor. Round each grant separately.
+    const quarter = amount => Math.round(amount * 0.25)
+    const combat = rewards.reduce((n, e) => n + quarter(e.maxHp) + quarter(e.bonus), 0)
+    const exploration = result.visits.reduce((n, amount) => n + quarter(amount), 0)
+    assert.equal(xp, combat + exploration)
+    assert.ok(xp > 0 && xp < xpForLevel(level))
+    assert.equal(firstLevelMs, null)
+    assert.equal(hero.level, level)
+  }
   assert.ok(sand > 0 && hero.skipCharges > 0)
   assert.ok(gap ? hero.gold === 0 : hero.gold > 0)
   for (const [type, count] of Object.entries(effects)) {

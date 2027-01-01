@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, Layers, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Footprints, Hand, Heart, House, LocateFixed, Map as MapIcon, Minus, Plus, Scan, Shield, Sword, Waypoints, X } from 'lucide-react'
 import './map-controls.css'
 import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
 import { useHeroStats } from '../../lib/heroDerived'
@@ -24,6 +24,8 @@ import { useActiveInterruption } from '../../hooks/activeInterruption'
 import { NOVA } from '../../lib/nova'
 import FarPlace from '../../nova/FarPlace'
 import { mapLink } from '../../nova/mapLink'
+import { tileScaling } from '../../modules/world/tileScaling'
+import TileCounter from './TileCounter'
 import MapViewport, { baseTileSize } from './MapViewport'
 import TileDeck from './TileDeck'
 import { cn } from '../../lib/utils'
@@ -283,6 +285,8 @@ export default function MapSection() {
 
   const inDungeon = useMapStore(s => !!s.dungeonRun)
   const biome = useMapStore(s => s.biome)
+  const guardianDefeated = useMapStore(s => s.guardianDefeated)
+  const scaling = tileScaling({ biome, guardianDefeated, tilesPlaced })
   const allQuests    = useQuestStore(s => s.quests)
   const questMarkers = useMemo<QuestMapMarker[]>(() => {
     const markers: QuestMapMarker[] = []
@@ -442,7 +446,7 @@ export default function MapSection() {
     <div ref={mapRef} className="ii-map" data-selecting={teleportSelecting}>
       <div className="ii-map-tools ii-map-heading">
         <h2><MapIcon size={19} />{t.map}</h2>
-        <span title={en ? 'Tiles placed' : 'Peças colocadas'}><Layers size={16} />{tilesPlaced}</span>
+        <TileCounter count={tilesPlaced} scaling={scaling} en={en} />
         <button onClick={goHome} aria-label={t.goHome} title={t.goHome}><House size={17} /></button>
         <button onClick={handleCameraModeToggle} title={cameraLabel} aria-label={cameraLabel} aria-pressed={isFollowActive}>
           {isFollowActive ? <LocateFixed size={18} /> : <Scan size={18} />}
@@ -490,6 +494,7 @@ export default function MapSection() {
         {/* Left: map viewport + tile info + deck */}
         <div className="flex-1 min-w-0 flex flex-col gap-2">
           <MapViewport
+            encounterTiles={scaling.effective}
             grid={grid}
             sightedCells={sightedCells}
             playerPos={playerPos}
@@ -546,7 +551,7 @@ export default function MapSection() {
                 tile={selectedTile}
                 sight={selectedSight}
                 heroLevel={heroLevel}
-                tilesPlaced={tilesPlaced}
+                tilesPlaced={scaling.effective}
                 isDestination={!!(destination?.x === selectedPos.x && destination?.y === selectedPos.y)}
                 canUseBlueTowerTeleport={teleportDestinationCount > 0 && playerIsOnBlueTower && selectedPos.x === playerPos.x && selectedPos.y === playerPos.y}
                 onGo={handleGoToSelected}
@@ -601,7 +606,7 @@ export default function MapSection() {
             playerPos={playerPos}
             visRadius={visRadius}
             heroLevel={heroLevel}
-            tilesPlaced={tilesPlaced}
+            tilesPlaced={scaling.effective}
             selectedPos={selectedPos}
             onSelect={handleEnemySelect}
           />

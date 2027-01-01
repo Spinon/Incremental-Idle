@@ -13,6 +13,7 @@ import { NOVA } from '../../lib/nova'
 import type { PartyExplorerMarker } from '../../types/party'
 
 interface Props {
+  encounterTiles: number
   grid: Record<string, PlacedTile>
   sightedCells: Record<string, TileContent>
   playerPos: { x: number; y: number }
@@ -59,7 +60,7 @@ export function baseTileSize(width: number) {
 }
 
 export default function MapViewport({
-  grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
+  encounterTiles, grid, sightedCells, playerPos, destination, selectedPos, teleportOriginKey, teleportDestinationKeys, vision, zoom, cameraPos, draggingId, draggedTile, selectedDeckId, questMarkers, partyMarkers, onDrop, onPlaceSelected, onTileClick, onCameraChange, onZoom, onZoomChange, onUserInteraction,
 }: Props) {
   const pins = questMarkers.filter(m => m.kind !== 'extermination_area')
   const objectives = new Set(pins.map(m => gridKey(m.x, m.y)))
@@ -364,6 +365,7 @@ export default function MapViewport({
         >
           {tile ? (
             <MapTileCell
+              encounterTiles={encounterTiles}
               tile={tile}
               isPlayer={gx === playerPos.x && gy === playerPos.y}
               isDestination={!!(destination?.x === gx && destination?.y === gy)}

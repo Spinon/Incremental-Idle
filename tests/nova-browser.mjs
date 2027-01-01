@@ -131,6 +131,21 @@ async function targetMark(page, mobile) {
 
 async function map(page, mobile) {
   await press(mobile, object(page, 'map'))
+  const counter = page.locator('.ii-tile-counter button')
+  const tip = page.locator('.ii-tile-tip')
+  const original = await page.evaluate(() => window.nova.world.getState().tilesPlaced)
+  await page.evaluate(() => window.nova.world.setState({ tilesPlaced: 350 }))
+  if (mobile) await counter.tap()
+  else await counter.hover()
+  await tip.waitFor()
+  assert.equal(await counter.textContent(), '350')
+  assert.equal(await counter.getAttribute('data-capped'), 'true')
+  assert.match(await tip.innerText(), /200\/200/)
+  assert.match(await tip.innerText(), /×2[,.]75/)
+  if (mobile) await counter.tap()
+  else await page.keyboard.press('Escape')
+  await tip.waitFor({ state: 'hidden' })
+  await page.evaluate(tilesPlaced => window.nova.world.setState({ tilesPlaced }), original)
   await page.evaluate(async () => {
     const { world } = window.nova
     const { generateTile } = await import('/src/modules/world/deck.ts')

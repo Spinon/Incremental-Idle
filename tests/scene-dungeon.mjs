@@ -4,7 +4,8 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { produce } from 'immer'
 import { initialRandomState, resumeRandom } from '../src/core/simulation.ts'
-import { hasBossRoute, makeDungeonRun, restoreDungeon, restoreDungeonCells } from '../src/modules/scene/dungeon.ts'
+import { SPELL_MAP } from '../src/data/spells.ts'
+import { pickBossSpells, hasBossRoute, makeDungeonRun, restoreDungeon, restoreDungeonCells } from '../src/modules/scene/dungeon.ts'
 
 const origin = { x: 5, y: -2 }
 const rewards = {
@@ -42,20 +43,20 @@ function generate(snapshot = externalMap(), rng = resumeRandom(initialRandomStat
   return makeDungeonRun(snapshot, snapshot.playerPos, 12, 15, rng.random)
 }
 
-test('seed 42 matches the original mapStore generator and next RNG state', () => {
+test('seed 42 locks the tier-one shuffle, layout and next RNG state', () => {
   const rng = resumeRandom(initialRandomState(42))
   const snapshot = externalMap()
   const { run, grid, sightedCells } = generate(snapshot, rng)
-  const bossSpellIds = ['umbra_manus', 'mortis_sagitta', 'ignis_vortex']
+  const bossSpellIds = ['fulgur_glacies', 'ignis_unda', 'ignis_sagitta']
   assert.deepEqual(run, {
     active: true, origin, originKey: '5,-2', snapshot, bossKey: '8,1', bossLevel: 17,
     bossMonsterType: 'giant_spider', bossSpellIds,
   })
-  assert.deepEqual(rng.snapshot(), [-1590465183, 363530139, -2053953703, 1360874874])
+  assert.deepEqual(rng.snapshot(), [-1780282795, -2031911642, -1697645331, -1946910695])
   assert.deepEqual(grid['1,1'], { ...tile(1, 1, 'NSEW'), id: 'dungeon_entrance' })
   assert.equal(Object.keys(grid).length, 1 + 44 + 10)
   const obstacles = Object.keys(grid).filter(key => grid[key].id.startsWith('dungeon_obstacle_'))
-  assert.deepEqual(obstacles, ['1,8', '3,4', '4,9', '4,6', '7,7', '5,2', '5,0', '6,7', '4,8', '9,6'])
+  assert.deepEqual(obstacles, ['8,9', '3,0', '4,8', '8,7', '5,9', '1,7', '7,6', '6,3', '1,4', '3,2'])
   for (const t of Object.values(grid)) {
     if (t.id === 'dungeon_entrance') continue
     assert.equal(t.content.type, 'dungeonObstacle')
@@ -159,4 +160,22 @@ test('legacy dungeon restores the original boss over a stray bounty without chan
   const fog = {}
   restoreDungeonCells(run, {}, fog)
   assert.deepEqual(fog, sightedCells)
+})
+
+test('new boss rotations draw only distinct damage spells at or below the journey tier', () => {
+  for (const tier of [1, 2]) {
+    const seen = new Set()
+    for (let seed = 1; seed <= 128; seed++) {
+      const draw = () => pickBossSpells(tier, resumeRandom(initialRandomState(seed)).random)
+      const ids = draw()
+      assert.deepEqual(draw(), ids)
+      assert.equal(new Set(ids).size, 3)
+      for (const id of ids) {
+        const spell = SPELL_MAP.get(id)
+        assert.equal(spell.effect.type, 'damage')
+        seen.add(spell.rarity)
+      }
+    }
+    assert.deepEqual([...seen].sort(), ['common', 'uncommon'].slice(0, tier))
+  }
 })

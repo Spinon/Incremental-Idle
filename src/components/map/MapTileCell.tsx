@@ -1,7 +1,9 @@
 import heroMarker from '../../assets/hero/batedora/map.webp'
 import type { PlacedTile } from '../../types/map'
+import { previewEnragedLevel, stableMonsterForTile } from '../../modules/world/encounters'
+import type { MonsterRarity } from '../../types/monster'
 import { estimateMonster } from '../../formulas/monsters'
-import { MONSTER_MAP, MONSTERS } from '../../data/monsters'
+import { MONSTER_MAP } from '../../data/monsters'
 import { useSettingsStore } from '../../store/settingsStore'
 import { TileIcon, TileLevel, TileTerrain } from './TileArt'
 import { cn } from '../../lib/utils'
@@ -9,6 +11,7 @@ import { cn } from '../../lib/utils'
 export type Visibility = 'clear' | 'penumbra' | 'fog'
 
 interface Props {
+  encounterTiles: number
   tile: PlacedTile
   isPlayer: boolean
   isDestination: boolean
@@ -39,13 +42,15 @@ const PLACES: Partial<Record<PlacedTile['content']['type'], [pt: string, en: str
   dungeonEvent: ['Evento da masmorra', 'Dungeon event'],
 }
 
-function buildTitle({ level, content, explored }: PlacedTile, en: boolean): string {
+function buildTitle(tile: PlacedTile, en: boolean, count: number): string {
+  const { level, content, explored } = tile
   const base = en ? `Level ${level} tile` : `Peça de nível ${level}`
-  const template = MONSTER_MAP.get(content.monsterType ?? '') ?? MONSTERS[0]
+  const template = MONSTER_MAP.get(content.monsterType ?? '') ?? stableMonsterForTile(tile)
   const enemy = (lvl: number) => `${(en ? template.nameEn : template.namePt) ?? template.name} ${en ? 'Lv.' : 'Nv.'}${lvl}`
   if (content.type === 'monster') {
-    const lvl = content.monsterLevel ?? level
-    const g = estimateMonster(template, lvl, 'normal')
+    const baseLevel = content.monsterLevel ?? level
+    const lvl = !explored && !content.bountyQuestId ? previewEnragedLevel(baseLevel, count) : baseLevel
+    const g = estimateMonster(template, lvl, (content.monsterRarity ?? 'normal') as MonsterRarity, count)
     return `${base}: ${enemy(lvl)}\nHP ${g.hp}  ATK ${g.atk}  DEF ${g.def}`
   }
   if (content.type === 'redTower') return `${base}: ${explored
@@ -59,7 +64,7 @@ function buildTitle({ level, content, explored }: PlacedTile, en: boolean): stri
 }
 
 export default function MapTileCell({
-  tile, isPlayer, isDestination, isSelected, teleportRole, towerLabel, visibility, dungeon, objective, ally, tileSize,
+  encounterTiles, tile, isPlayer, isDestination, isSelected, teleportRole, towerLabel, visibility, dungeon, objective, ally, tileSize,
 }: Props) {
   const en = useSettingsStore(s => s.lang === 'en')
   const content = visualContent(tile, isPlayer)
@@ -75,7 +80,7 @@ export default function MapTileCell({
 
   return (
     <div
-      title={coordinates ?? (visibility !== 'fog' ? buildTitle(tile, en) : undefined)}
+      title={coordinates ?? (visibility !== 'fog' ? buildTitle(tile, en, encounterTiles) : undefined)}
       data-teleport={teleportRole}
       data-visibility={visibility}
       className={cn(

@@ -1,8 +1,9 @@
 import { floorAbove, type Floor } from './floors.ts'
 import { DIRS, DIR_DELTA, gridKey, type Point } from './grid.ts'
 import { enqueueInterruption, type Interruption } from './interruptions.ts'
+import { WHITE_TOWER_TILES } from './tileScaling.ts'
 
-export const WHITE_TOWER_TILES = 200
+export { WHITE_TOWER_TILES }
 export const WHITE_TOWER_RANGE = 5
 
 type World = Pick<Floor, 'grid' | 'biome' | 'tilesPlaced' | 'sightedCells' | 'bountyTiles'> & {

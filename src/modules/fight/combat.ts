@@ -2,6 +2,7 @@ import type { MonsterRarity, MonsterTrait } from '../../types/monster.ts'
 import type { SpecialVictoryScript } from '../../types/map.ts'
 import type { ActiveStatus, ElementType } from '../../types/element.ts'
 import type { WeaponCombatProfile, WeaponType } from '../../types/weapon.ts'
+import { calcSpellDamage } from '../../formulas/spells.ts'
 import { SPELL_ICONS, SPELL_MAP } from '../../data/spells.ts'
 import { WEAPON_EFFECT_LABELS } from '../../formulas/weapons.ts'
 import {
@@ -18,6 +19,8 @@ import {
   STATUS_LABEL_PT,
   STATUS_LABEL_EN,
 } from '../../types/element.ts'
+
+const BOSS_FIZZLE_CHANCE = 0.15
 
 export type Speed = number
 export type Phase = 'empty' | 'idle' | 'attacking' | 'over'
@@ -393,6 +396,14 @@ export function applyHit(st: Fight, context: HitContext): 'miss' | 'contact' | u
       const bossSpell = bossSpellId ? SPELL_MAP.get(bossSpellId) : undefined
       if (bossSpell && st.enemy.bossSpellIds) {
         st.enemy.bossSpellIndex = ((st.enemy.bossSpellIndex ?? 0) + 1) % st.enemy.bossSpellIds.length
+        // Contact and Fury have already settled. Spend one combat draw per attempt.
+        if (random() < BOSS_FIZZLE_CHANCE) {
+          st.log.unshift({
+            attacker: st.enemy.name, defender: st.player.name, dmg: 0,
+            spell: { name: 'Falha', nameEn: 'Fizzle', icon: '×', effectType: 'fizzle', value: 0 },
+          })
+          return 'contact'
+        }
       }
       const el  = st.enemy.element ?? 'umbra'
       const mod = elementalModifier(
@@ -400,7 +411,7 @@ export function applyHit(st: Fight, context: HitContext): 'miss' | 'contact' | u
         st.player.resIgnea, st.player.resGlacial, st.player.resSombria, st.player.resVital,
       )
       const spellBase = bossSpell?.effect.type === 'damage'
-        ? (bossSpell.effect.base ?? 0) + (bossSpell.effect.scaling ?? 1) * st.enemy.magicDamage
+        ? calcSpellDamage(bossSpell, st.enemy, random)
         : st.enemy.magicDamage * 2.2
       const furyDmg = Math.max(1, Math.round(spellBase * mod))
       const pHp = Math.max(0, st.player.hp - furyDmg)

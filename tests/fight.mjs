@@ -7,7 +7,7 @@ import {
 import { advanceFight, newTimeline } from '../src/modules/fight/timeline.ts'
 import { initialRandomState, resumeRandom } from '../src/core/simulation.ts'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
-import { buildMonster } from '../src/formulas/monsters.ts'
+import { buildMonster, MONSTER_RARITY_BONUS } from '../src/formulas/monsters.ts'
 import { MONSTERS } from '../src/data/monsters.ts'
 import { SPELL_MAP } from '../src/data/spells.ts'
 
@@ -241,4 +241,71 @@ test('battle save accepts legacy fields and refuses malformed random state or co
   check({ phase: 'attacking', hitLanded: true, combatRng: initialRandomState(902) })
   for (const combatRng of [null, [0, 0, 0, 0], [1], [1, 2, 3, 4.1]]) assert.throws(() => check({ combatRng }))
   assert.throws(() => check({ hitLanded: 1 }))
+})
+
+test('a failed boss spell spends Fury and one draw, retains the hit and cannot reroll', () => {
+  const play = (roll, power = 19.6) => {
+    const st = fixture()
+    st.attacker = 'enemy'
+    Object.assign(st.enemy, { monsterVariant: 'boss', furyMax: 4, fury: 3,
+      bossSpellIds: ['ignis_sagitta', 'glacies_sagitta'], magicDamage: power,
+      critChance: 0, statusChance: 0, element: 'umbra' })
+    Object.assign(st.player, { resSombria: .22, weakTo: [] })
+    let draws = 0
+    const action = { ...hit, random: () => ++draws <= 2 ? .5 : roll }
+    assert.equal(applyHit(st, action), 'contact')
+    const done = structuredClone(st)
+    assert.equal(applyHit(st, action), undefined)
+    assert.deepEqual(st, done)
+    assert.equal(draws, power ? 3 : 2)
+    return st
+  }
+  const baseline = play(.14999, 0)
+  const failed = play(.14999)
+  assert.ok(baseline.player.hp < 500)
+  assert.equal(failed.player.hp, baseline.player.hp)
+  assert.equal(failed.log[0].spell.effectType, 'fizzle')
+  assert.equal(failed.log[0].dmg, 0)
+  assert.deepEqual(failed.log.slice(1), baseline.log)
+  assert.deepEqual(failed.heroStatuses, [])
+  const cast = play(.15)
+  const { base, scaling } = SPELL_MAP.get('ignis_sagitta').effect
+  assert.equal(cast.log[0].dmg, Math.round(Math.round(base + scaling * 19.6) * .78))
+  for (const state of [failed, cast]) {
+    assert.equal(state.enemy.fury, 0)
+    assert.equal(state.enemy.bossSpellIndex, 1)
+  }
+})
+
+test('boss power comes from actual INT with no attack floor or attribute redistribution', () => {
+  for (const template of MONSTERS) {
+    const create = (entry, boss) => buildMonster(entry, 14, 'rare', 200, resumeRandom(initialRandomState(13)).random, boss)
+    const ordinary = create(template, false)
+    const boss = create(template, true)
+    const intelligence = ordinary.resSombria / .008
+    assert.ok(Math.abs(boss.magicDamage - (3 + intelligence * 1.6)) < 1e-8)
+    assert.deepEqual({ ...boss, magicDamage: ordinary.magicDamage }, ordinary)
+  }
+})
+
+test('Guardian grows from the rare template before allocation and keeps the standard caps', () => {
+  const t = MONSTERS.find(m => m.id === 'white_guardian')
+  const rare = MONSTER_RARITY_BONUS.rare
+  assert.deepEqual(t.biomes, [])
+  for (const level of [4, 11, 17, 24, 26, 32, 35, 36, 43, 100]) {
+    const budget = t.basePoints + rare + t.pointsPerLevel * level
+    assert.equal(budget, Math.round(.75 * (7 + rare + 4 * level)))
+    for (const seed of [1, 7, 73, 256, 431]) {
+      const build = template => buildMonster(template, level, 'rare', 200, resumeRandom(initialRandomState(seed)).random, true)
+      // Same budget and stream on an ordinary dungeon boss with identical preferences.
+      const boss = build(t)
+      const other = build({ ...t, id: 'wolf', basePoints: budget - rare, pointsPerLevel: 0 })
+      assert.deepEqual({ ...other, monsterType: t.id }, boss)
+      assert.ok(boss.damageReduction <= .35)
+      for (const k of ['resIgnea', 'resGlacial', 'resSombria', 'resVital']) assert.ok(boss[k] <= .5)
+    }
+  }
+  const example = buildMonster(t, 36, 'rare', 200, resumeRandom(initialRandomState(256)).random, true)
+  assert.deepEqual([example.maxHp, example.atk, example.atkSpeed, example.magicDamage,
+    example.def, example.damageReduction, example.resIgnea], [670, 151, 5.06, 67, 32, .35, .5])
 })

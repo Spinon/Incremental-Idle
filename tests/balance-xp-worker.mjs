@@ -78,7 +78,9 @@ self.onmessage = event => {
         raw += amount
         // The reward uses the start-of-tick multiplier, not the buffs left after settlement.
         if (before === session.hero.level) {
-          const extra = bonus - startingBonus
+          // This study farms ordinary floor-one monsters at levels 60+. The
+          // quarter rate applies after buffs. Undo it only for identifying buffs.
+          const extra = bonus / 0.25 - startingBonus
           const withTonic = [0, 0.35, 0.5, 0.85].some(value => Math.abs(extra - value - tonicBonus) < 1e-6)
           if (withTonic) tonicGrants++
           if (Math.abs(extra - (withTonic ? tonicBonus : 0) - 0.85) < 1e-6) bothSpells++

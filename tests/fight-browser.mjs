@@ -280,3 +280,72 @@ export async function testFightTraits(page, url) {
   }
   console.log('PASS: desert traits play the same live, resumed from a save and offline')
 }
+
+export async function testTierRewards(page, url) {
+  await setup(page, url)
+  const results = await page.evaluate(() => {
+    const { hero, battle, map, grantVictoryRewards, getHeroDerived } = window.fight
+    return ['forest', 'desert'].flatMap(biome => ['normal', 'boss', 'blue'].map(kind => {
+      hero.setState({ level: 21, xp: 0, xpToNext: 100000 })
+      map.setState({ biome, tilesPlaced: 12, pendingXp: 12,
+        blueTowerBossPending: kind === 'blue' ? { '0,0': true } : {} })
+      battle.getState().startBattle({ level: 21, monsterType: 'wolf', monsterRarity: 'rare',
+        monsterVariant: kind === 'boss' ? 'boss' : null, encounterReward: { monsterLevel: 21, xp: 20, gold: 1 } })
+      const enemy = { ...battle.getState().enemy, maxHp: 100, hp: 0 }
+      battle.setState({ phase: 'over', winner: 'player', enemy })
+      const grant = () => grantVictoryRewards({ ...getHeroDerived(), xpBonus: 1.25 })
+      return [grant(), grant(), hero.getState().xp]
+    }))
+  })
+  // Round each award once, including the hero bonus. Only the visit scales on boss tiles.
+  for (const scale of [.81, 1.5]) {
+    for (const combat of [scale, 1, 1]) {
+      assert.deepEqual(results.shift(), [true, false, Math.round(125 * combat)
+        + Math.round(25 * combat) + Math.round(15 * scale)])
+    }
+  }
+  console.log('PASS: hero bonus, tier XP, separate visits, exempt boss rewards and one settlement')
+}
+
+export async function testBossWorker(page, url) {
+  await setup(page, url)
+  const result = await page.evaluate(async () => {
+    const { start, battle, flushLocalSave } = window.fight
+    const { initialRandomState } = await import('/src/core/simulation.ts')
+    const { createSession } = await import('/src/lib/session.ts')
+    const { captureSession } = await import('/src/lib/sessionSnapshot.ts')
+    start('boss')
+    battle.setState({ attacker: 'enemy', combatRng: initialRandomState(73), speed: 1,
+      enemy: { ...battle.getState().enemy, critChance: 0, statusChance: 0, atkSpeed: 1,
+        furyMax: 4, fury: 3, magicDamage: 9.4 } })
+    const session = structuredClone(captureSession())
+    const totalMs = 4000
+    const worker = new Worker('/src/lib/session.worker.ts?worker_file&type=module', { type: 'module' })
+    const simulation = createSession(false)
+    for (let ms = 0; ms < totalMs;) ms += simulation.advance()
+    const online = captureSession().battle
+    try {
+      const offline = await new Promise((resolve, reject) => {
+        worker.onerror = e => reject(Error(e.message))
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'ready') resolve(data.session.battle)
+          if (data.type === 'error') reject(Error(data.message))
+        }
+        worker.postMessage({ session, totalMs })
+      })
+      battle.setState({ speed: 0 })
+      await flushLocalSave()
+      return { online, offline }
+    } finally { worker.terminate() }
+  })
+  const inspect = ({ player, enemy, combatRng, turn, attacker, hitLanded, phase, log }) =>
+    ({ hp: player.hp, enemy, combatRng, turn, attacker, hitLanded, phase, log })
+  assert.equal(result.online.log.filter(entry => entry.spell?.effectType === 'fizzle').length, 1)
+  assert.equal(result.online.enemy.bossSpellIndex, 1)
+  assert.deepEqual(inspect(result.offline), inspect(result.online))
+  await page.reload()
+  await ready(page)
+  const resumed = await page.evaluate(async () => (await import('/src/lib/sessionSnapshot.ts')).captureSession().battle)
+  assert.deepEqual(JSON.parse(JSON.stringify(inspect(resumed))), JSON.parse(JSON.stringify(inspect(result.online))))
+  console.log('PASS: first boss cast fizzles once on seed 73, combat state matches Worker and reload')
+}

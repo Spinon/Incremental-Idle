@@ -13,18 +13,20 @@ const savedAt = Date.UTC(2026, 0, 1, 12)
 const heartbeatMs = 16
 const scenarios = ['simple', 'advanced']
 const durations = [1, 4, 8, 24]
-// Unbatched Worker reference before the live clock restarts. Full remeasured
-// after BAL-01 with 432000 fixed ticks; dungeon retains its original baseline.
+// Reproduce independently with II_QA_SEED=431 II_QA_FIXED=1 (432000 ticks).
+// WHITE-01 changes floor XP, encounter scaling and the dungeon spell shuffle.
+// Both paths must match the same exact totals and random stream checkpoints.
+const fixed = process.env.II_QA_FIXED === '1'
 const reference24h = {
   full: {
-    battles: 6558, level: 86, xp: 2507202, gold: 61262, sand: 102686.1504,
-    combat: [-1255873734, 1086999994, -1845958341, -1394718657],
-    world: [-888858296, 289269601, -1140427067, 2086912339],
+    battles: 6569, level: 85, xp: 1824258, gold: 55359, sand: 101439,
+    combat: [1916577799, -1536456629, -1351743685, 908656720],
+    world: [-1342525100, -948926050, -1549423301, 618066042],
   },
   dungeon: {
-    battles: 14818, level: 85, xp: 46, gold: 0, sand: 100656,
+    battles: 14818, level: 85, xp: 14, gold: 0, sand: 100656,
     combat: [1221005167, -1284851014, -1502750732, -1777609421],
-    world: [-256715381, 457951567, -353854141, -473910519],
+    world: [-153387545, -1206455654, -774391221, 1631177252],
   },
 }
 const [scenario, ...hours] = process.argv.slice(2)
@@ -45,6 +47,11 @@ const server = await createServer({
     name: 'offline-benchmark',
     enforce: 'pre',
     transform(source, id) {
+      if (fixed && id.replaceAll('\\', '/').endsWith('/src/lib/session.ts')) {
+        const batching = 'const group = offline && !checkNextTick'
+        assert.equal(source.split(batching).length, 2)
+        return source.replace(batching, 'const group = false')
+      }
       if (profileActions && id.split('?')[0].replaceAll('\\', '/').endsWith('/src/lib/session.worker.ts')
           && source.includes('self.onmessage')) {
         const start = 'const simulation = createSession('
@@ -218,7 +225,8 @@ try {
       assert.ok(result.progressMs >= duration, 'Missing accepted progression')
       if (h === 24 && seed === 431 && reference24h[name]) {
         assert.deepEqual({ battles: result.battles, ...result.outcome }, reference24h[name])
-        assert.ok(result.steps < 50000, 'Unexpected number of world steps')
+        if (fixed) assert.equal(result.steps, 432000)
+        else assert.ok(result.steps < 50000, 'Unexpected number of world steps')
       }
       if (name !== 'simple') assert.ok(result.battles > 0, 'Expected offline battles')
       if (name === 'full') {

@@ -414,7 +414,7 @@ export async function testWhiteTower(page, url) {
       title: 'Entrega', titleEn: 'Delivery', description: '', descriptionEn: '', rewards: { xp: 1, gold: 1 },
       objective: { type: 'delivery', targetX: 0, targetY: 0, reached: false } }
     hero.setState({ level: 10, attributes: { ...hero.getState().attributes, forca: 200, vitalidade: 200 } })
-    map.setState({ tilesPlaced: 200, playerPos: { x: 0, y: 0 },
+    map.setState({ tilesPlaced: 350, playerPos: { x: 0, y: 0 },
       grid: { '0,0': cell(0, 'empty'), '1,0': cell(1, 'whiteTower', false) } })
     return import('/src/store/questStore.ts').then(({ useQuestStore }) => {
       useQuestStore.setState({ quests: [quest] })
@@ -424,7 +424,7 @@ export async function testWhiteTower(page, url) {
     })
   })
   assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
-    guardianDefeated: false, tilesPlaced: 200 })
+    guardianDefeated: false, tilesPlaced: 350 })
   // React reveals the lazy room on a timer, and the clock is paused.
   await page.clock.runFor(400)
   // The tower is closed: neither the store nor the room can skip the guardian.
@@ -433,6 +433,7 @@ export async function testWhiteTower(page, url) {
   assert.equal(await page.evaluate(() => window.world.map.getState().travelFloor(10)), false)
 
   await button('Enfrentar').click()
+  assert.equal(await page.evaluate(() => window.world.battle.getState().nextTilesPlaced), 200)
   const fight = await page.evaluate(() => {
     const { battle, map, settle } = window.world
     const { enemy } = battle.getState()
@@ -450,12 +451,12 @@ export async function testWhiteTower(page, url) {
   })
   assert.deepEqual(fight, ['white_guardian', 13, 'boss', 'player'])
   assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: [],
-    guardianDefeated: true, tilesPlaced: 200 })
+    guardianDefeated: true, tilesPlaced: 350 })
   const forest = await page.evaluate(() => JSON.stringify(window.world.map.getState().grid))
 
   await button('Subir').click()
   const arrived = { biome: 'desert', scene: 'whiteTower', playerPos: { x: 0, y: -1 }, floors: ['forest'],
-    guardianDefeated: true, tilesPlaced: 200 }
+    guardianDefeated: true, tilesPlaced: 350 }
   assert.deepEqual(await read(), arrived)
   await page.evaluate(() => window.world.flushLocalSave())
   await page.reload()
@@ -465,6 +466,7 @@ export async function testWhiteTower(page, url) {
   await page.clock.runFor(400)
   // Leaving starts the desert at (0,0), the target of the forest quest.
   await button('Sair').click()
+  assert.equal(await page.evaluate(() => window.world.battle.getState().nextTilesPlaced), 350)
   const desert = await page.evaluate(async () => {
     const { map, battle } = window.world
     const { useQuestStore } = await import('/src/store/questStore.ts')
@@ -484,7 +486,7 @@ export async function testWhiteTower(page, url) {
   })
   await button('Descer').click()
   assert.deepEqual(await read(), { biome: 'forest', scene: 'whiteTower', playerPos: { x: 1, y: 0 }, floors: ['desert'],
-    guardianDefeated: true, tilesPlaced: 200 })
+    guardianDefeated: true, tilesPlaced: 350 })
   assert.equal(await page.evaluate(() => JSON.stringify(window.world.map.getState().grid)), forest)
   await button('Subir').click()
   assert.equal((await read()).biome, 'desert')
@@ -871,4 +873,45 @@ export async function testOfflineInterruption(page, url) {
   await dialog.waitFor({ state: 'detached' })
   assert.deepEqual(await queue(), [])
   console.log('PASS: events and camera wait for offline approval, discard rolls back, hidden time never dismisses')
+}
+
+export async function testTileScaling(page, url) {
+  await setup(page, url)
+  const rows = await page.evaluate(async () => {
+    const { map, battle, cell } = window.world
+    const { ensureCurrentTileEncounter } = await import('/src/lib/session.ts')
+    const { captureSession, loadSession } = await import('/src/lib/sessionSnapshot.ts')
+    const { default: Worker } = await import('/src/lib/session.worker.ts?worker')
+    const { initialRandomState } = await import('/src/core/simulation.ts')
+    const base = structuredClone(captureSession())
+    base.map.worldRng = initialRandomState(431)
+    base.battle.combatRng = initialRandomState(72)
+    const rows = []
+    for (const [tilesPlaced, guardianDefeated] of [[199, false], [200, false], [201, false], [350, false], [350, true]]) {
+      loadSession(structuredClone(base))
+      const old = { tilesPlaced, grid: { '0,0': cell(0, 'monster', false) }, interruptions: [] }
+      map.setState(map.persist.getOptions().merge(guardianDefeated ? { ...old, guardianDefeated } : old, map.getState()))
+      battle.getState().reset()
+      const session = structuredClone(captureSession())
+      ensureCurrentTileEncounter()
+      const worker = new Worker()
+      const offline = await new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => {
+          if (data.type === 'error') reject(new Error(data.message))
+          if (data.type === 'ready') resolve(data.session)
+        }
+        worker.onerror = reject
+        worker.postMessage({ session, totalMs: 200 })
+      }).finally(() => worker.terminate())
+      const read = ({ map, battle }) => [map.tilesPlaced, battle.nextTilesPlaced, battle.enemy.maxHp,
+        battle.enemy.level, battle.encounterReward, map.worldRng, battle.combatRng]
+      rows.push([read(captureSession()), read(offline)])
+    }
+    return rows
+  })
+  for (const [live, offline] of rows) assert.deepEqual(offline, live)
+  assert.deepEqual(rows.map(([live]) => live.slice(0, 2)), [[199,199], [200,200], [201,200], [350,200], [350,350]])
+  assert.deepEqual(rows[1][0].slice(1), rows[3][0].slice(1))
+  assert.ok(rows[3][0][4].gold < rows[4][0][4].gold)
+  console.log('PASS: active and offline encounters, old saves, tiles, enemy, reward and RNG', rows.map(([a]) => a.slice(0,5)))
 }

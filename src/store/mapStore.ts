@@ -16,6 +16,8 @@ import { advanceDeck, addSpellTiles, createJourney, generateTile, startingMarket
 import { autoTileLimit, restoreAutoGap, validAutoGap } from '../modules/world/exploration'
 import { changeFloor, floorAbove, initialTile, newFloor, type Floors } from '../modules/world/floors'
 import { enqueueInterruption, type Interruption } from '../modules/world/interruptions'
+import { runTier } from '../modules/world/tier'
+import { encounterTiles } from '../modules/world/tileScaling'
 import { revealWhiteTowers, WHITE_TOWER_TILES } from '../modules/world/whiteTower'
 import { getVisionRadius, revealFog } from '../modules/world/fog'
 import {
@@ -494,10 +496,11 @@ export const useMapStore = create<MapStore>()(
           const { x, y } = st.playerPos
           const baseLevel = Math.max(heroLevel, st.grid[gridKey(x, y)]?.level ?? 1)
           const level = baseLevel + GUARDIAN_LEVELS
+          const count = encounterTiles(st)
           enemy = withWorldRandom(st, random => ({
             level, baseLevel, type: 'white_guardian', rarity: 'rare', variant: 'boss', enraged: false,
-            tilesPlaced: st.tilesPlaced, bossSpellIds: pickBossSpells(level, random),
-            encounterReward: rollEncounterReward('blueTower', level, st.tilesPlaced, random),
+            tilesPlaced: count, bossSpellIds: pickBossSpells(runTier(st.biome), random),
+            encounterReward: rollEncounterReward('blueTower', level, count, random),
           }))
           // Settled with the Blue Tower bosses: escaping or dying clears it.
           st.blueTowerBossPending[gridKey(x, y)] = true

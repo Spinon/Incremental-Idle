@@ -16,6 +16,7 @@ import { useUIStore } from '../store/uiStore'
 import { getWeaponCombatProfile, WEAPON_MATERIAL_LABELS } from '../formulas/weapons'
 import { resumeRandom } from '../core/simulation'
 import { advanceCombatStage, applyHit, tickStatuses } from '../modules/fight/combat'
+import { regularXpBonus } from '../modules/world/tier'
 import { shouldAdvance, STEP_MS } from '../core/offlineTime'
 import { advanceFight, syncStage, type Timeline } from '../modules/fight/timeline'
 import { staminaRate } from '../modules/hero/resources'
@@ -348,7 +349,7 @@ export function createSession(offline: boolean, observe?: (event: SessionEvent) 
       } else {
         ensureCurrentTileEncounter()
         const xp = useMapStore.getState().drainXp()
-        if (xp > 0) hero.gainXp(xp, derived.xpBonus)
+        if (xp > 0) hero.gainXp(xp, regularXpBonus(useMapStore.getState().biome, useHeroStore.getState().level, derived.xpBonus))
         collectWeaponMaterials()
         if (settledAt !== null && useMapStore.getState().scene === 'map') {
           battles++

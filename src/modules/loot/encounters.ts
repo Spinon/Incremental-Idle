@@ -1,3 +1,4 @@
+import { tileMultiplier } from '../world/tileScaling.ts'
 import type { MonsterRarity } from '../../types/monster.ts'
 
 export interface EncounterReward {
@@ -19,7 +20,7 @@ export function createMonsterXpGrant(heroLevel: number, xpBonus: number, gainXp:
 // Roll at the original point of entry, but only the winning encounter can redeem it.
 export function rollEncounterReward(kind: 'monster' | 'blueTower', level: number, tilesPlaced: number,
   random = Math.random): EncounterReward {
-  const mult = 1 + Math.floor(tilesPlaced / 10) * 0.05
+  const mult = tileMultiplier(tilesPlaced)
   const roll = (base: number) => Math.round(base * mult * (0.8 + random() * 0.4))
   const tower = kind === 'blueTower'
   return {

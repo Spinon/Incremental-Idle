@@ -5,17 +5,14 @@ import type { PlacedTile, SpecialEncounter, TileContent } from '../../types/map'
 import { rollEncounterReward, type EncounterReward } from '../loot/encounters.ts'
 import { withWorldRandom, type WorldRandom } from './deck.ts'
 import { FOREST_RANDOM_MONSTERS, monstersForBiome } from '../../data/monsters.ts'
-
-function maxBonus(tilesPlaced: number) {
-  return Math.max(2, Math.ceil(tilesPlaced / 100 + 1))
-}
+import { encounterTiles, maxEnragedBonus, type TileProgress } from './tileScaling.ts'
 
 export function previewEnragedLevel(baseLevel: number, tilesPlaced: number) {
-  return baseLevel + Math.ceil(maxBonus(tilesPlaced) / 2)
+  return baseLevel + Math.ceil(maxEnragedBonus(tilesPlaced) / 2)
 }
 
 export function enragedLevelBonus(tilesPlaced: number, random: () => number) {
-  return 1 + Math.floor(random() * maxBonus(tilesPlaced))
+  return 1 + Math.floor(random() * maxEnragedBonus(tilesPlaced))
 }
 
 export function stableMonsterForTile(tile: PlacedTile) {
@@ -50,10 +47,9 @@ export interface TileEntryResult {
   questTileLevel: number | null
 }
 
-interface TileEntryState extends WorldRandom {
+interface TileEntryState extends WorldRandom, TileProgress {
   pendingNpcRecruit: PartyNpc | null
   pendingXp: number
-  tilesPlaced: number
   bountyTiles: Record<string, BountyTileEntry>
   blueTowerBossPending: Record<string, boolean>
   scene: MapScene
@@ -70,7 +66,7 @@ function enemyFromSpecialEncounter(st: TileEntryState, tile: PlacedTile, encount
     baseLevel,
     type: encounter.monsterType ?? tile.content.monsterType ?? stableMonsterForTile(tile).id,
     rarity: encounter.monsterRarity ?? (tile.content.monsterRarity ?? 'unique') as MonsterRarity,
-    tilesPlaced: st.tilesPlaced,
+    tilesPlaced: encounterTiles(st),
     enraged: false,
     variant: encounter.variant === 'normal' ? undefined : encounter.variant,
     bossSpellIds: encounter.bossSpellIds ? [...encounter.bossSpellIds] : undefined,
@@ -116,6 +112,7 @@ const SPECIAL_SPACE_HANDLERS: Partial<Record<TileContent['type'], SpecialSpaceHa
     const tileKey = `${tile.x},${tile.y}`
     const baseLevel = Math.max(1, tile.level)
     const enemyLevel = baseLevel + 5
+    const count = encounterTiles(st)
     st.blueTowerBossPending[tileKey] = true
 
     return {
@@ -123,9 +120,9 @@ const SPECIAL_SPACE_HANDLERS: Partial<Record<TileContent['type'], SpecialSpaceHa
         level: enemyLevel,
         baseLevel,
         type: 'demon',
-        encounterReward: withWorldRandom(st, random => rollEncounterReward('blueTower', enemyLevel, st.tilesPlaced, random)),
+        encounterReward: withWorldRandom(st, random => rollEncounterReward('blueTower', enemyLevel, count, random)),
         rarity: 'unique',
-        tilesPlaced: st.tilesPlaced,
+        tilesPlaced: count,
         enraged: true,
       },
       questTileLevel: null,
@@ -164,7 +161,7 @@ const SPECIAL_SPACE_HANDLERS: Partial<Record<TileContent['type'], SpecialSpaceHa
             baseLevel,
             type: tile.content.monsterType ?? stableMonsterForTile(tile).id,
             rarity: (tile.content.monsterRarity ?? 'uncommon') as MonsterRarity,
-            tilesPlaced: st.tilesPlaced,
+            tilesPlaced: encounterTiles(st),
             enraged: false,
             variant: 'predator',
             rescueNpc: tile.content.rescueNpc,
@@ -229,11 +226,12 @@ export function processTileEntry(st: TileEntryState, tile: PlacedTile): TileEntr
   const generatesBattle  = bounty || isMonster || tile.content.type === 'empty' || tile.content.type === 'treasure'
   if (!generatesBattle) return { enemy: null, questTileLevel }
 
+  const count = encounterTiles(st)
   const isFirstEncounter = isMonster && !tile.explored
   const fallbackMonster  = stableMonsterForTile(tile)
 
   const enemyLevel = isFirstEncounter
-    ? (bounty ? bounty.targetLevel : baseLevel + withWorldRandom(st, random => enragedLevelBonus(st.tilesPlaced, random)))
+    ? (bounty ? bounty.targetLevel : baseLevel + withWorldRandom(st, random => enragedLevelBonus(count, random)))
     : (bounty ? bounty.targetLevel : baseLevel)
 
   const tileEnemy: TileEnemyQueue = {
@@ -241,7 +239,7 @@ export function processTileEntry(st: TileEntryState, tile: PlacedTile): TileEntr
     baseLevel:   baseLevel,
     type:        isTreasure ? 'demon' : bounty ? bounty.monsterType : (tile.content.monsterType ?? fallbackMonster.id),
     rarity:      isTreasure ? 'normal' : bounty ? bounty.targetRarity as MonsterRarity : (tile.content.monsterRarity ?? 'normal') as MonsterRarity,
-    tilesPlaced: st.tilesPlaced,
+    tilesPlaced: count,
     enraged:     isFirstEncounter && !bounty,
     questId:     bounty?.questId,
     targetName:  bounty?.targetName,
@@ -256,7 +254,7 @@ export function processTileEntry(st: TileEntryState, tile: PlacedTile): TileEntr
   }
 
   if (isFirstEncounter) {
-    tileEnemy.encounterReward = withWorldRandom(st, random => rollEncounterReward('monster', enemyLevel, st.tilesPlaced, random))
+    tileEnemy.encounterReward = withWorldRandom(st, random => rollEncounterReward('monster', enemyLevel, count, random))
   }
 
   if (!tile.explored) {

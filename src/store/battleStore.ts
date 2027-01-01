@@ -223,7 +223,7 @@ export const useBattleStore = create<BattleStore>()(
         st.nextEnemyQuestNpc  = questNpc      ?? false
 
         st.player.hp    = st.player.maxHp
-        st.enemy        = buildMonster(template, level, resolvedRarity, resolvedTilesPlaced, rng.random)
+        st.enemy        = buildMonster(template, level, resolvedRarity, resolvedTilesPlaced, rng.random, monsterVariant === 'boss')
         st.combatRng = [...rng.snapshot()]
         st.enemy.enraged = isEnraged
         st.enemy.monsterVariant = monsterVariant ?? undefined
@@ -254,7 +254,6 @@ export const useBattleStore = create<BattleStore>()(
           st.enemy.hp = st.enemy.maxHp
           st.enemy.atk = Math.round(st.enemy.atk * 1.25)
           st.enemy.def = Math.round(st.enemy.def * 1.2)
-          st.enemy.magicDamage = Math.max(st.enemy.magicDamage, Math.round(st.enemy.atk * 0.85))
           st.enemy.furyMax = Math.max(3, st.enemy.furyMax - 2)
         }
         if (questId) {

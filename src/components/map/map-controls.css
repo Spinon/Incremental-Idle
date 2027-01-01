@@ -94,3 +94,27 @@
 }
 .ii-deck-piece { touch-action: none }
 .ii-deck-ghost { position: fixed; z-index: 70; pointer-events: none; opacity: .85; filter: drop-shadow(0 6px 0 #0006) }
+
+/* Keep the existing grid slot. The tooltip lives above the clipped map sheet. */
+.ii-map .ii-map-heading .ii-tile-counter button {
+  min-width: 40px; min-height: 30px; padding: 0 3px; gap: 4px; font: inherit;
+  border: 0; color: inherit; background: transparent; box-shadow: none; cursor: pointer;
+}
+.ii-map .ii-map-heading .ii-tile-counter button[data-capped=true] {
+  color: #ff9797; background: #4a111b; border-radius: 4px;
+}
+.ii-map .ii-map-heading .ii-tile-counter button:is(:focus-visible,:hover) { box-shadow: inset 0 0 0 2px currentColor }
+.ii-tile-tip {
+  position: fixed; z-index: 900; width: min(318px, 100vw - 16px); max-height: calc(100dvh - 16px);
+  overflow: auto; padding: 12px 14px; border: 1px solid #b99859; border-radius: 8px;
+  background: #1c1713; color: #fff3d7; box-shadow: 0 5px 20px #0008;
+  font: 500 14px/1.35 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+}
+.ii-tile-tip strong, .ii-tile-tip dl div { display: flex; justify-content: space-between; gap: 5px }
+.ii-tile-tip strong { font-size: 16px }
+.ii-tile-tip b, .ii-tile-tip dd { color: #ffda86; font-weight: 700 }
+.ii-tile-progress { margin-top: 2px; color: #a5e6c9; font-weight: 650 }
+.ii-tile-progress[data-capped=true] { color: #ff9797 }
+.ii-tile-tip dl { display: grid; gap: 4px; border-block: 1px solid #584936; padding: 8px 0; margin: 8px 0 }
+.ii-tile-tip dd { white-space: nowrap }
+.ii-tile-tip p { margin: 4px 0; color: #eadcc8 }

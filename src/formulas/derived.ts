@@ -31,6 +31,10 @@ const BASE = {
   xpBonus: 1,
 }
 
+export function magicPower(intelligence: number, gear = 0) {
+  return BASE.magicDamage + intelligence * 1.6 + gear
+}
+
 /**
  * Computes all derived stats from raw attributes, optional equipment bonuses,
  * and the hero's current level.
@@ -59,7 +63,7 @@ export function getDerivedStats(a: Attributes, equip?: EquipBonuses, level = 1):
     attackSpeed:   BASE.attackSpeed  + fa.agilidade * 0.1                + (eq?.atkSpeed    ?? 0),
     //  Dodge moved to Agilidade (speed/reflexes)
     dodgeChance: Math.min(0.5, fa.agilidade * 0.005),
-    magicDamage: BASE.magicDamage + fa.inteligencia * 1.6                + (eq?.magicDamage ?? 0),
+    magicDamage: magicPower(fa.inteligencia, eq?.magicDamage),
 
     // ── Advanced combat ──────────────────────────────────────────────────────
     //  Destreza: precision → critical hits + accuracy (negates target dodge)

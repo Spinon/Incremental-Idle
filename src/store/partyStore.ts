@@ -8,6 +8,8 @@ import { generateItem } from '../formulas/items'
 import { getHeroDerived } from '../lib/heroDerived'
 import { useHeroStore } from './heroStore'
 import { useInventoryStore } from './inventoryStore'
+import { regularXpBonus } from '../modules/world/tier'
+import { encounterTiles } from '../modules/world/tileScaling'
 import { useMapStore, gridKey } from './mapStore'
 import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
 import type { PartyFightLog, PartyMemberMode, PartyNpc, PartyRecruitOffer, PartySlot } from '../types/party'
@@ -107,7 +109,7 @@ export const usePartyStore = create<PartyStore>()(
         if (map.scene !== 'map' || !slots.some(slot => slot.mode === 'explore' && slot.memberId)) return
 
         const hero = useHeroStore.getState()
-        const context = { grid: map.grid, playerPos: map.playerPos, tilesPlaced: map.tilesPlaced, heroLevel: hero.level }
+        const context = { grid: map.grid, playerPos: map.playerPos, tilesPlaced: encounterTiles(map), heroLevel: hero.level }
         const rng = resumeRandom(partyRng)
         // Resolve the entire group at the same hero level before crediting any XP.
         const outcomes = knownNpcs.flatMap(npc => {
@@ -118,7 +120,8 @@ export const usePartyStore = create<PartyStore>()(
           return [{ npc, slot, position, fight, id }]
         })
         const logs: PartyFightLog[] = []
-        const xpBonus = outcomes.some(o => o.fight?.won) ? getHeroDerived().xpBonus : 0
+        const xpBonus = outcomes.some(o => o.fight?.won)
+          ? regularXpBonus(map.biome, hero.level, getHeroDerived().xpBonus) : 0
         const inventory = useInventoryStore.getState()
         for (const { npc, slot, position, fight, id } of outcomes) {
           if (!fight) continue

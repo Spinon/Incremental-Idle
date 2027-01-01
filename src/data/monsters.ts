@@ -175,8 +175,9 @@ export const MONSTERS: MonsterTemplate[] = [
     nameEn: 'Guardian',
     name: 'Guardião',
     emoji: '🗿',
-    basePoints: 7,
-    pointsPerLevel: 4,
+    // Always rare (+12). The new budget starts at 14 and grows by 3 per level.
+    basePoints: 2,
+    pointsPerLevel: 3,
     // Guards the way to the next floor, never found on the map
     biomes: [],
     preferences: { forca: 4, vitalidade: 5, agilidade: 2, destreza: 3, inteligencia: 3, sabedoria: 2 },

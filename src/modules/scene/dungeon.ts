@@ -3,6 +3,7 @@ import { ALL_SPELLS } from '../../data/spells.ts'
 import type { BountyTileEntry } from '../../formulas/quests.ts'
 import type { MarketOffer } from '../../types/item.ts'
 import type { Biome, Direction, PlacedTile, RedTowerVictoryRewards, TileContent, TileMarketOffer } from '../../types/map.ts'
+import { runTier } from '../world/tier.ts'
 import { shuffle } from '../world/deck.ts'
 import type { MapScene } from '../world/encounters.ts'
 import { findNextStep, gridKey, samePoint, type Point } from '../world/grid.ts'
@@ -75,11 +76,11 @@ export function restoreDungeonCells(run: DungeonRun, grid: MapSnapshot['grid'], 
   }
 }
 
-export function pickBossSpells(tileLevel: number, random: () => number): string[] {
-  const rarityCap = tileLevel >= 35 ? 4 : tileLevel >= 24 ? 3 : tileLevel >= 12 ? 2 : tileLevel >= 6 ? 1 : 0
-  const rank: Record<string, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, unique: 4 }
-  const pool = ALL_SPELLS.filter(spell => spell.effect.type === 'damage' && rank[spell.rarity] <= rarityCap)
-  const shuffled = shuffle(pool.length > 0 ? pool : ALL_SPELLS.filter(spell => spell.effect.type === 'damage'), random)
+const rank = { common: 1, uncommon: 2, rare: 3, epic: 4, unique: 5 }
+
+export function pickBossSpells(tier: number, random: () => number): string[] {
+  const pool = ALL_SPELLS.filter(spell => spell.effect.type === 'damage' && rank[spell.rarity] <= tier)
+  const shuffled = shuffle(pool, random)
   return shuffled.slice(0, 3).map(spell => spell.id)
 }
 
@@ -115,7 +116,7 @@ export function makeDungeonRun(
   const bossLevel = Math.max(1, heroLevel + 1 + Math.floor(random() * 3))
   const { biome } = snapshot.grid[gridKey(origin.x, origin.y)]
   const bossMonsterType = pickMonsterForBiome(biome, random).id
-  const bossSpellIds = pickBossSpells(tileLevel, random)
+  const bossSpellIds = pickBossSpells(runTier(biome), random)
 
   const grid: Record<string, PlacedTile> = {
     [gridKey(entrance.x, entrance.y)]: makeDungeonTile(biome, 'dungeon_entrance', entrance.x, entrance.y, Math.max(1, tileLevel), { type: 'empty' }, ['N', 'S', 'E', 'W']),

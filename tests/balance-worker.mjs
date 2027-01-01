@@ -10,6 +10,7 @@ import { getMaxDeck } from '../src/formulas/derived.ts'
 import { validPlacements } from '../src/modules/world/grid.ts'
 import { autoTileLimit } from '../src/modules/world/exploration.ts'
 
+const visits = []
 const route = { deaths: 0, markets: 0, rejected: 0, firstFullMs: null, firstLevelMs: null,
   opened: 0, placed: 0, lastPlacementMs: 0, redVisits: 0 }
 useHeroStore.subscribe((current, previous) => {
@@ -27,6 +28,7 @@ useInventoryStore.setState({
   },
 })
 useMapStore.subscribe((current, previous) => {
+  if (current.pendingXp > previous.pendingXp) visits.push(current.pendingXp - previous.pendingXp)
   if (current.scene === 'market' && previous.scene !== 'market') route.markets++
   if (current.scene === 'redTower' && previous.scene !== 'redTower') route.redVisits++
   if (current.tilesPlaced > previous.tilesPlaced) {
@@ -58,7 +60,7 @@ useBattleStore.subscribe((battle, previous) => {
     if (weaponEffect) effects[weaponEffect.type] = (effects[weaponEffect.type] ?? 0) + 1
   }
   const { level, maxHp, monsterType } = battle.enemy
-  rewards.push({ level, maxHp, monsterType })
+  rewards.push({ level, maxHp, monsterType, bonus: previous.encounterReward?.xp ?? 0 })
 })
 
 // Registered after session.worker's synchronous message handler (ready/error).
@@ -70,5 +72,5 @@ self.addEventListener('message', () => {
   const capped = map.deck.length >= getMaxDeck(getHeroDerived().vision)
   const blockedByLevel = limit !== undefined && capped && map.canAutoPlace()
     && validPlacements(map.grid, eligible).next().done
-  self.postMessage({ type: 'observed', effects, rewards, firstXp, capMs, route: { ...route, blockedByLevel } })
+  self.postMessage({ type: 'observed', visits, effects, rewards, firstXp, capMs, route: { ...route, blockedByLevel } })
 })
