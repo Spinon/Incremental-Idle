@@ -1,3 +1,4 @@
+import { canStoreSupply } from '../modules/loot/consumables'
 import { quotePurchase } from '../modules/loot/market'
 import { useHeroStore } from '../store/heroStore'
 import { MAX_CONSUMABLES, useInventoryStore } from '../store/inventoryStore'
@@ -20,7 +21,7 @@ export function buyMarketProduct(key: string, id: string) {
   if (!quote) return 'unavailable'
   const { product, price, boughtIds } = quote
   if (product.kind === 'equipment' && bag.inventory.length >= bag.maxSlots) return 'full'
-  if (product.kind === 'consumable' && bag.consumables.length >= MAX_CONSUMABLES) return 'full'
+  if (product.kind === 'consumable' && !canStoreSupply(bag.consumables, product.consumable, MAX_CONSUMABLES)) return 'full'
 
   if (!hero.spendGold(price)) return 'unavailable'
   if ('tiles' in offer) map.saveTileMarketOffer(key, { ...offer, boughtIds })

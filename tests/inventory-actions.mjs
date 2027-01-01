@@ -48,8 +48,8 @@ try {
           { ...gear, id: 'plate', name: 'Plate', nameEn: 'Plate', stats: { def: 30 } },
           { ...gear, id: 'spare', name: 'Spare', nameEn: 'Spare' },
         ],
-        consumables: [bomb, { ...bomb, id: 'mana', name: 'Mana', nameEn: 'Mana', effect: 'mana' }],
-        quickslots: ['bomb', 'gone', 'bomb', 'mana', 'extra'],
+        consumables: [bomb, { ...bomb, id: 'first', level: 4, magnitude: 10 }, { ...bomb, id: 'mana', name: 'Mana', nameEn: 'Mana', effect: 'mana' }],
+        quickslots: ['first', 'gone', 'bomb', 'mana', 'extra'],
         chests: [{ id: 'chest', rarity: 'common', level: 1, qty: 1 }],
       })
     }, lang)
@@ -77,7 +77,25 @@ try {
     await hit(button(/^Auto$/))
     await hit(button(/Assign to quickslot|Atribuir atalho/).first())
     await hit(page.locator('.mini-groups button').first())
-    await hit(page.locator('.mini-slots button').first())
+    const mini = page.locator('.mini-slots button').first()
+    assert.equal(await mini.locator('.ii-supply-count').innerText(), '2')
+    await hit(mini)
+    assert.equal(await mini.locator('.ii-supply-count').innerText(), '1')
+    assert(await mini.isDisabled(), 'cooldown still applies on the next dose')
+    assert.equal((await slots())[0], 'bomb')
+    await page.reload()
+    await nav('consumables')
+    assert.equal((await slots())[0], 'bomb')
+    await page.evaluate(async () => {
+      const bag = (await import('/src/store/inventoryStore.ts')).useInventoryStore.getState()
+      const next = bag.consumables[0]
+      if (next.qty !== 1 || next.magnitude !== 10 || 'level' in next) throw Error('lost legacy dose')
+      const { useSpellStore } = await import('/src/store/spellStore.ts')
+      useSpellStore.setState({ cooldowns: {} })
+    })
+    await hit(button(/Assign to quickslot|Atribuir atalho/).first())
+    if (!await mini.isVisible()) await hit(page.locator('.mini-groups button').first())
+    await hit(mini)
     await panel.getByText(/pick a slot|escolha um slot/).waitFor({ state: 'hidden' })
     await hit(button(/^(Quickslot|Atalho) 4:/))
     await page.reload()

@@ -6,7 +6,7 @@ import { useMapStore } from '../store/mapStore'
 import { usePartyStore } from '../store/partyStore'
 import { useQuestStore } from '../store/questStore'
 import { useSpellStore } from '../store/spellStore'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION } from '../core/saveSchema'
+import { SAVE_KEYS, entryVersion } from '../core/saveSchema'
 import { assertSaveEntry } from '../core/saveValidation'
 import { restoreCycle, validCycle } from '../modules/progression/cycle'
 
@@ -42,7 +42,8 @@ export function loadSession(data: SessionData) {
         throw new Error('Incomplete session: ' + key + '.' + name)
       }
     }
-    assertSaveEntry(SAVE_KEYS[key], JSON.stringify({ state, version: SAVE_SCHEMA_VERSION }), SAVE_SCHEMA_VERSION)
+    const version = entryVersion(SAVE_KEYS[key])
+    assertSaveEntry(SAVE_KEYS[key], JSON.stringify({ state, version }), version)
   }
   for (const key of keys) {
     const store: { setState(update: object): void } = stores[key]

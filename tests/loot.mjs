@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createMonsterXpGrant, rollEncounterReward, rollArcaneReward, towerReward } from '../src/modules/loot/encounters.ts'
-import { gainHeroXp } from '../src/modules/hero/resources.ts'
+import { doseAmount, scaledLine } from '../src/modules/loot/consumableScale.ts'
+import { normalizeSupplies, supplyRevision, upgradeSupplySlots } from '../src/modules/loot/consumables.ts'
+import { xpForLevel, gainHeroXp } from '../src/modules/hero/resources.ts'
 import { deliverGoods, describeGoods } from '../src/modules/loot/delivery.ts'
 import { isUpgrade, getTargetEquipKey, optimizeLoadout, sellPrice } from '../src/modules/loot/equipment.ts'
 import { quotePurchase, tileMarketPrice } from '../src/modules/loot/market.ts'
-import { generateMarketOffer, pickItemRarity } from '../src/formulas/items.ts'
+import { addSupply, canStoreSupply, freeShortcut, restackSupplies, takeSupply } from '../src/modules/loot/consumables.ts'
+import { generateConsumable, generateMarketOffer, pickItemRarity } from '../src/formulas/items.ts'
 import { chestBracket, chestOpenSeconds, rollChestLoot, stackChest } from '../src/formulas/chests.ts'
 import { pickWeaponMaterialDrop } from '../src/formulas/weapons.ts'
 import { assertSaveEntry } from '../src/core/saveValidation.ts'
@@ -119,4 +122,128 @@ test('markets use saved IDs, discounts and player progress, not caller prices', 
   const tile = { id: 'tile', price: 1, level: 1, connections: ['N', 'S'] }
   assert.equal(tileMarketPrice(tile), 755)
   assert.equal(quotePurchase({ tiles: [tile] }, 'tile', 755, 1).price, 755)
+})
+
+test('source level changes drop odds only, across every effect and rarity', () => {
+  let baseline
+  for (const level of [1, 12, 65, 300]) {
+    const seen = new Map()
+    for (let roll = 0; roll < 1000; roll++) {
+      for (let i = 0; i < 10; i++) {
+        const rolls = [roll / 1000, (i + 0.5) / 10, 0.25]
+        const c = generateConsumable(level, () => rolls.shift(), 'id')
+        assert(!('level' in c))
+        seen.set(c.rarity + c.effect, c)
+      }
+    }
+    assert.equal(seen.size, 40)
+    if (level === 1) baseline = seen
+    else assert.deepEqual(seen, baseline)
+  }
+})
+
+test('old and new supplies merge FIFO without losing potency, rarity, stats, price or shortcuts', () => {
+  const old = { ...generateConsumable(1, () => 0.99, 'old'), effect: 'statBuff', stat: 'atk', magnitude: 7, level: 40 }
+  const batch = { ...old, id: 'new', magnitude: 3, price: 50, durationTurns: 4, cooldownTurns: 6 }
+  const { stacks, aliases } = restackSupplies([old, batch, { ...batch, id: 'other' }, { ...old, id: 'last' },
+    { ...old, stat: 'def', id: 'def' }, { ...old, rarity: 'rare', id: 'rare' }])
+  assert.deepEqual(stacks.map(c => c.qty), [4, 1, 1])
+  assert.equal(aliases.get('other'), 'old')
+  assert(!JSON.stringify(stacks).includes('"level"'))
+  const saved = JSON.parse(JSON.stringify(stacks))
+  assert.deepEqual(restackSupplies(saved).stacks, saved)
+  assert(canStoreSupply(stacks, old, 3))
+  assert(!canStoreSupply(stacks, { ...old, effect: 'mana' }, 3))
+  let stack = stacks[0]
+  for (const expected of [old, batch, batch, old]) {
+    const { dose, next } = takeSupply(stack)
+    const { level, ...rest } = expected
+    assert.deepEqual(dose, { ...rest, id: 'old' })
+    stack = next
+  }
+  assert.equal(stack, null)
+  assert.equal(freeShortcut(['old', null, null], [{}, { enabled: true }, {}]), 2)
+  const many = []
+  for (let i = 0; i < 1000; i++) addSupply(many, batch)
+  assert.equal(many[0].qty, 1000)
+  assert.equal(many[0].reserve, undefined)
+})
+
+test('save accepts legacy units and rejects false totals and foreign batches', () => {
+  const check = (...consumables) => assertSaveEntry('incremental-idle-inventory', JSON.stringify({ state: { consumables }, version: 2 }), 2)
+  const c = generateConsumable(1, () => 0.5)
+  check({ ...c, level: 100 }, { ...c, qty: 2, reserve: [{ ...c, qty: 1 }] })
+  for (const qty of [-1, 0, 0.1, null, '1', Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => check({ ...c, qty }))
+  for (const batch of [{ ...c, qty: 2 }, { ...c, qty: 1, effect: 'mana' }, { ...c, qty: 1, reserve: [] }]) {
+    assert.throws(() => check({ ...c, qty: 2, reserve: [batch] }))
+  }
+})
+
+test('four hero-scaled rarities use the current full level cost and effective stats', () => {
+  const stats = { atk: 100, maxHp: 1000 }
+  const rows = new Map()
+  for (let roll = 0; roll < 1000; roll++) {
+    for (const effect of [3, 4, 6]) {
+      const draws = [roll / 1000, (effect + 0.5) / 10]
+      const c = generateConsumable(60, () => draws.shift(), 'new')
+      rows.set(c.effect + c.rarity, c)
+    }
+  }
+  const values = (effect, cost) => ['common', 'uncommon', 'rare', 'epic'].map(r =>
+    doseAmount(rows.get(effect + r), stats, cost))
+  assert.deepEqual(values('physicalDamage'), [150, 225, 325, 450])
+  assert.deepEqual(values('shield'), [150, 220, 320, 450])
+  assert.deepEqual(values('xp', xpForLevel(1)), [1, 2, 4, 8])
+  assert.deepEqual(values('xp', xpForLevel(60)), [671, 1343, 2686, 5371])
+  for (let level = 1; level <= 300; level++) {
+    const cost = xpForLevel(level)
+    const amounts = values('xp', cost)
+    assert.equal(new Set(amounts).size, 4)
+    assert.ok(amounts[3] / cost <= (level === 1 ? 0.08 : level < 5 ? 0.03 : 0.009))
+  }
+  assert.match(scaledLine(rows.get('xpcommon'), false, stats, 10000), /\+10 XP · 0,1%/)
+  assert.match(scaledLine(rows.get('physicalDamageepic'), true, stats, 10000), /450 physical damage/)
+  for (const item of rows.values()) {
+    const old = { ...item, basis: undefined, id: 'old', level: 10 }
+    const state = { consumables: [old, item, item], quickslots: ['new'] }
+    const normalized = normalizeSupplies(state.consumables, state.quickslots)
+    assert.equal(supplyRevision(state), supplyRevision(normalized))
+    assert.notEqual(supplyRevision(state), supplyRevision({ ...state, consumables: [old, old, old] }))
+    let [stack] = normalized.consumables
+    assert.equal(stack.qty, 3)
+    assert.equal(stack.reserve[0].qty, 2)
+    for (const basis of [undefined, item.basis, item.basis]) {
+      const { dose, next } = takeSupply(stack)
+      assert.equal(dose.basis, basis)
+      assert.equal(dose.magnitude, item.magnitude)
+      stack = next
+    }
+    assert.equal(stack, null)
+  }
+})
+
+test('malformed scaled doses are refused even in a reserve', () => {
+  const valid = { id: 'x', effect: 'xp', rarity: 'rare', magnitude: 0.004, basis: 'xpToNext', qty: 1 }
+  const check = c => assertSaveEntry('incremental-idle-inventory',
+    JSON.stringify({ version: 3, state: { consumables: [c] } }), 3)
+  check(valid)
+  for (const delta of [{ basis: 'atk' }, { basis: 'foo' }, { magnitude: 80 }, { magnitude: -1 }]) {
+    const bad = { ...valid, ...delta }
+    assert.throws(() => check(bad))
+    assert.throws(() => check({ ...valid, qty: 2, reserve: [bad] }))
+  }
+})
+
+test('old automation is bounded, never spends a different head and preserves the threshold', () => {
+  const c = { id: 'a', effect: 'mana', magnitude: 0.35, rarity: 'rare' }
+  const consumables = [c, { ...c, id: 'b', magnitude: 0.1 }]
+  const rule = { enabled: true, threshold: 0.25 }
+  const old = { consumables, consumableAutoSlots: [rule, rule], quickslots: ['a', 'b'] }
+  const normalized = upgradeSupplySlots(old)
+  assert.deepEqual(normalized.consumableAutoSlots, [{ ...rule, singleDose: true }, { ...rule, enabled: false }])
+  assert.deepEqual(upgradeSupplySlots(normalized), normalized)
+  const other = upgradeSupplySlots({ ...old, quickslots: ['b'] })
+  assert.ok(other.consumableAutoSlots.every(r => !r.enabled))
+  assert.equal(other.consumables[0].qty, 2)
+  assert.equal(rule.enabled, true)
 })

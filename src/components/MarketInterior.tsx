@@ -1,3 +1,4 @@
+import { scaledLine } from '../modules/loot/consumableScale'
 import { Coins, FlaskConical, Store } from 'lucide-react'
 import art from '../assets/interiors/market.webp'
 import { InteriorScene, rarityLabel } from './InteriorScene'
@@ -162,6 +163,7 @@ export default function MarketInterior() {
   const savedOffer    = useMapStore(s => s.marketOffers[marketKey])
 
   // Carisma-based market discount: prices divided by goldEfficiency
+  const xpToNext = useHeroStore(s => s.xpToNext)
   const { derived } = useHeroStats()
 
   // Use the saved offer for this tile, or generate one on first visit.
@@ -202,8 +204,8 @@ export default function MarketInterior() {
         <h3>{isEn ? 'Consumables' : 'Consumíveis'}</h3>
         {offer.consumables.map(c =>
           <Offer key={c.id} title={isEn ? c.nameEn : c.name} icon={<FlaskConical fill="currentColor" fillOpacity={.3} />} rarity={c.rarity} {...purchase(c)}>
-            <strong>{rarityLabel(c.rarity, isEn)} · {level} {c.level}</strong>
-            <p>{consumableDesc(c, isEn)}</p>
+            <strong>{rarityLabel(c.rarity, isEn)}</strong>
+            <p>{scaledLine(c, isEn, derived, xpToNext) ?? consumableDesc(c, isEn)}</p>
             {failId === c.id && <b className="ii-error" role="alert">
               {isEn ? 'Consumable bag full!' : 'Bolsa de consumíveis cheia!'}
             </b>}

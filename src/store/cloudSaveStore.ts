@@ -1,3 +1,4 @@
+import { supplyRevision } from '../modules/loot/consumables'
 import { bindCriticalSave } from '../lib/cloudAutosave'
 import { STARTER_NPCS, starterSlots } from '../modules/party/roster'
 import type { PartyNpc, PartyRecruitOffer, PartySlot } from '../types/party'
@@ -31,7 +32,7 @@ import {
   OFFLINE_SYNC_PENDING_KEY,
   saveStorage,
   SAVE_KEYS,
-  SAVE_SCHEMA_VERSION,
+  SNAPSHOT_VERSION,
   applyLocalSaveSnapshot,
   assertValidSnapshot,
   blockSave,
@@ -300,6 +301,7 @@ function isFreshLocalSave(local: LocalSaveSnapshot): boolean {
     && s.tilesPlaced === 0
     && !s.hasCycleProgress
     && s.inventoryCount === 0
+    && !supplyRevision(readPersistedState(local, 'inventory'))
     && s.earnedWordCount === 0
     && !spells.progression && !spells.wordSand && !spells.wordBitCredits
     && !Object.keys(spells.wordBits ?? {}).length
@@ -329,7 +331,10 @@ function progressRevision(snapshot: LocalSaveSnapshot): string {
   if (quests?.length) base += ':quests:' + JSON.stringify(quests.map(q => [
     q.id, q.status, q.status === 'active' ? q.objective : null,
   ]))
-  const chestRng = readPersistedState(snapshot, 'inventory').chestRng
+  const inventory = readPersistedState(snapshot, 'inventory')
+  const supplies = supplyRevision(inventory)
+  if (supplies) base += ':supplies:' + supplies
+  const chestRng = inventory.chestRng
   if (chestRng) base += ':chest:' + JSON.stringify(chestRng)
   if (!battle.combatRng) return base
   return base + ':fight:' + JSON.stringify([battle.combatRng, battle.phase, battle.hitLanded,
@@ -371,10 +376,13 @@ function assertValidRemote(row: CloudSaveRow) {
   if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
     throw new SaveValidationError('invalid')
   }
-  if (version !== undefined && version > SAVE_SCHEMA_VERSION) {
+  if (version !== undefined && version > SNAPSHOT_VERSION) {
     throw new SaveValidationError('future')
   }
   assertValidSnapshot(row?.save_data)
+  if ((version === SNAPSHOT_VERSION) !== (row.save_data.schemaVersion === SNAPSHOT_VERSION)) {
+    throw new SaveValidationError('invalid')
+  }
 }
 
 function validatedRemote(row: CloudSaveRow): CloudSaveRow {
@@ -427,9 +435,11 @@ async function upsertSnapshot(
   if (!supabase) throw new Error('Supabase is not configured.')
   if (isSaveBlocked()) throw new Error('Save recovery required.')
 
+  assertValidSnapshot(snapshot)
+  if (snapshot.schemaVersion !== SNAPSHOT_VERSION) throw new SaveValidationError('invalid')
   const payload = {
     save_data: snapshot,
-    save_schema_version: SAVE_SCHEMA_VERSION,
+    save_schema_version: SNAPSHOT_VERSION,
     game_version: snapshot.appVersion,
     local_save_id: snapshot.localSaveId,
     local_updated_at: snapshot.capturedAt,

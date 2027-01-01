@@ -60,6 +60,8 @@ export default function BattleAutoSettings({ items, spells, autoSlots, isEn, ite
           <Sparkles size={17} />{isEn ? 'Spells' : 'Magias'}
         </button>
       </div>
+      {!showSpells && <p>{isEn ? 'Auto repeats until the stack runs out. Inherited shortcuts use one dose. Turn Auto off and on to repeat.'
+        : 'O automático repete até acabar a pilha. Atalhos herdados usam uma dose. Desligue e religue para repetir.'}</p>}
       <div className="ii-auto-list" key={String(showSpells)}>
         {showSpells ? spells.map(({ spell, costs }, i) => {
           const cfg = autoSlots[i] ?? { enabled: false, hpThreshold: 0.7 }
@@ -86,8 +88,8 @@ export default function BattleAutoSettings({ items, spells, autoSlots, isEn, ite
             : start ? (isEn ? 'Battle start' : 'Início da batalha')
             : item ? (isEn ? 'Manual only' : 'Somente manual') : undefined
           return (
-            <AutoRow key={i} index={i} name={item ? (isEn ? item.nameEn : item.name) : empty}
-              icon={item && <ItemGlyph item={item} />} detail={detail} enabled={eligible && cfg.enabled}
+            <AutoRow key={i} index={i} name={item ? `${isEn ? item.nameEn : item.name} ×${item.qty ?? 1}` : empty}
+              icon={item && <ItemGlyph item={item} />} detail={cfg.singleDose ? `${detail} · 1×` : detail} enabled={eligible && cfg.enabled}
               toggle={eligible ? () => setItem(i, { ...cfg, enabled: !cfg.enabled }) : undefined}
               threshold={cfg.threshold} change={threshold => setItem(i, { ...cfg, threshold })}
               options={[25, 35, 50, 70]}

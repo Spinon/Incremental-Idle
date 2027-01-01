@@ -40,14 +40,12 @@ function stackBonuses({ hero, party, inventory, spells }, profile) {
   })
   const seed = spells.progression.seed
   spells.progression = saveCursor(resumeProgress(hero, { ...spells, progression: null }, () => seed).checkpoint, seed)
-  inventory.quickslots.forEach((_, i) => {
-    const rolls = [0.08, 0.55, 0.99]
-    const tonic = generateConsumable(level, () => rolls.shift(), 'tonic-' + i)
-    if (tonic.stat !== 'xpBonus' || tonic.rarity !== 'epic') throw Error('Unexpected tonic')
-    inventory.consumables.push(tonic)
-    inventory.quickslots[i] = tonic.id
-    inventory.consumableAutoSlots[i].enabled = true
-  })
+  const rolls = [0.08, 0.55, 0.99]
+  const tonic = generateConsumable(level, () => rolls.shift(), 'tonic-xp')
+  if (tonic.stat !== 'xpBonus' || tonic.rarity !== 'epic') throw Error('Unexpected tonic')
+  inventory.consumables.push({ ...tonic, qty: inventory.quickslots.length })
+  inventory.quickslots[0] = tonic.id
+  inventory.consumableAutoSlots[0].enabled = true
 }
 
 self.onmessage = event => {
@@ -109,7 +107,7 @@ self.onmessage = event => {
     }
     const { level, xp, xpToNext } = useHeroStore.getState()
     const elapsed = useSpellStore.getState().progression.nowMs
-    const tonics = useInventoryStore.getState().consumables.filter(c => c.id.startsWith('tonic-')).length
+    const tonics = useInventoryStore.getState().consumables.filter(c => c.id.startsWith('tonic-')).reduce((sum, c) => sum + (c.qty ?? 1), 0)
     const { combatRng, speed } = useBattleStore.getState()
     const { cooldowns, activeBuffs } = useSpellStore.getState()
     self.postMessage({ type: 'study', result: { level, xp, xpToNext, elapsed, raw, credited,

@@ -1,3 +1,5 @@
+import { doseAmount } from '../modules/loot/consumableScale'
+import { MAX_SKIP_CHARGES } from '../modules/hero/skipCharges'
 import { getHeroDerived } from './heroDerived'
 import { useBattleStore } from '../store/battleStore'
 import { useHeroStore } from '../store/heroStore'
@@ -32,6 +34,13 @@ export function getConsumableCooldown(effect: Consumable['effect']): number {
   return useSpellStore.getState().cooldowns[consumableCooldownKey(effect)] ?? 0
 }
 
+export function useFullResources({ maxMana, maxStamina }: { maxMana: number; maxStamina: number }) {
+  const mana = useHeroStore(s => s.mana >= maxMana)
+  const stamina = useHeroStore(s => s.stamina >= maxStamina)
+  const skip = useHeroStore(s => s.skipCharges >= MAX_SKIP_CHARGES)
+  return (effect: Consumable['effect']) => effect === 'mana' ? mana : effect === 'stamina' ? stamina : effect === 'skip' && skip
+}
+
 export function useConsumableById(id: string): ConsumableUseResult {
   const inventory = useInventoryStore.getState()
   const consumable = inventory.consumables.find(c => c.id === id)
@@ -54,6 +63,11 @@ export function useConsumableById(id: string): ConsumableUseResult {
   if ((consumable.cooldownTurns ?? 0) > 0 && getConsumableCooldown(consumable.effect) > 0) {
     return 'blocked'
   }
+
+  const hero = useHeroStore.getState()
+  if ((consumable.effect === 'mana' && hero.mana >= getHeroDerived().maxMana) ||
+      (consumable.effect === 'stamina' && hero.stamina >= getHeroDerived().maxStamina) ||
+      (consumable.effect === 'skip' && hero.skipCharges >= MAX_SKIP_CHARGES)) return 'blocked'
 
   const removed = inventory.removeConsumable(id)
   if (!removed) return 'blocked'
@@ -105,7 +119,8 @@ export function applyConsumableEffect(consumable: Consumable): void {
       logConsumableInBattle(consumable, 'utility')
       break
     case 'xp':
-      hero.gainXp(Math.round(consumable.magnitude))
+      // New tomes already scale with progression. Legacy tomes retain XP bonuses.
+      hero.gainXp(Math.round(doseAmount(consumable, derived, hero.xpToNext)), consumable.basis ? 1 : undefined)
       logConsumableInBattle(consumable, 'utility')
       break
     case 'resetAttrs':
@@ -113,10 +128,10 @@ export function applyConsumableEffect(consumable: Consumable): void {
       logConsumableInBattle(consumable, 'utility')
       break
     case 'shield':
-      useBattleStore.getState().addHeroShield(consumable.magnitude, consumableLogLabel(consumable))
+      useBattleStore.getState().addHeroShield(doseAmount(consumable, derived, hero.xpToNext), consumableLogLabel(consumable))
       break
     case 'physicalDamage':
-      useBattleStore.getState().applyConsumablePhysicalDamage(consumable.magnitude, consumableLogLabel(consumable))
+      useBattleStore.getState().applyConsumablePhysicalDamage(doseAmount(consumable, derived, hero.xpToNext), consumableLogLabel(consumable))
       break
     case 'enemyDebuff':
       useBattleStore.getState().applyConsumableEnemyDebuff(

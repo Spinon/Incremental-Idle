@@ -48,16 +48,17 @@ export default function BattleShortcuts({ items, spells, autoSlots, mana, isEn, 
       <div className="ii-slots">
         <div className="ii-items" role="group" aria-label={itemLabel}>
           <span className="ii-group-label"><FlaskConical size={16} />{itemLabel}</span>
-          {items.map(({ item, itemCd, itemAuto, activate }, slot) => {
+          {items.map(({ item, itemCd, itemFull, itemAuto, activate }, slot) => {
             const place = onItemSlot?.(slot)
             const label = place ? place.label : item
-              ? `[${slot + 1}] ${isEn ? item.nameEn : item.name}${item.cooldownTurns ? cooldownLabel(item.cooldownTurns, itemCd) : ''}`
+              ? `[${slot + 1}] ${isEn ? item.nameEn : item.name} ×${item.qty ?? 1}${itemFull ? (isEn ? " · Full" : " · Cheio") : ""}${item.cooldownTurns ? cooldownLabel(item.cooldownTurns, itemCd) : ''}`
               : (isEn ? `Quickslot ${slot + 1} (empty)` : `Atalho ${slot + 1} (vazio)`)
             return (
-              <button key={slot} type="button" onClick={place ? place.activate : activate} disabled={!place && (!item || itemCd > 0)}
+              <button key={slot} type="button" onClick={place ? place.activate : activate} disabled={!place && (!item || itemFull || itemCd > 0)}
                 data-rarity={item?.rarity} title={label} aria-label={label + (itemAuto ? ' · Auto' : '')}>
                 {item ? <span className="ii-glyph"><ItemGlyph item={item} /></span> : <FlaskConical size={19} />}
                 {itemCd > 0 && <Cooldown turns={itemCd} total={item?.cooldownTurns ?? 1} />}
+                {item && <span className="ii-supply-count" aria-hidden="true">{(item.qty ?? 1) > 999 ? '999+' : item.qty ?? 1}</span>}
                 {itemAuto && <b>A</b>}
               </button>
             )

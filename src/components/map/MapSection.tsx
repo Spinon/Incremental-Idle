@@ -405,6 +405,17 @@ export default function MapSection() {
     ? (en ? 'Following the player' : 'Seguindo o jogador')
     : (en ? 'Free camera' : 'Câmera livre')
 
+  const markPrompt = pendingNormalizeId && (
+    <>
+      <p role="status" className="flex-1">
+        {en ? 'Choose a map or deck tile' : 'Escolha uma peça do mapa ou do deck'}
+      </p>
+      <button type="button" onClick={() => setPendingNormalizeId(null)} className="px-2">
+        {en ? 'Cancel' : 'Cancelar'}
+      </button>
+    </>
+  )
+
   function adjustZoom(direction: number) {
     handleManualMapInput()
     setZoom(z => clampZoom(z + direction * ZOOM_STEP))
@@ -429,7 +440,8 @@ export default function MapSection() {
         </div>
       </div>
       <div className="ii-map-tools ii-map-explore">
-        {NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
+        {/* Keep the target prompt out of the map and enemy overlays. */}
+        {NOVA && markPrompt ? markPrompt : NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
           {(['manual', 'move', 'full'] as const).map(id => {
             const { icon: Icon, label } = modes[id]
             return <button key={id} type="button" aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
@@ -438,7 +450,7 @@ export default function MapSection() {
           title={`${en ? 'Switch to' : 'Mudar para'} ${modes[mode.next].label}`}>
           <mode.icon size={16} />{mode.label}
         </button>}
-        {autoExplore !== 'manual' && (
+        {!(NOVA && markPrompt) && autoExplore !== 'manual' && (
           <label className="ii-map-risk" data-risk={autoGap !== 0}>
             {en ? 'Tile limit' : 'Limite da peça'}
             <input
@@ -537,19 +549,7 @@ export default function MapSection() {
             </div>
           )}
 
-          {pendingNormalizeId && (
-            <div className="rounded-xl border border-amber-400/40 bg-amber-950/10 dark:bg-amber-950/25 p-3 flex items-center gap-3">
-              <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">
-                {lang === 'en' ? 'Waiting for tile to normalize.' : 'Aguardando tile a ser normalizado.'}
-              </p>
-              <button
-                onClick={() => setPendingNormalizeId(null)}
-                className="ml-auto rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider border border-slate-300/60 dark:border-slate-600 text-slate-500 hover:bg-slate-500/10 transition-colors"
-              >
-                {lang === 'en' ? 'Cancel' : 'Cancelar'}
-              </button>
-            </div>
-          )}
+          {!NOVA && markPrompt && <div className="ii-map-tools">{markPrompt}</div>}
 
           {draggingId && <DragGhost tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
             onEdge={(dx, dy) => setCameraPos(at => ({ x: at.x + dx / (52 * zoom), y: at.y + dy / (52 * zoom) }))} />}

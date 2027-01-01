@@ -14,7 +14,7 @@ import { testAchievements } from './achievements-browser.mjs'
 import { testAutoGap, testBiome, testGuardianEscape, testGuardianTrial, testTowerInterruption, testAutoTowerInterruption, testOfflineInterruption, testWhiteTower, testWorldEscape, testWorldOrigin, testStartingMarket, testWorldPlacement } from './world-browser.mjs'
 import { testFightSpells } from './fight-spells.mjs'
 import { testFightClock, testFightReplay, testFightTraits, testFightRescue, testFightSkip } from './fight-browser.mjs'
-import { testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
+import { testScaledDoses, testConsumableStacks, testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
 import { testAchievementConflict, testAchievementUpgrade, testCycleConflict, testPartyConflict, testFightConflict, testProgressionConflict, testProgressionSave, testWorldConflict } from './progression-save.mjs'
 import { testRecovery } from './recovery.mjs'
 import { testCloudUploads } from './cloud-uploads.mjs'
@@ -56,7 +56,7 @@ try {
   const tests = [testLegacyRestore, testSandbox, testSandboxManagement, testProgressionWorker, testRecovery, testCloudUploads, testTabOwnership,
     testSessionFailures, testDungeonRestore, testInvalidRemote, testSaveRecovery, testOfflinePreview, testLegacyImport,
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,
-    testVictory, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testFullLoot, testFightSpells,
+    testVictory, testLootLegacy, testLootOffline, testMarket, testScaledDoses, testConsumableStacks, testTilePurchase, testFullLoot, testFightSpells,
     testFightClock, testFightSkip, testFightReplay, testFightTraits, testFightRescue, testFightConflict,
     testWorldEscape, testWorldOrigin, testStartingMarket, testWorldPlacement, testAutoGap, testBiome, testTowerInterruption, testAutoTowerInterruption, testOfflineInterruption, testWhiteTower, testGuardianEscape, testGuardianTrial, testWorldConflict, testCycleConflict,
     testAchievementConflict, testAchievementUpgrade, testAchievements,

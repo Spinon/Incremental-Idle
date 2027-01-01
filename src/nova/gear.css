@@ -121,6 +121,14 @@ button.ne-slot:hover { filter: brightness(1.14) }
 .ne-last .ng-sand { width: 24px; height: 24px }
 .ne-last [data-lost=true] { opacity: .75 }
 
+.ne-overview { display: flex; align-items: center; gap: 10px }
+.ne-overview .ng-count { flex: 1; margin: 0 }
+.ne-filter { display: none }
+@container party-view (max-width: 680px) {
+  .ne-filter { display: block }
+  .ne-find[data-open=false] { display: none }
+}
+
 /* ---------- Narrow table ---------- */
 @container party-view (max-width: 480px) {
   .ne .ng-tabs { gap: 0 }
@@ -133,8 +141,16 @@ button.ne-slot:hover { filter: brightness(1.14) }
   .ne-body .ne-slot { width: 100%; height: auto; aspect-ratio: 1 }
   /* The button stays in reach under a long comparison. */
   .ne-detail > .ne-actions { position: sticky; bottom: -14px; padding: 6px 0; background: var(--ii-bg) }
-  .ne-supply > .ng-stack:has(:nth-child(2)) { grid-column: 2; grid-auto-flow: column; justify-self: start }
-  .ne-supply > .ng-stack .ng-button { min-width: 104px }
+  .ne:has(.ne-overview) { gap: 6px }
+  .ne:has(.ne-overview) > header:not(:has(button)) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .ne-overview, .ne-overview .ng-count { gap: 6px }
+  .ne-overview .ng-button { padding-inline: 8px; font-size: 18px }
+  .ne-overview .ng-count { font-size: 18px }
+  .ne-supply { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding-block: 6px }
+  .ne-supply h3 { font-size: 21px; overflow-wrap: anywhere }
+  .ne-supply > span .nv-item { --t: 1.5 }
+  .ne-supply > .ng-stack:has(:nth-child(2)) { grid-column: 3; grid-auto-flow: row; gap: 4px }
+  .ne-supply > .ng-stack .ng-button { width: 86px; min-width: 0; padding-inline: 4px; font-size: 18px }
 }
 @container party-view (max-width: 350px) {
   .ne .ng-tabs button { padding: 0 2px; font-size: 18px }
@@ -143,3 +159,5 @@ button.ne-slot:hover { filter: brightness(1.14) }
 }
 @media (max-height: 550px) { .ne .ne-actions { bottom: -2px } }
 @media (prefers-reduced-motion: reduce) { .ne-dot, .ne-slot { animation: none !important } }
+
+.ne-supply .ne-quantity { color: var(--nv-sun); white-space: nowrap; font-variant-numeric: tabular-nums }

@@ -10,6 +10,7 @@ const file = path => readFileSync(new URL(path, import.meta.url), 'utf8')
 const authorization = file('../../supabase/migrations/20261220121003_sandbox_slot_authorization.sql')
 const clock = file('../../supabase/migrations/20261220121501_cloud_session_clock.sql')
 const operations = file('../../supabase/migrations/20261220143230_sandbox_operations.sql')
+const inventory = file('../../supabase/migrations/20261231050000_inventory_stacks.sql')
 const ids = [1, 2, 3].map(n => '00000000-0000-0000-0000-00000000000' + n)
 const containers = new Set()
 
@@ -229,6 +230,7 @@ try {
   sql(source, operations.replace(/commit;\s*$/i, 'rollback;'), 'postgres')
   compare(source, migrated, 'ADM-05 rollback before commit')
   sql(source, operations, 'postgres')
+  sql(source, inventory, 'postgres')
   assert.equal(sql(source, "select (to_jsonb(t)-'sandbox_generation')::text from public.cloud_saves t order by user_id, slot_key"), before.saves)
   assert.equal(sql(source, 'select count(sandbox_generation) from public.cloud_saves'), '0')
 

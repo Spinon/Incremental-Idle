@@ -41,7 +41,8 @@ compartilhados. [GAME-01](docs/fila/GAME-01.md): relógio da sessão compartilha
 com seis cenários iniciais, dois limites de recursos, dois controles de
 bloqueio da dungeon e nove jornadas de 10 min.
 [LOOT](docs/fila/LOOT.md): recompensas, inventário, mercados e forja validados
-localmente. [BAL-01](docs/fila/BAL-01.md): controles de progressão e
+localmente. Lote 1.0.71 com pilhas, atalhos, escala pelo herói,
+automação herdada de uma dose e proteção v3. [BAL-01](docs/fila/BAL-01.md): controles de progressão e
 exploração repetidos após as alterações. Bônus e XP por mão preservados.
 [HERO](docs/fila/HERO.md): atributos e recursos integrados, custos efetivos
 e reembolsos progressivos por nível validados localmente.

@@ -1,3 +1,4 @@
+import { scaledLine } from '../modules/loot/consumableScale'
 import { ATTR_LABEL_EN, ATTR_LABEL_PT, getItemDisplayName } from '../formulas/items'
 import { consumableCooldownKey } from '../lib/consumables'
 import type { AttributeKey, Consumable, ConsumableEffect, EquipmentKey, Item, ItemRarity, ItemStats } from '../types/item'
@@ -94,7 +95,9 @@ export const FIGHT_ONLY = new Set<ConsumableEffect>(['shield', 'physicalDamage',
 
 export const consumableName = (c: Consumable, en: boolean) => en ? c.nameEn : c.name.replace('Tonico', 'Tônico')
 
-export function consumableLine(c: Consumable, en: boolean) {
+export function consumableLine(c: Consumable, en: boolean, stats: Parameters<typeof scaledLine>[2], xpToNext: number) {
+  const scaled = scaledLine(c, en, stats, xpToNext)
+  if (scaled) return scaled
   const say = (pt: string, english: string) => en ? english : pt
   const amount = Math.round(c.magnitude), n = number(amount, en), share = percent(c.magnitude, en)
   switch (c.effect) {

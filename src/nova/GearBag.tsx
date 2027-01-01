@@ -19,8 +19,8 @@ type Selection = { item: string } | { worn: EquipmentKey } | null
 
 export const Picture = ({ name }: { name: string }) => <i className="nv-item" style={pictureStyle(name)} aria-hidden="true" />
 
-export function Kind({ rarity, value, en }: { rarity: ItemRarity; value: number; en: boolean }) {
-  return <span className="ng-kind" data-rarity={rarity}><i aria-hidden="true" />{rarityName(rarity, en)}, {level(value, en)}</span>
+export function Kind({ rarity, value, en }: { rarity: ItemRarity; value?: number; en: boolean }) {
+  return <span className="ng-kind" data-rarity={rarity}><i aria-hidden="true" />{rarityName(rarity, en)}{value !== undefined && `, ${level(value, en)}`}</span>
 }
 
 export default function GearBag({ en, bonuses, inMarket, say, onWeapon }: {

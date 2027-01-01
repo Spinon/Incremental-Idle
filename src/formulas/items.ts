@@ -1,3 +1,4 @@
+import { supplyFactors } from '../modules/loot/consumableScale.ts'
 import type { EquipSlot, Item, ItemRarity, ItemStats, EquipmentSlots, EquipBonuses, Consumable, ConsumableEffect, MarketOffer, AttributeKey } from '../types/item'
 
 // ─── Rarity ──────────────────────────────────────────────────────────────────
@@ -375,13 +376,14 @@ const CONSUMABLE_FALLBACK_NAMES: Record<ConsumableEffect, [string, string]> = {
   enemyDebuff: ['Frasco Debilitante', 'Weakening Flask'],
 }
 
-export function generateConsumable(level: number, random = Math.random, id?: string): Consumable {
-  // consumables only use common-epic rarity logic
-  const rolled = pickItemRarity(level, random)
+export function generateConsumable(sourceLevel: number, random = Math.random, id?: string): Consumable {
+  // Source affects the rarity roll only. Keep the original starter economy.
+  const rolled = pickItemRarity(sourceLevel, random)
   const rarity = rolled === 'unique' || rolled === 'set' ? 'epic' : rolled
   const mult   = CONSUMABLE_RARITY_MULT[rarity]
   const effect = ALL_EFFECTS[Math.floor(random() * ALL_EFFECTS.length)]
 
+  let basis: Consumable['basis']
   let magnitude: number
   let stat: keyof ItemStats | undefined
   let durationTurns: number | undefined
@@ -390,13 +392,14 @@ export function generateConsumable(level: number, random = Math.random, id?: str
   switch (effect) {
     case 'stamina':
     case 'mana':
-      magnitude = Math.min(1.0, parseFloat(((0.16 + level * 0.018) * mult).toFixed(3)))
+      magnitude = Math.min(1.0, parseFloat((0.178 * mult).toFixed(3)))
       break
     case 'skip':
       magnitude = rarity === 'epic' || rarity === 'rare' ? 2 : 1
       break
     case 'xp':
-      magnitude = Math.round((18 + level * 8) * mult)
+      basis = 'xpToNext'
+      magnitude = supplyFactors[effect][rarity]
       break
     case 'resetAttrs':
       magnitude = Math.max(1, Math.round(mult))
@@ -405,16 +408,16 @@ export function generateConsumable(level: number, random = Math.random, id?: str
       magnitude = 1
       break
     case 'shield':
-      magnitude = Math.round((18 + level * 8) * mult)
+      basis = 'maxHp'
+      magnitude = supplyFactors[effect][rarity]
       durationTurns = 1
       cooldownTurns = 4
       break
     case 'statBuff': {
       stat = BUFF_STATS[Math.floor(random() * BUFF_STATS.length)]
-      const scalar = 1 + level * 0.04
       magnitude = PERCENT_STATS.has(stat)
-        ? parseFloat((0.03 * mult * scalar).toFixed(3))
-        : Math.round(3 * mult * scalar)
+        ? parseFloat((0.0312 * mult).toFixed(3))
+        : Math.round(3.12 * mult)
       // Rounds of combat, scaled by rarity — at 1 turn the tonic expired
       // before it could matter (auto-use fires at battle start)
       durationTurns = rarity === 'epic' ? 6 : rarity === 'rare' ? 5 : rarity === 'uncommon' ? 4 : 3
@@ -425,11 +428,12 @@ export function generateConsumable(level: number, random = Math.random, id?: str
       break
     }
     case 'physicalDamage':
-      magnitude = Math.round((14 + level * 7) * mult)
-      cooldownTurns = Math.max(2, 5 - Math.min(3, Math.floor(level / 12)))
+      basis = 'atk'
+      magnitude = supplyFactors[effect][rarity]
+      cooldownTurns = 5
       break
     case 'enemyDebuff':
-      magnitude = parseFloat((0.08 + Math.min(0.32, level * 0.006) + (mult - 1) * 0.04).toFixed(3))
+      magnitude = parseFloat((0.086 + (mult - 1) * 0.04).toFixed(3))
       durationTurns = rarity === 'epic' ? 4 : rarity === 'rare' ? 3 : 2
       cooldownTurns = 4
       break
@@ -438,13 +442,13 @@ export function generateConsumable(level: number, random = Math.random, id?: str
   }
 
   const [name, nameEn] = CONSUMABLE_NAMES[effect]?.[rarity] ?? CONSUMABLE_FALLBACK_NAMES[effect]
-  const price = Math.round(CONSUMABLE_PRICE_BASE[effect] * mult * (1 + level * 0.15))
+  const price = Math.round(CONSUMABLE_PRICE_BASE[effect] * mult * 1.15)
 
   return {
     id:        id ?? `con_${Date.now()}_${_idSeq++}`,
     name, nameEn,
     icon:      CONSUMABLE_ICONS[effect] ?? '*',
-    effect, magnitude, stat, durationTurns, durationUnit, cooldownTurns, rarity, level, price,
+    effect, ...(basis && { basis }), magnitude, stat, durationTurns, durationUnit, cooldownTurns, rarity, price,
   }
 }
 

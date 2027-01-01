@@ -317,3 +317,56 @@ Referencias consultadas:
 [PostgreSQL CREATE POLICY](https://www.postgresql.org/docs/current/sql-createpolicy.html),
 [PostgreSQL ROLLBACK](https://www.postgresql.org/docs/current/sql-rollback.html),
 [API PGlite: dumpDataDir e loadDataDir](https://pglite.dev/docs/api).
+
+## Pilhas de consumiveis em DEV
+
+A migração [20261231050000_inventory_stacks](migrations/20261231050000_inventory_stacks.sql)
+está somente em DEV. Ela depende das três migrações de sandbox e relógio.
+Não regrava saves. O cliente converte os dados quando abre o slot e só
+envia após passar pelas proteções de sincronização habituais. Inventário,
+snapshot e coluna `save_schema_version` identificam o formato 3. Um snapshot
+parcial pode não ter inventário. Os demais stores mantêm seus envelopes.
+
+Para uma futura implantação autorizada, verificar o esquema e os grants
+vigentes, testar restauração de uma cópia isolada e instalar a proteção
+antes de servir o cliente novo. Confirmar que a função de sandbox ainda
+tem as mesmas regras do ambiente de destino. A barreira rejeita o retorno
+de um slot convertido ao formato anterior (SQLSTATE 23514) mesmo com um
+cliente antigo ainda aberto. As atualizações só de sessão continuam válidas.
+Clones mantêm a versão de origem. Um slot vazio começa em v2. Descartar ou
+recriar sandbox continua exigindo autorização e revisão. A proteção não
+substitui RLS, controle de sessão nem a comparação de revisões na gravação.
+Também não valida a economia de um cliente modificado que forje dados v3.
+
+Se o lançamento for interrompido, manter a barreira e os registros v3.
+Clientes antigos devem pedir atualização. Não baixar o número da versão nem
+repor uma cópia antiga sobre progresso posterior. Corrigir com um cliente
+compatível com v3. No ensaio sem commit, rollback restaura o catálogo e os
+dados. Depois do commit, reverter a transação não desfaz o que foi gravado.
+
+O ensaio PGlite inclui o contrato v2/v3 e a repetição da migração. Para
+exercitar o bloqueio de linha de verdade, o teste opcional abaixo inicia
+PostgreSQL 17 descartável e autenticado em 127.0.0.1, em uma porta aleatória,
+com duas conexões e nenhuma credencial do projeto. Usar Linux x64 sem root
+e um prefixo npm temporário reservado ao teste.
+
+```sh
+export PG_TEST_PREFIX="$(mktemp -d)"
+npm install --prefix "$PG_TEST_PREFIX" --no-audit --no-fund @embedded-postgres/linux-x64@17.10.0-beta.17 pg@8.23.1
+node tests/db/stack-concurrency.mjs
+```
+
+O teste observa o bloqueio com `pg_blocking_pids`. Após o commit concorrente,
+uma tentativa v2 deve falhar e uma tentativa v3 com revisão desatualizada
+deve afetar zero linhas. O próprio teste encerra o servidor e remove os
+dados sintéticos. Para o teste de navegador, usar
+`node tests/stack-upgrade.mjs ../legacy1068` com checkout local limpo
+da 1.0.68 em c71cbe7 e dependências de desenvolvimento instaladas.
+
+Para incluir o SDK Supabase e PostgREST no ensaio local, fornecer
+`POSTGREST_BIN` com o caminho do binário oficial (testado na versão 18.0).
+O teste cria uma função auth.uid compatível com as claims do PostgREST
+apenas no cluster descartável e usa identidades e chaves temporárias.
+Verifica a atualização v2 para v3, duas gravações simultâneas, tentativa
+de downgrade e isolamento entre usuários. O Supabase Auth hospedado não
+participa desse ensaio.

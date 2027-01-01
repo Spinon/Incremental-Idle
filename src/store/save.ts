@@ -4,10 +4,11 @@ import type { StorageValue } from 'zustand/middleware'
 import { createSaveJournal, SAVE_JOURNAL_KEY } from '../core/saveJournal'
 import { createMapWriter, DECK_CLOCK_KEY, readLocalEntry } from '../core/localMap'
 import { assertSaveEntry, assertSaveSnapshot, SaveValidationError } from '../core/saveValidation'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION, type SaveKey } from '../core/saveSchema'
+import { upgradeSupplySlots } from '../modules/loot/consumables'
+import { SAVE_KEYS, SAVE_SCHEMA_VERSION, INVENTORY_VERSION, SNAPSHOT_VERSION, entryVersion, type SaveKey } from '../core/saveSchema'
 import { LOCAL_PLAY_KEY, saveContext, saveStorage as storage } from '../infrastructure/saveSession'
 import { beforeSaveTabRelease, tabLifetime } from '../infrastructure/saveTabLock'
-export { LOCAL_PLAY_KEY, SAVE_KEYS, SAVE_SCHEMA_VERSION, type SaveKey }
+export { LOCAL_PLAY_KEY, SAVE_KEYS, SAVE_SCHEMA_VERSION, SNAPSHOT_VERSION, type SaveKey }
 
 export const CLOUD_SAVE_SLOT_KEY = saveContext.slot
 export const CLOUD_SAVE_LOCAL_ID_KEY = 'incremental-idle-cloud-local-id'
@@ -113,7 +114,7 @@ function readSnapshot(): Changes {
 
 function validateLocal(snapshot: Changes) {
   for (const key of storeKeys) {
-    if (snapshot[key] !== null) assertSaveEntry(key, snapshot[key]!, SAVE_SCHEMA_VERSION)
+    if (snapshot[key] !== null) assertSaveEntry(key, snapshot[key]!, entryVersion(key))
   }
 }
 
@@ -268,7 +269,10 @@ bindGameStorage({
   getItem(name) {
     const raw = saveStorage.getItem(name)
     if (raw === null) return null
-    return JSON.parse(raw) as StorageValue<unknown>
+    const value = JSON.parse(raw) as StorageValue<unknown>
+    // Zustand only schedules its migration write for numeric versions.
+    if (name === SAVE_KEYS.inventory && value.version === undefined) value.version = 0
+    return value
   },
   setItem: queueWrite,
   removeItem: key => queueWrite(key, null),
@@ -377,7 +381,7 @@ export function captureLocalSaveSnapshot(options: { markChanged?: boolean } = {}
     try {
       const value = saveStorage.getItem(key)
       if (value !== null) {
-        assertSaveEntry(key, value, SAVE_SCHEMA_VERSION)
+        assertSaveEntry(key, value, entryVersion(key))
         entries[key] = value
       }
     } catch (error) {
@@ -391,7 +395,7 @@ export function captureLocalSaveSnapshot(options: { markChanged?: boolean } = {}
   const lastActiveAt = Number(saveStorage.getItem(OFFLINE_LAST_ACTIVE_KEY))
 
   return {
-    schemaVersion: SAVE_SCHEMA_VERSION,
+    schemaVersion: SNAPSHOT_VERSION,
     appVersion: __APP_VERSION__,
     localSaveId: getLocalSaveId(),
     capturedAt: existingUpdatedAt ?? (shouldMarkChanged ? markLocalSaveChanged() : ''),
@@ -401,7 +405,22 @@ export function captureLocalSaveSnapshot(options: { markChanged?: boolean } = {}
 }
 
 export function assertValidSnapshot(snapshot: unknown): asserts snapshot is LocalSaveSnapshot {
-  assertSaveSnapshot(snapshot, storeKeys, SAVE_SCHEMA_VERSION)
+  assertSaveSnapshot(snapshot, storeKeys, SNAPSHOT_VERSION)
+}
+
+// Restores and imports can bypass Zustand before the next reload. Upgrade
+// only the inventory, never the source, backup or original capture time.
+export function upgradeInventory(entries: LocalSaveSnapshot['entries']) {
+  const raw = entries[SAVE_KEYS.inventory]
+  if (raw === undefined) return entries
+  assertSaveEntry(SAVE_KEYS.inventory, raw, INVENTORY_VERSION)
+  const envelope = JSON.parse(raw)
+  if (envelope.version === INVENTORY_VERSION) return entries
+  const { state } = envelope
+  const normalized = upgradeSupplySlots(state)
+  return { ...entries, [SAVE_KEYS.inventory]: JSON.stringify({
+    ...envelope, version: INVENTORY_VERSION, state: { ...state, ...normalized },
+  }) }
 }
 
 export function applyLocalSaveSnapshot(
@@ -412,7 +431,8 @@ export function applyLocalSaveSnapshot(
   flushLocalSave()
   const previous = readSnapshot()
   const changes: Changes = {}
-  for (const key of storeKeys) changes[key] = snapshot.entries[key] ?? null
+  const entries = upgradeInventory(snapshot.entries)
+  for (const key of storeKeys) changes[key] = entries[key] ?? null
   if (markers?.importBackup) {
     assertValidSnapshot(markers.importBackup)
     changes[IMPORT_BACKUP_KEY] = JSON.stringify(markers.importBackup)

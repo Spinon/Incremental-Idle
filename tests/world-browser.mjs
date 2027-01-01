@@ -1,3 +1,4 @@
+import { revealWithPausedClock } from './paused-clock.mjs'
 import assert from 'node:assert/strict'
 
 async function ready(page) {
@@ -262,11 +263,13 @@ export async function testStartingMarket(page, url) {
     return [scene, grid[key].content.type, key in sightedCells, interruptions]
   }, initial[0])
   assert.deepEqual(result, ['market', 'market', false, []])
-  await page.clock.runFor(500)
-  await page.locator('#market-panel').waitFor()
+  // React Suspense schedules its reveal on a timer. A single tick before the
+  // lazy chunk resolves can leave the fallback stuck under the paused clock.
+  const market = page.locator('#market-panel')
+  await revealWithPausedClock(page, market, 'MarketInterior')
   await page.reload()
-  await page.locator('#market-panel').waitFor()
-  await loadWorld(page)
+  await ready(page)
+  await revealWithPausedClock(page, market, 'MarketInterior')
   assert.deepEqual(await markets(), [])
   await page.evaluate(() => window.world.map.getState().resetMap(12))
   assert.equal((await markets()).length, 1)
@@ -677,8 +680,7 @@ export async function testTowerInterruption(page, url) {
     await dialog.waitFor()
     const advance = dialog.getByRole('button', { name: lang === 'pt' ? 'Continuar' : 'Continue', exact: true })
     assert.match(await advance.innerText(), /\(10s\)/)
-    await page.clock.runFor(600)
-    await target.waitFor()
+    await revealWithPausedClock(page, target, 'map/MapSection', 600)
     assert.ok((await dialog.innerText()).includes(lang === 'pt' ? 'A Torre Branca' : 'The White Tower'))
     const paused = await read()
     assert.deepEqual(paused.interruptions, [{ id: 'whiteTower', focus: { x: 205, y: 0 } }])
@@ -726,8 +728,7 @@ export async function testTowerInterruption(page, url) {
       await page.reload()
       await dialog.waitFor()
       await loadWorld(page)
-      await page.clock.runFor(500)
-      await target.waitFor()
+      await revealWithPausedClock(page, target, 'map/MapSection')
       await checkHeld()
     }
 
@@ -854,8 +855,7 @@ export async function testOfflineInterruption(page, url) {
   await returnToPreview()
   await accept.click()
   await dialog.waitFor()
-  await page.clock.runFor(500)
-  await target.waitFor()
+  await revealWithPausedClock(page, target, 'map/MapSection')
   assert.match(await dialog.innerText(), /\(10s\)/)
   await page.clock.runFor(6000)
   assert.match(await dialog.innerText(), /\(4s\)/)

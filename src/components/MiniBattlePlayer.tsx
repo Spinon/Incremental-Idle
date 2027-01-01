@@ -445,14 +445,15 @@ export default function MiniBattlePlayer({ width, setWidth }: { width?: number; 
               </div>
               {openQuickslots === 'consumables' && (
                 <div className="mini-slots">
-                  {items.map(({ item, itemCd, itemAuto, activate }, slot) => {
+                  {items.map(({ item, itemCd, itemFull, itemAuto, activate }, slot) => {
                     const label = item
-                      ? `[${slot + 1}] ${isEn ? item.nameEn : item.name}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
+                      ? `[${slot + 1}] ${isEn ? item.nameEn : item.name} ×${item.qty ?? 1}${itemFull ? (isEn ? " · Full" : " · Cheio") : ""}${itemCd > 0 ? ` (${itemCd} ${isEn ? 'left' : 'rest.'})` : ''}`
                       : (isEn ? `Quickslot ${slot + 1} empty` : `Atalho ${slot + 1} vazio`)
                     return (
-                      <button key={slot} type="button" disabled={!item || itemCd > 0} onClick={activate}
+                      <button key={slot} type="button" disabled={!item || itemFull || itemCd > 0} onClick={activate}
                         className={item ? MINI_RARITY_BORDER[item.rarity] : 'mini-empty'}
                         title={label} aria-label={label + (itemAuto ? ' · Auto' : '')}>
+                        {item && <span className="ii-supply-count" aria-hidden="true">{(item.qty ?? 1) > 999 ? '999+' : item.qty ?? 1}</span>}
                         {item ? <SlotFace icon={item.icon} auto={itemAuto} remaining={itemCd} cooldown={item.cooldownTurns} />
                           : slot + 1}
                       </button>

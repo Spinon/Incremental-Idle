@@ -22,7 +22,7 @@ try {
   const compact = [switchLayout, trial]
   for (const [width, height, lang, checks = all] of [
     [1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt'],
-    [820, 1180, 'en'], [2560, 1440, 'pt'], [667, 375, 'pt', compact], [568, 320, 'en', compact],
+    [320, 640, 'pt', [targetMark]], [820, 1180, 'en'], [2560, 1440, 'pt'], [667, 375, 'pt', compact], [568, 320, 'en', compact],
   ]) {
     const mobile = width < 1024
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
@@ -108,6 +108,25 @@ async function objects(page, mobile, en) {
   assert.equal(await sheet(page).locator('.ng-filters .ng-chips').count(), 2)
   await sheet(page).locator('.ng-search input').fill('vitae')
   await sheet(page).getByText('Fulgur Sagitta', { exact: true }).waitFor({ state: 'detached' })
+}
+
+async function targetMark(page, mobile) {
+  await page.evaluate(async () => {
+    const { bag, world } = window.nova
+    const { generateTile } = await import('/src/modules/world/deck.ts')
+    world.setState({ deck: [generateTile(9)] })
+    bag.setState({ consumables: [{ id: 'mark', name: 'Marca', nameEn: 'Mark', icon: 'M',
+      effect: 'normalizeTile', magnitude: 1, rarity: 'common', qty: 2 }], quickslots: ['mark', null, null, null] })
+  })
+  const slot = page.locator('.nv-belt .ii-items button').first()
+  const count = () => slot.locator('.ii-supply-count').innerText()
+  await press(mobile, slot)
+  await press(mobile, page.getByRole('button', { name: 'Cancelar', exact: true }))
+  assert.equal(await count(), '2')
+  await press(mobile, slot)
+  await press(mobile, page.locator('.ii-deck-piece').first())
+  assert.equal(await count(), '1')
+  assert.equal(await page.evaluate(() => window.nova.world.getState().deck[0].level === window.nova.hero.getState().level), true)
 }
 
 async function map(page, mobile) {
@@ -392,7 +411,24 @@ async function gear(page, mobile, en) {
   assert.equal((await read('quickslots'))[3], shield.id)
   await page.evaluate(() => window.nova.battle.getState().reset())
   assert(await supply(1).locator('.ng-button').first().isDisabled(), 'a shield needs a fight')
-  await press(mobile, supply(0).locator('.ng-button').first())
+  await page.evaluate(() => {
+    const { bag, hero } = window.nova
+    const [mana] = bag.getState().consumables
+    bag.getState().addConsumable({ ...mana, id: 'another' })
+    hero.setState({ mana: 100000 })
+  })
+  const use = supply(0).locator('.ng-button').first()
+  assert(await use.isDisabled(), 'never spend a potion on a full resource')
+  assert.equal(await belt.first().locator('.ii-supply-count').textContent(), '2')
+  await page.evaluate(() => window.nova.hero.setState({ mana: 0 }))
+  await press(mobile, use)
+  assert.equal((await read('consumables'))[0].qty, 1)
+  assert.equal((await read('quickslots'))[0], mana.id)
+  assert.equal(await belt.first().locator('.ii-supply-count').textContent(), '1')
+  await press(mobile, belt.first())
+  assert.equal((await read('quickslots'))[0], null)
+  await press(mobile, supply(1).locator('.ng-button').last())
+  assert.equal((await read('quickslots'))[0], (await read('consumables'))[1].id, 'pin in one gesture')
   assert.equal((await read('consumables')).length, 2)
   await press(mobile, table.locator('.ng-count button'))
   await page.getByRole('dialog').locator('.ii-auto-modes button').first().waitFor()

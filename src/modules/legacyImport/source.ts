@@ -2,7 +2,7 @@ import { SAVE_JOURNAL_KEY } from '../../core/saveJournal'
 import { readLocalEntry } from '../../core/localMap'
 import {
   assertValidSnapshot, IMPORT_BACKUP_KEY, IMPORT_PENDING_KEY,
-  OFFLINE_SYNC_PENDING_KEY, SAVE_KEYS, SAVE_SCHEMA_VERSION, saveStorage,
+  OFFLINE_SYNC_PENDING_KEY, SAVE_KEYS, SNAPSHOT_VERSION, saveStorage, upgradeInventory,
   type LocalSaveSnapshot,
 } from '../../store/save'
 
@@ -25,7 +25,7 @@ export function readSource(source: ImportSource): LocalSaveSnapshot['entries'] {
   if (source === 'backup') {
     const backup: unknown = JSON.parse(saveStorage.getItem(IMPORT_BACKUP_KEY) ?? 'null')
     assertValidSnapshot(backup)
-    return backup.entries
+    return upgradeInventory(backup.entries)
   }
   if (source !== 'guest' || localStorage.getItem(SAVE_JOURNAL_KEY) !== null ||
       localStorage.getItem(OFFLINE_SYNC_PENDING_KEY) !== null) throw new Error('Guest save not ready')
@@ -34,10 +34,11 @@ export function readSource(source: ImportSource): LocalSaveSnapshot['entries'] {
     const raw = readLocalEntry(localStorage, key)
     if (raw !== null) entries[key] = raw
   }
-  assertValidSnapshot({ schemaVersion: SAVE_SCHEMA_VERSION, entries })
+  const upgraded = upgradeInventory(entries)
+  assertValidSnapshot({ schemaVersion: SNAPSHOT_VERSION, entries: upgraded })
   const hero = entries[SAVE_KEYS.hero]
   if (!hero || !(JSON.parse(hero).state.level >= 1)) throw new Error('Missing hero')
-  return entries
+  return upgraded
 }
 
 // The remote write and browser storage cannot share a transaction. Persist a

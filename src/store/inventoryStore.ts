@@ -1,3 +1,4 @@
+import { addSupply, canStoreSupply, upgradeSupplySlots, normalizeSupplies, QUICKSLOT_COUNT, takeSupply } from '../modules/loot/consumables'
 import { create } from 'zustand'
 import { persist, immer } from './sessionStore'
 import type { Item, EquipmentSlots, EquipmentKey, AutoConsumableConfig, Consumable, TreasureChest } from '../types/item'
@@ -16,14 +17,14 @@ import { stackChest } from '../formulas/chests'
 import {
   getTargetEquipKey, isUpgrade, matchesAutoSell, optimizeLoadout, overflowSaleIndex, sellPrice, type AutoSellConfig,
 } from '../modules/loot/equipment'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
+import { INVENTORY_VERSION } from '../core/saveSchema'
+import { SAVE_KEYS, gameStorage, mergeSave, migrateSave } from './gamePersistence'
 import { requestCriticalCloudSave } from '../lib/cloudAutosave'
 
 const BASE_SLOTS      = 12
 const EXPAND_SLOTS    = 6
 const EXPAND_BASE     = 50
 export const MAX_CONSUMABLES = 100
-const QUICKSLOT_COUNT = 4
 
 export { sellPrice, type AutoSellConfig }
 
@@ -83,7 +84,7 @@ interface InventoryStore {
   // ── Consumables ───────────────────────────────────────────────────────────
   /** Returns true if added; false if consumable bag is full (MAX_CONSUMABLES). */
   addConsumable(c: Consumable): boolean
-  /** Removes a consumable from the bag (and clears any quickslot). Returns the removed item or null. */
+  /** Consume one dose. Only an empty stack releases its shortcut. */
   removeConsumable(id: string): Consumable | null
   /** Assigns or clears a quickslot. Moves any duplicate assignment first. */
   assignQuickslot(slot: number, id: string | null): void
@@ -231,42 +232,56 @@ export const useInventoryStore = create<InventoryStore>()(
       // ── Consumables ─────────────────────────────────────────────────────────
 
       addConsumable: (c) => {
-        let added = false
-        set((st) => {
-          if (st.consumables.length < MAX_CONSUMABLES) {
-            st.consumables.push(c)
-            added = true
-          }
-        })
-        return added
+        if (!canStoreSupply(get().consumables, c, MAX_CONSUMABLES)) return false
+        set(st => { addSupply(st.consumables, c) })
+        return true
       },
 
       removeConsumable: (id) => {
-        // Read from the finalized state BEFORE mutating: capturing the item
-        // inside the immer recipe returns a draft proxy that is revoked when
-        // set() finishes, so callers crashed on first property access.
-        const found = get().consumables.find(c => c.id === id) ?? null
-        if (!found) return null
-        set((st) => {
-          st.consumables = st.consumables.filter(c => c.id !== id)
-          // Clear any quickslot pointing to this item
-          st.quickslots = st.quickslots.map(qid => qid === id ? null : qid)
+        // Read outside Immer so the used dose is never a revoked proxy.
+        const bag = get().consumables
+        const index = bag.findIndex(c => c.id === id)
+        if (index < 0) return null
+        const { dose, next } = takeSupply(bag[index])
+        set(st => {
+          const slot = st.quickslots.indexOf(id)
+          const rule = st.consumableAutoSlots[slot]
+          if (rule?.enabled && (!next || rule.singleDose)) {
+            rule.enabled = false
+            delete rule.singleDose
+          }
+          if (next) st.consumables[index] = next
+          else {
+            st.consumables.splice(index, 1)
+            st.quickslots = st.quickslots.map(qid => qid === id ? null : qid)
+          }
         })
-        return found
+        return dose
       },
 
       assignQuickslot: (slot, id) => set((st) => {
         if (!Number.isInteger(slot) || slot < 0 || slot >= QUICKSLOT_COUNT) return
+        if (id !== null && (!id || !st.consumables.some(c => c.id === id))) return
+        // Moving or replacing a dose must not arm a different kind of item.
+        st.quickslots.forEach((old, i) => {
+          if (i === slot ? old === id : !id || old !== id) return
+          const rule = st.consumableAutoSlots[i]
+          if (rule?.enabled) {
+            rule.enabled = false
+            delete rule.singleDose
+          }
+        })
         // If this id is already in another slot, clear it
         if (id !== null) {
-          if (!id || !st.consumables.some(c => c.id === id)) return
           st.quickslots = st.quickslots.map((qid, i) => (i !== slot && qid === id) ? null : qid)
         }
         st.quickslots[slot] = id
       }),
 
       setConsumableAutoSlot: (slot, config) => set((st) => {
+        const current = st.consumableAutoSlots[slot]
         st.consumableAutoSlots[slot] = {
+          ...(current?.singleDose && config.enabled && { singleDose: true }),
           enabled: config.enabled,
           threshold: Math.min(1, Math.max(0.05, config.threshold)),
         }
@@ -426,19 +441,18 @@ export const useInventoryStore = create<InventoryStore>()(
     })),
     {
       name: SAVE_KEYS.inventory,
-      version: SAVE_SCHEMA_VERSION,
+      version: INVENTORY_VERSION,
       storage: gameStorage,
-      migrate: migrateSave,
+      migrate: persisted => {
+        const state = migrateSave<Partial<InventoryStore>>(persisted)
+        return { ...state, ...upgradeSupplySlots(state) }
+      },
       // mergeSave + chest-stack normalization: older saves stacked chests per
       // exact level and can exceed the MAX_CHEST_STACKS window cap.
       merge: (persisted, current) => {
         const merged = { ...mergeSave(persisted, current) }
         // Keep the first valid binding in place without shifting per-slot auto settings.
-        const available = new Set(merged.consumables.map(c => c.id))
-        merged.quickslots = Array.from({ length: QUICKSLOT_COUNT }, (_, slot) => {
-          const id = merged.quickslots[slot]
-          return id && available.delete(id) ? id : null
-        })
+        Object.assign(merged, normalizeSupplies(merged.consumables, merged.quickslots))
         reconcileSale(merged)
         if (Array.isArray(merged.chests) && merged.chests.length > 0) {
           const restacked: TreasureChest[] = []

@@ -1,3 +1,4 @@
+import { revealWithPausedClock } from './paused-clock.mjs'
 import assert from 'node:assert/strict'
 
 export async function setup(page, url) {
@@ -122,7 +123,7 @@ export async function testSceneControls(page, url) {
       grid: grid(tile(0, 'market', 'E'), tile(1, 'empty', 'W')) })
     useNotifStore.getState().push({ title: 'Aviso', titleEn: 'Notice', body: 'Teste', bodyEn: 'Test', actions: [] })
   })
-  await page.locator('.ii-stock').waitFor()
+  await revealWithPausedClock(page, page.locator('.ii-stock'), 'MarketInterior')
   await page.locator('.ii-stock').dispatchEvent('wheel', { deltaY: 120 })
   await page.clock.runFor(6400)
   assert.equal((await state(page))[0], 'market')

@@ -1,3 +1,7 @@
+import { validScale } from '../modules/loot/consumableScale.ts'
+import { entryVersion, SAVE_KEYS, SNAPSHOT_VERSION } from './saveSchema.ts'
+import { sameSupply } from '../modules/loot/consumables.ts'
+import type { Consumable } from '../types/item'
 import { MAX_SKIP_CHARGES, PROGRESSION_VERSION, validAttribute, validLevel, validRandomState, validRates } from './progressionCursor.ts'
 import { OFFLINE_MAX_MS } from './offlineTime.ts'
 import { BIOMES, FLOOR_KEYS } from '../types/map.ts'
@@ -53,6 +57,27 @@ const numbers = dictionary(num)
 const rateAttributes = partial({ inteligencia: validAttribute, sabedoria: validAttribute })
 const strings = list(text)
 const objects = list(record)
+function validSupplies(value: unknown) {
+  if (!Array.isArray(value)) return false
+  let total = 0
+  for (const item of value) {
+    if (!record(item) || !validScale(item)) return false
+    const qty = item.qty === undefined ? 1 : item.qty
+    if (typeof qty !== 'number' || !Number.isSafeInteger(qty) || qty < 1) return false
+    total += qty
+    if (!Number.isSafeInteger(total)) return false
+    if (item.reserve === undefined) continue
+    if (!Array.isArray(item.reserve)) return false
+    let remaining = qty
+    for (const batch of item.reserve) {
+      if (!record(batch) || !validScale(batch) || batch.reserve !== undefined || typeof batch.qty !== 'number' ||
+        !Number.isSafeInteger(batch.qty) || batch.qty < 1 || batch.qty >= remaining ||
+        !sameSupply(item as unknown as Consumable, batch as unknown as Consumable)) return false
+      remaining -= batch.qty
+    }
+  }
+  return true
+}
 const slots = list(nullable(text))
 const point: Check = value => record(value) && num(value.x) && num(value.y)
   && (!('automatic' in value) || bool(value.automatic))
@@ -118,9 +143,9 @@ const stores: Record<string, Fields> = {
   },
   'incremental-idle-inventory': {
     inventory: list(item), equipment: dictionary(nullable(item)), maxSlots: num, expansions: num,
-    autoSell: partial({ enabled: bool, overflow: bool, rarities: strings, maxLevel: num }), consumables: objects,
+    autoSell: partial({ enabled: bool, overflow: bool, rarities: strings, maxLevel: num }), consumables: validSupplies,
     chests: list(chest), openingChest: nullable(chest), chestProgressMs: num, chestRng: validRandomState, autoOpenNextChest: bool,
-    quickslots: slots, consumableAutoSlots: list(partial({ enabled: bool, threshold: num })),
+    quickslots: slots, consumableAutoSlots: list(partial({ enabled: bool, threshold: num, singleDose: bool })),
     weaponProgress: dictionary(partial({ level: num, xp: num, tier: num })),
     equippedWeapons: partial({ mainHand: text, offHand: nullable(text) }), weaponMaterials: numbers,
     sellMode: bool, selectedForSale: strings,
@@ -261,6 +286,9 @@ export function assertSaveSnapshot(value: unknown, allowed: readonly string[], m
     || !Number.isFinite(new Date(lastActiveAt).getTime()))) invalid()
   for (const [key, raw] of Object.entries(entries)) {
     if (!allowed.includes(key) || typeof raw !== 'string') invalid()
-    assertSaveEntry(key, raw, maxVersion)
+    const limit = Math.min(maxVersion, entryVersion(key))
+    assertSaveEntry(key, raw, limit)
+    if (key === SAVE_KEYS.inventory && maxVersion >= SNAPSHOT_VERSION &&
+        (value.schemaVersion === SNAPSHOT_VERSION) !== (JSON.parse(raw).version === entryVersion(key))) invalid()
   }
 }

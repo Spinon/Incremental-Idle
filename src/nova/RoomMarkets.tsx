@@ -71,6 +71,7 @@ function Sold({ en }: { en: boolean }) {
 }
 
 export function RoomMarket({ en }: { en: boolean }) {
+  const xpToNext = useHeroStore(s => s.xpToNext)
   const market = useMarket()
   const [initial] = useState(marketStock)
   const offer = useMapStore(s => s.marketOffers[market.key]) ?? initial
@@ -85,8 +86,8 @@ export function RoomMarket({ en }: { en: boolean }) {
       <h3>{en ? 'Consumables' : 'Consumíveis'}</h3>
       <div className="nr-offers">{offer.consumables.map(c => (
         <Offer key={c.id} {...common(c)} name={consumableName(c, en)} picture={<Picture name={effectPicture(c.effect)} />} rarity={c.rarity}
-          facts={<Kind rarity={c.rarity} value={c.level} en={en} />} warning={en ? 'Consumable bag full!' : 'Bolsa de consumíveis cheia!'}>
-          <p>{consumableLine(c, en)}</p>
+          facts={<Kind rarity={c.rarity} en={en} />} warning={en ? 'Consumable bag full!' : 'Bolsa de consumíveis cheia!'}>
+          <p>{consumableLine(c, en, market.derived, xpToNext)}</p>
         </Offer>
       ))}</div>
     </section>

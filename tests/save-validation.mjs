@@ -198,3 +198,14 @@ for (const [label, raw, reason] of [
     assert.deepEqual(snapshot, before)
   })
 }
+
+test('v3 upgrades inventory only and refuses inconsistent or future snapshots', () => {
+  const save = (schemaVersion, inventory, heroVersion = 2) => ({
+    schemaVersion, entries: { [key('inventory')]: entry({ consumables: [] }, inventory), [hero]: entry({}, heroVersion) },
+  })
+  for (const version of [0, 1, 2, 3]) assertSaveSnapshot(save(version, version), allowed, 3)
+  for (const bad of [save(2, 3), save(3, 2), save(3, 4), save(4, 3), save(3, 3, 3)]) {
+    assert.throws(() => assertSaveSnapshot(bad, allowed, 3), SaveValidationError)
+  }
+  assert.throws(() => assertSaveSnapshot(save(3, 3), allowed, 2), SaveValidationError)
+})

@@ -1,6 +1,6 @@
 import { createSimulation, type Checkpoint } from '../../core/simulation.ts'
 import { PROGRESSION_VERSION, validRates, type ProgressionCursor, type Rates } from '../../core/progressionCursor.ts'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION } from '../../core/saveSchema.ts'
+import { SAVE_KEYS, SNAPSHOT_VERSION } from '../../core/saveSchema.ts'
 import { assertSaveSnapshot } from '../../core/saveValidation.ts'
 import { MAX_SKIP_CHARGES, regenerateSkips } from '../hero/skipCharges.ts'
 import { getWordSandPerSecond, isWordCatalogComplete, knownWords, rollWordBit, type WordProgress } from '../magic/words.ts'
@@ -28,7 +28,7 @@ function checkRates(rates: Rates) {
 type Snapshot = { schemaVersion: number; entries: Partial<Record<string, string>> }
 
 function readEntries(snapshot: Snapshot) {
-  assertSaveSnapshot(snapshot, Object.values(SAVE_KEYS), SAVE_SCHEMA_VERSION)
+  assertSaveSnapshot(snapshot, Object.values(SAVE_KEYS), SNAPSHOT_VERSION)
   const read = (key: string) => JSON.parse(snapshot.entries[key] ?? '{"state":{}}').state
   const hero = read(SAVE_KEYS.hero)
   const spells = read(SAVE_KEYS.spells)

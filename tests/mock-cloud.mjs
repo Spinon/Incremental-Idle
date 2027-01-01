@@ -46,7 +46,7 @@ export const supabase = {
     localStorage[key] = JSON.stringify({
       user_id: user.id, slot_key: slot, sandbox_generation: crypto.randomUUID(),
       save_data: { ...body, localSaveId: id, capturedAt: stamp, lastActiveAt: Date.now() },
-      local_save_id: id, local_updated_at: stamp, updated_at: stamp, save_schema_version: 2,
+      local_save_id: id, local_updated_at: stamp, updated_at: stamp, save_schema_version: body.schemaVersion,
       metadata: { source: action },
     })
     return { data: 'ok' }

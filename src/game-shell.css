@@ -173,3 +173,10 @@
   .ii-battle-layout { gap: 6px }
   .ii-battle-layout:has(#battle-panel) #hero-panel .ih-compact { padding-block: 1px }
 }
+
+.ii-supply-count {
+  position: absolute; bottom: 0; right: 0; z-index: 2;
+  padding: 0 3px; border-radius: 4px 0 0;
+  background: #171527; color: #fff2be; font: bold 11px/14px system-ui;
+  pointer-events: none;
+}

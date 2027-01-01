@@ -223,6 +223,52 @@ export async function testMarket(page, url) {
   console.log('PASS: market rejects full inventory, duplicate purchase and stale tile; exit preserves encounter')
 }
 
+export async function testConsumableStacks(page, url) {
+  await setup(page, url, 'market')
+  const offers = page.locator('#market-panel .ii-offer')
+  await offers.first().waitFor()
+  await page.evaluate(async () => {
+    const { inv, map } = window.loot
+    const { MAX_CONSUMABLES } = await import('/src/store/inventoryStore.ts')
+    const item = { id: 'bottle', name: 'Mana', nameEn: 'Mana', icon: 'M', effect: 'mana',
+      magnitude: 0.1, rarity: 'common', price: 12, level: 20 }
+    // Stress a full inventory independently of how many types exist today.
+    inv.setState({ consumables: [item, ...Array.from({ length: MAX_CONSUMABLES - 1 }, (_, i) =>
+      ({ ...item, effect: 'statBuff', stat: 'test' + i, id: 'filler' + i }))] })
+    inv.getState().assignQuickslot(0, item.id)
+    map.getState().saveMarketOffer('0,0', { ...map.getState().marketOffers['0,0'],
+      consumables: [{ ...item, id: 'same', magnitude: 0.2 }, { ...item, id: 'new', rarity: 'rare' }] })
+  })
+  await offers.nth(1).locator('button').click()
+  await offers.nth(1).getByRole('alert').waitFor()
+  assert.equal(await page.evaluate(() => window.loot.hero.getState().gold), 100000)
+  await offers.first().locator('button').click()
+  await offers.first().locator('.ii-bought').waitFor()
+  const receipt = await page.evaluate(async () => {
+    const { inv, hero } = window.loot
+    const { buyMarketProduct } = await import('/src/lib/marketPurchase.ts')
+    const again = buyMarketProduct('0,0', 'same')
+    return [again, hero.getState().gold, inv.getState().consumables[0].qty]
+  })
+  assert.deepEqual(receipt, ['unavailable', 99988, 2])
+  await page.reload()
+  await ready(page)
+  const result = await page.evaluate(async () => {
+    const { inv, hero, getHeroDerived } = window.loot
+    const { tryAutoUseConsumable: auto, useConsumableById: use } = await import('/src/lib/consumables.ts')
+    const max = getHeroDerived().maxMana
+    const snapshot = () => [inv.getState().quickslots[0], inv.getState().consumables[0].qty,
+      Math.round(hero.getState().mana / max * 100)]
+    hero.setState({ mana: max })
+    const blocked = use('bottle')
+    hero.setState({ mana: 0 })
+    inv.getState().setConsumableAutoSlot(0, { enabled: true, threshold: 0.35 })
+    return [blocked, snapshot(), auto(), snapshot(), auto(), snapshot(), auto()]
+  })
+  assert.deepEqual(result, ['blocked', ['bottle', 2, 0], 'used', ['bottle', 1, 10], 'used', [null, 1, 30], 'blocked'])
+  console.log('PASS: stack at capacity, shop charges once, reload, full resource guard and two automatic doses')
+}
+
 export async function testTilePurchase(page, url) {
   await setup(page, url, 'tileMarket')
   await page.locator('#tile-market-panel').waitFor()
@@ -374,4 +420,37 @@ async function testOverflow(page) {
   assert.match(result.notice, /1 item/)
   assert.doesNotMatch(result.notice, /Lost/)
   console.log('PASS: full bag requires both opt-ins and sells exactly one eligible stored item for chest loot')
+}
+
+export async function testScaledDoses(page, url) {
+  await setup(page, url)
+  const actual = await page.evaluate(async () => {
+    const { inv, hero, battle, getHeroDerived } = window.loot
+    const { useConsumableById: use } = await import('/src/lib/consumables.ts')
+    const { generateConsumable } = await import('/src/formulas/items.ts')
+    const make = (effect, id) => {
+      const seq = [0.999, (effect + 0.5) / 10]
+      return generateConsumable(1, () => seq.shift(), id)
+    }
+    inv.setState({ consumables: [] })
+    const tome = make(3, 'new')
+    for (const item of [{ ...tome, id: 'legacy', level: 60, magnitude: 100, basis: undefined }, tome,
+      make(4, 'shield'), make(6, 'bomb'), make(6, 'spare')]) inv.getState().addConsumable(item)
+    inv.getState().assignQuickslot(0, 'legacy')
+    hero.setState({ xp: 0, xpToNext: 50000, attributes: { ...hero.getState().attributes, carisma: 100, forca: 39 } })
+    const old = Math.round(100 * getHeroDerived().xpBonus)
+    const xp = [use('legacy'), hero.getState().xp - old, inv.getState().quickslots[0],
+      use('legacy'), hero.getState().xp - old, use('legacy'), inv.getState().quickslots[0]]
+    battle.setState({ phase: 'empty' })
+    const blocked = use('bomb')
+    battle.setState({ phase: 'idle', enemy: { ...battle.getState().enemy, hp: 10000 }, heroShield: 0, log: [] })
+    const { atk, maxHp } = getHeroDerived()
+    const fight = [blocked, use('shield'), use('bomb'), use('bomb'), battle.getState().log.length,
+      battle.getState().heroShield - Math.round(maxHp * 0.15),
+      10000 - battle.getState().enemy.hp - Math.round(atk * 1.5), inv.getState().consumables[0].qty]
+    return { xp, fight }
+  })
+  assert.deepEqual(actual.xp, ['used', 0, 'legacy', 'used', 50, 'blocked', null])
+  assert.deepEqual(actual.fight, ['blocked', 'used', 'used', 'blocked', 2, 0, 0, 1])
+  console.log('PASS: legacy XP bonus, scaled tome, persistent belt, post-drop stats, single damage and shared cooldown')
 }

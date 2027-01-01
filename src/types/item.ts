@@ -86,24 +86,34 @@ export type ConsumableEffect =
   | 'enemyDebuff'
 ;
 
-export interface Consumable {
+export interface ConsumableUnit {
   id:        string
   name:      string       // PT
   nameEn:    string       // EN
   icon:      string
   effect:    ConsumableEffect
-  /** stamina/mana → fraction of max (0–1); skip → charge count; xp → flat amount */
+  /** Missing on legacy fixed-value bombs, shields and tomes. */
+  basis?: 'atk' | 'maxHp' | 'xpToNext'
+  /** Coefficient when basis is set. Other effects keep their original units. */
   magnitude: number
   stat?: keyof ItemStats
   durationTurns?: number
   durationUnit?: 'turn' | 'battle'
   cooldownTurns?: number
   rarity:    ItemRarity
-  level:     number
   price:     number
 }
 
+export interface Consumable extends ConsumableUnit {
+  /** Absent on single drops and old saves. Includes every batch in reserve. */
+  qty?: number
+  /** Only needed when legacy doses have different potency or price. */
+  reserve?: (ConsumableUnit & { qty: number })[]
+}
+
 export interface AutoConsumableConfig {
+  /** Pre-stack automatic shortcuts expire after their original dose. */
+  singleDose?: boolean
   enabled: boolean
   /** Resource/HP/enemy HP threshold as a 0-1 ratio, depending on the item effect. */
   threshold: number

@@ -41,6 +41,26 @@ try {
     assert.equal(matches.length, 1, suffix);
     await db.exec(await read('../../supabase/migrations/' + matches[0]));
   }
+  const guard = await read('../../supabase/migrations/20261231050000_inventory_stacks.sql')
+  const checkGuard = async () => (await db.query(`select pg_get_functiondef(p.oid) as definition
+    from pg_proc p where p.oid in (to_regprocedure('public.manage_sandbox(text,text,timestamptz)'),
+    to_regprocedure('ii_private.guard_inventory_version()')) order by p.proname`)).rows
+  const prior = await checkGuard()
+  const original = await snapshot(db)
+  await db.exec(guard.replace(/commit;\s*$/, 'rollback;'))
+  assert.deepEqual(await snapshot(db), original)
+  assert.deepEqual(await checkGuard(), prior)
+  await db.exec(guard)
+  const guarded = await checkGuard()
+  assert.equal(guarded.length, 2)
+  const upgraded = await snapshot(db)
+  assert.deepEqual(upgraded.saves, original.saves)
+  await db.exec(guard)
+  assert.deepEqual(await checkGuard(), guarded)
+  assert.deepEqual(await snapshot(db), upgraded)
+  await db.exec(await read('./inventory-stacks.sql'))
+  assert.deepEqual(await snapshot(db), upgraded)
+  console.log('PASS: v2/v3 upgrade, stale CAS, downgrade guard, metadata, sandbox clone, repeat and rollback')
   await db.exec(await read('./sandbox-clients.sql'));
   console.log('PASS: session clock, direct tester/admin tools, OAuth denial without audit');
   console.log((await db.query('select version()')).rows[0].version);

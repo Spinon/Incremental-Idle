@@ -10,7 +10,6 @@ import DecisionDialog from './components/DecisionDialog'
 import { ActiveInterruption } from './hooks/activeInterruption'
 import InterruptionDialog from './components/InterruptionDialog'
 import HouseInterior from './components/HouseInterior'
-import MarketInterior from './components/MarketInterior'
 import TowerInterior from './components/TowerInterior'
 import RedTowerInterior from './components/RedTowerInterior'
 import RedTowerBlockedTransition from './components/RedTowerBlockedTransition'
@@ -51,6 +50,7 @@ const QuestPanel = lazy(() => import('./components/QuestPanel'))
 const AchievementPanel = lazy(() => import('./components/AchievementPanel'))
 const WhiteTowerInterior = lazy(() => import('./components/WhiteTowerInterior'))
 const GuardianTrial = lazy(() => import('./components/GuardianTrial'))
+const MarketInterior = lazy(() => import('./components/MarketInterior'))
 const TileMarketInterior = lazy(() => import('./components/TileMarketInterior'))
 const RedTowerVictory = lazy(() => import('./components/RedTowerVictory'))
 const PartyPanel = lazy(() => import('./components/PartyPanel'))
@@ -375,7 +375,7 @@ function GameRoot() {
           <div className="ii-battle-layout">
             <div className="ii-stage">
               {scene === 'home'   ? <HouseInterior /> :
-               scene === 'market' ? <MarketInterior key={interiorKey} /> :
+               scene === 'market' ? <TabBoundary isEn={lang === 'en'}><MarketInterior key={interiorKey} /></TabBoundary> :
                scene === 'tileMarket' ? <TabBoundary isEn={lang === 'en'}><TileMarketInterior key={interiorKey} /></TabBoundary> :
                scene === 'tower'  ? <TowerInterior key={interiorKey} /> :
                scene === 'whiteTower' ? <TabBoundary isEn={lang === 'en'}><WhiteTowerInterior key={interiorKey} /></TabBoundary> :

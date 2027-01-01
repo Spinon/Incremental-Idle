@@ -9,7 +9,7 @@ import { useHeroStore } from '../store/heroStore'
 import { useInventoryStore } from '../store/inventoryStore'
 import { useSpellStore, getKnownWordIds, getPlayerSpells } from '../store/spellStore'
 import { useHeroStats } from '../lib/heroDerived'
-import { useConsumableById as consume } from '../lib/consumables'
+import { useConsumableById as consume, useFullResources } from '../lib/consumables'
 import { spellCosts } from '../modules/hero/stats'
 import { canTargetSpell } from '../modules/fight/combat'
 
@@ -46,10 +46,11 @@ export function useBattleView() {
   const cast = useSpellStore(s => s.castSpell)
   const available = useMemo(() => getPlayerSpells(getKnownWordIds(earned, bits), crafted), [earned, bits, crafted])
 
+  const full = useFullResources(derivedStats)
   const items = quickslots.map((id, slot) => {
     const item = id ? consumables.find(c => c.id === id) : null
     const itemCd = item && (item.cooldownTurns ?? 0) > 0 ? cooldowns['consumable_cd_' + item.effect] ?? 0 : 0
-    return { item, itemCd, itemAuto: !!(item && consumableAutoSlots[slot]?.enabled),
+    return { item, itemCd, itemFull: !!item && full(item.effect), itemAuto: !!(item && consumableAutoSlots[slot]?.enabled),
       activate: () => { if (item && !itemCd) consume(item.id) } }
   })
   const spells = spellSlots.map((id, slot) => {

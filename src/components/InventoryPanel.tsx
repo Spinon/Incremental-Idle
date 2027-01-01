@@ -1,3 +1,5 @@
+import { scaledLine } from '../modules/loot/consumableScale'
+import { freeShortcut } from '../modules/loot/consumables'
 import { useWeaponGuards } from './battle/heroSheets'
 import { getTargetEquipKey } from '../modules/loot/equipment'
 import { useHeroStats } from '../lib/heroDerived'
@@ -11,7 +13,7 @@ import { ATTR_LABEL_PT, ATTR_LABEL_EN, getItemDisplayName } from '../formulas/it
 import { chestOpenSeconds } from '../formulas/chests'
 import { treasureMaxWeaponTier } from '../formulas/weapons'
 import { cn } from '../lib/utils'
-import { consumableCooldownKey, useConsumableById } from '../lib/consumables'
+import { consumableCooldownKey, useConsumableById, useFullResources } from '../lib/consumables'
 import type { Item, ItemRarity, EquipmentKey, ItemStats, AutoConsumableConfig, Consumable, ConsumableEffect, TreasureChest } from '../types/item'
 import WeaponsPanel from './WeaponsPanel'
 import { Check, ChevronRight, Coins, Keyboard, LockKeyhole, Package, Settings2, Shirt, Swords, Timer, Trash2, UserRound } from 'lucide-react'
@@ -612,7 +614,10 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
   }
 
   // ── Equipment stat totals ──
+  const xpToNext = useHeroStore(s => s.xpToNext)
   const { equipBonuses, derived: derivedForChest } = useHeroStats()
+  const full = useFullResources(derivedForChest)
+  const free = freeShortcut(quickslots, consumableAutoSlots)
   const hasEquipBonuses =
     Object.entries(equipBonuses).some(([k, v]) => k !== 'attrBonus' && (v as number) !== 0) ||
     Object.keys(equipBonuses.attrBonus).length > 0
@@ -727,7 +732,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
     const cdSuffix = (c.cooldownTurns ?? 0) > 0
       ? ` · CD ${c.cooldownTurns} ${isEn ? 'turns' : 'turnos'}`
       : ''
-    return consumableEffectBase(c) + cdSuffix
+    return (scaledLine(c, isEn, derivedForChest, xpToNext) ?? consumableEffectBase(c)) + cdSuffix
   }
 
   function consumableEffectBase(c: Consumable): string {
@@ -936,7 +941,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
         {/* Header: label + quickslots */}
         <div className="flex items-center gap-3 mb-3 flex-wrap">
           <p className="text-[9px] text-slate-400 dark:text-slate-600 uppercase tracking-widest font-semibold shrink-0">
-            {isEn ? `Consumables (${consumables.length}/${MAX_CONSUMABLES})` : `Consumíveis (${consumables.length}/${MAX_CONSUMABLES})`}
+            {isEn ? 'Consumables' : 'Consumíveis'} · {consumables.length}/{MAX_CONSUMABLES} {isEn ? 'stacks' : 'pilhas'}
           </p>
           {/* Quickslot strip */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -957,7 +962,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                     }
                   }}
                   title={qcon ? (isEn ? qcon.nameEn : qcon.name) : (isEn ? `Quickslot ${slot + 1}` : `Atalho ${slot + 1}`)}
-                  aria-label={(isEn ? 'Quickslot ' : 'Atalho ') + (slot + 1) + (qcon ? ': ' + (isEn ? qcon.nameEn : qcon.name) : '')}
+                  aria-label={(isEn ? 'Quickslot ' : 'Atalho ') + (slot + 1) + (qcon ? ': ' + (isEn ? qcon.nameEn : qcon.name) + ' ×' + (qcon.qty ?? 1) : '')}
                   style={{ width: 40, height: 40, position: 'relative' }}
                   className={cn(
                     'rounded-lg border-2 flex flex-col items-center justify-center text-[8px] font-bold transition-all shrink-0',
@@ -969,7 +974,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                   )}
                 >
                   {qcon
-                    ? <><span className="text-base leading-none">{qcon.icon}</span><span className={cn('text-[7px]', RARITY_TEXT[qcon.rarity])}>{slot + 1}</span>{itemAuto && <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-500 border border-white dark:border-slate-800" />}</>
+                    ? <><span className="text-base leading-none">{qcon.icon}</span><span className={cn('text-[7px]', RARITY_TEXT[qcon.rarity])}>×{qcon.qty ?? 1}</span>{itemAuto && <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-500 border border-white dark:border-slate-800" />}</>
                     : <span className="text-slate-400 dark:text-slate-600">{slot + 1}</span>
                   }
                 </button>
@@ -1009,6 +1014,10 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
             <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
               {isEn ? 'Consumable Auto-use' : 'Auto-uso de consumíveis'}
             </p>
+            <p className="text-xs mb-2">
+              {isEn ? 'Auto repeats until empty. Turn Auto off and on to repeat inherited single doses.'
+                : 'O automático repete até acabar. Para repetir uma dose herdada, desligue e religue o automático.'}
+            </p>
             <div className="gear-auto-grid">
               {quickslots.map((qid, slot) => {
                 const c = qid ? consumables.find(x => x.id === qid) ?? null : null
@@ -1042,7 +1051,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                     </div>
                     <div className="mt-2 flex items-center gap-2">
                       <span className="text-[9px] text-slate-400 dark:text-slate-500 flex-1">
-                        {autoThresholdLabel(c, cfg)}
+                        {autoThresholdLabel(c, cfg)}{cfg.singleDose && ' · 1×'}
                       </span>
                       {(c?.effect === 'stamina' || c?.effect === 'mana' || c?.effect === 'physicalDamage') && (
                         <select
@@ -1137,7 +1146,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                       <span className={cn('text-[11px] font-bold', RARITY_TEXT[c.rarity])}>
                         {isEn ? c.nameEn : c.name}
                       </span>
-                      <span className="text-[8px] text-slate-400 dark:text-slate-600">Lv.{c.level}</span>
+                      <span className="text-[10px]">{RARITY_LABEL[c.rarity][isEn ? 1 : 0]} <strong>×{c.qty ?? 1}</strong></span>
                       {qslot !== -1 && (
                         <span className="text-[8px] font-semibold text-indigo-500 dark:text-indigo-400 bg-indigo-100 dark:bg-indigo-900/30 px-1 rounded">
                           {isEn ? `Q${qslot + 1}` : `A${qslot + 1}`}
@@ -1145,7 +1154,8 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                       )}
                     </div>
                     <p className="text-[9px] text-slate-500 dark:text-slate-500 mt-0.5">
-                      {consumableEffectDesc(c)}
+                      {c.reserve && (isEn ? 'Next dose · ' : 'Próxima dose · ')}{consumableEffectDesc(c)}
+                      {full(c.effect) && (isEn ? ' · Already full' : ' · Recurso cheio')}
                     </p>
                     {remaining > 0 && <p id={cooldownId} className="gear-consumable-cooldown">
                       <Timer size={14} aria-hidden="true"/>
@@ -1160,7 +1170,12 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                     <button
                       aria-pressed={isSel}
                       aria-label={isEn ? 'Assign to quickslot' : 'Atribuir atalho'}
-                      onClick={() => setSelectedCon(isSel ? null : c.id)}
+                      onClick={() => {
+                        if (!isSel && qslot < 0 && free >= 0) {
+                          assignQuickslot(free, c.id)
+                          setSelectedCon(null)
+                        } else setSelectedCon(isSel ? null : c.id)
+                      }}
                       className={cn(
                         'px-1.5 py-1 rounded text-[9px] font-semibold border transition-colors',
                         isSel
@@ -1174,7 +1189,7 @@ export default function InventoryPanel({ section }: { section: 'equips' | 'consu
                     {/* Use */}
                     <button
                       onClick={() => handleUseConsumable(c.id)}
-                      disabled={remaining > 0}
+                      disabled={remaining > 0 || full(c.effect)}
                       aria-label={isEn ? `Use ${c.nameEn}` : `Usar ${c.name}`}
                       aria-describedby={remaining > 0 ? cooldownId : undefined}
                       className="px-2 py-1 rounded text-[9px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-500 transition-colors"

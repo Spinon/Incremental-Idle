@@ -3,8 +3,8 @@ import { setup } from './scene-browser.mjs'
 
 export async function testSessionReplay(page, url) {
   await setup(page, url)
-  for (const profile of ['route', 'auto', 'defeat', 'full', 'gap', 'boss', 'skip', 'whiteTower']) {
-    await replay(page, profile, 20260617, 90000)
+  for (const profile of ['route', 'auto', 'supplies', 'inherited', 'defeat', 'full', 'gap', 'boss', 'skip', 'whiteTower']) {
+    await replay(page, profile, 20260617, 90000, ['supplies', 'inherited'].includes(profile) ? 8400 : 0)
   }
 }
 
@@ -73,9 +73,34 @@ async function replay(page, profile, runSeed, duration, split = 0) {
         autoSlots: [{ enabled: true, hpThreshold: 1 }] })
       battle.setState({ speed: 4 })
     }
+    if (profile === 'inherited') {
+      const { upgradeSupplySlots } = await import('/src/modules/loot/consumables.ts')
+      const { generateConsumable } = await import('/src/formulas/items.ts')
+      const draws = [0.99, 0.65]
+      const c = { ...generateConsumable(1, () => draws.shift(), 'old'), magnitude: 21, basis: undefined }
+      bag.setState(upgradeSupplySlots({
+        consumables: Array.from({ length: 15 }, (_, i) => ({ ...c, id: 'old' + i })),
+        quickslots: ['old0', null, null, null],
+        consumableAutoSlots: [{ enabled: true, threshold: 1 }],
+      }))
+    }
+    if (profile === 'supplies') {
+      const { generateConsumable } = await import('/src/formulas/items.ts')
+      for (const [slot, effect] of [4, 6, 3].entries()) {
+        const id = 'supply' + slot
+        const draws = [0, (effect + 0.5) / 10]
+        const c = generateConsumable(1, () => draws.shift(), id)
+        for (let i = 0; i < 4; i++) bag.getState().addConsumable({ ...c, id: i ? id + '-' + i : id })
+        bag.getState().assignQuickslot(slot, id)
+        bag.getState().setConsumableAutoSlot(slot, { enabled: true, threshold: 1 })
+      }
+    }
     if (profile === 'auto') {
-      const drink = { id: 'drink', name: 'Mana', nameEn: 'Mana', effect: 'mana', magnitude: 1, icon: 'M' }
+      const drink = { id: 'drink', name: 'Mana', nameEn: 'Mana', effect: 'mana', rarity: 'common', magnitude: 0.25, icon: 'M' }
+      hero.setState({ mana: 0 })
       bag.getState().addConsumable(drink)
+      bag.getState().addConsumable({ ...drink, id: 'refill' })
+      if (bag.getState().consumables.find(c => c.id === drink.id)?.qty !== 2) throw Error('missing stack')
       bag.getState().assignQuickslot(0, drink.id)
       bag.getState().setConsumableAutoSlot(0, { enabled: true, threshold: 0.8 })
       spells.setState({ craftedSpellIds: ['ignis_sagitta'], spellSlots: ['ignis_sagitta'],
@@ -256,7 +281,20 @@ async function replay(page, profile, runSeed, duration, split = 0) {
     assert.ok(cycle.journey.victories > 0)
     assert.ok(cycle.journey.tilesExplored > 0)
   }
-  if (profile === 'auto') assert.equal(snapshot.inventory.consumables.some(c => c.id === 'drink'), false)
+  if (profile === 'inherited') {
+    assert.equal(snapshot.inventory.consumables.find(c => c.id === 'old0').qty, 14)
+    assert.equal(snapshot.inventory.quickslots[0], 'old0')
+    assert.equal(snapshot.inventory.consumableAutoSlots[0].enabled, false)
+  }
+  if (profile === 'supplies') {
+    const qty = slot => snapshot.inventory.consumables.find(c => c.id === 'supply' + slot)?.qty ?? 0
+    assert.ok(qty(0) < 4 && qty(1) < 4, 'shield and bomb used')
+    assert.equal(qty(2), 4, 'tomes stay manual')
+  }
+  if (profile === 'auto') {
+    assert.equal(snapshot.inventory.consumables.some(c => c.id === 'drink' || c.id === 'refill'), false)
+    assert.equal(snapshot.inventory.quickslots[0], null)
+  }
   if (profile === 'whiteTower') {
     // Unattended play opens the passage and goes on, but never changes floor.
     const { biome, guardianDefeated, floors } = snapshot.map
