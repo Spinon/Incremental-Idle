@@ -18,6 +18,7 @@ import { MONSTER_MAP, MONSTERS, monsterName } from '../../data/monsters'
 import { TRAIT_INFO } from '../../data/traits'
 import { useT } from '../../i18n/useT'
 import { useSettingsStore } from '../../store/settingsStore'
+import { mapCellAt } from './mapInput'
 import DragGhost from './DragGhost'
 import { useActiveInterruption } from '../../hooks/activeInterruption'
 import { NOVA } from '../../lib/nova'
@@ -56,7 +57,8 @@ function levelColor(tileLv: number, heroLv: number): string {
 
 export default function MapSection() {
   const mapRef = useRef<HTMLDivElement>(null)
-  const [draggingId,  setDraggingId]  = useState<string | null>(null)
+  const [drag, setDrag] = useState<{ id: string; pointer: number } | null>(null)
+  const draggingId = drag?.id ?? null
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(null)
   const [zoom,        setZoom]        = useState(1.0)
   // The journal opens the map on the place of a quest.
@@ -190,7 +192,7 @@ export default function MapSection() {
     switchToFreeCamera()
     setCameraPos(eventFocus)
     setSelectedPos(eventFocus)
-    setDraggingId(null)
+    setDrag(null)
     setSelectedDeckId(null)
     const viewport = mapRef.current?.querySelector('.ii-map-viewport')
     if (!viewport) return
@@ -224,16 +226,31 @@ export default function MapSection() {
     }, FOLLOW_RESUME_DELAY_MS)
   }
 
+  // Automatic placement or a new journey can remove a held piece.
   useEffect(() => {
-    if (!draggingId) return
-    const clearDrag = () => setTimeout(() => setDraggingId(null), 0)
-    window.addEventListener('pointerup', clearDrag)
-    window.addEventListener('pointercancel', clearDrag)
-    return () => {
-      window.removeEventListener('pointerup', clearDrag)
-      window.removeEventListener('pointercancel', clearDrag)
+    if (draggingId && !deck.some(tile => tile.id === draggingId)) setDrag(null)
+    if (selectedDeckId && !deck.some(tile => tile.id === selectedDeckId)) setSelectedDeckId(null)
+  }, [deck, draggingId, selectedDeckId])
+
+  function place(id: string, x: number, y: number) {
+    handleManualMapInput()
+    if (placeTile(id, x, y)) setSelectedDeckId(null)
+  }
+
+  useEffect(() => {
+    const cancel = () => setDrag(null)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setDrag(null)
+      setSelectedDeckId(null)
     }
-  }, [draggingId])
+    window.addEventListener('blur', cancel)
+    window.addEventListener('keydown', escape)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      window.removeEventListener('keydown', escape)
+    }
+  }, [])
 
   const heroLevel = useHeroStore(s => s.level)
   const lang = useSettingsStore(s => s.lang)
@@ -444,7 +461,7 @@ export default function MapSection() {
         {NOVA && markPrompt ? markPrompt : NOVA ? <div className="ii-map-modes" role="group" aria-label={en ? 'Exploration' : 'Exploração'}>
           {(['manual', 'move', 'full'] as const).map(id => {
             const { icon: Icon, label } = modes[id]
-            return <button key={id} type="button" aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
+            return <button key={id} type="button" title={label} aria-label={label} aria-pressed={autoExplore === id} onClick={() => setAutoExplore(id)}><Icon size={16} />{label}</button>
           })}
         </div> : <button onClick={() => setAutoExplore(mode.next)} data-mode={autoExplore}
           title={`${en ? 'Switch to' : 'Mudar para'} ${modes[mode.next].label}`}>
@@ -488,16 +505,8 @@ export default function MapSection() {
             selectedDeckId={selectedDeckId}
             questMarkers={questMarkers}
             partyMarkers={partyMarkers}
-            onDrop={(tileId, x, y) => {
-              placeTile(tileId, x, y)
-              setDraggingId(null)
-              setSelectedDeckId(null)
-            }}
-            onPlaceSelected={(x, y) => {
-              if (!selectedDeckId) return
-              placeTile(selectedDeckId, x, y)
-              setSelectedDeckId(null)
-            }}
+            onDrop={place}
+            onPlaceSelected={(x, y) => { if (selectedDeckId) place(selectedDeckId, x, y) }}
             onTileClick={handleTileClick}
             onCameraChange={(x, y) => setCameraPos({ x, y })}
             onZoom={dir => setZoom(z => clampZoom(z + dir * ZOOM_STEP))}
@@ -551,8 +560,11 @@ export default function MapSection() {
 
           {!NOVA && markPrompt && <div className="ii-map-tools">{markPrompt}</div>}
 
-          {draggingId && <DragGhost tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
-            onEdge={(dx, dy) => setCameraPos(at => ({ x: at.x + dx / (52 * zoom), y: at.y + dy / (52 * zoom) }))} />}
+          {drag && <DragGhost pointerId={drag.pointer} tile={deck.find(tile => tile.id === draggingId)} dungeon={inDungeon} map={mapRef.current}
+            onEdge={(dx, dy, width) => {
+              const size = Math.round(baseTileSize(width) * zoom)
+              setCameraPos(at => ({ x: at.x + dx / size, y: at.y + dy / size }))
+            }} />}
           <TileDeck
             dungeon={inDungeon}
             deck={deck}
@@ -561,8 +573,13 @@ export default function MapSection() {
             maxDeck={maxDeck}
             tilesPlaced={tilesPlaced}
             selectedId={selectedDeckId}
-            onDragStart={setDraggingId}
-            onDragEnd={() => setDraggingId(null)}
+            activePointer={drag?.pointer}
+            onDragStart={(id, pointer) => setDrag({ id, pointer })}
+            onRelease={(id, x, y) => {
+              const cell = mapCellAt(mapRef.current, x, y)
+              if (cell && !pendingNormalizeId && !teleportSelecting) place(id, cell.x, cell.y)
+            }}
+            onDragEnd={() => setDrag(null)}
             onSelect={(id) => {
               if (pendingNormalizeId) {
                 if (normalizeDeckTileLevel(id, heroLevel)) {

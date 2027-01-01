@@ -20,7 +20,6 @@ interface Props {
   objective: boolean
   ally: boolean
   tileSize: number
-  onClick(): void
 }
 
 function visualContent(tile: PlacedTile, isPlayer: boolean): PlacedTile['content'] {
@@ -60,7 +59,7 @@ function buildTitle({ level, content, explored }: PlacedTile, en: boolean): stri
 }
 
 export default function MapTileCell({
-  tile, isPlayer, isDestination, isSelected, teleportRole, towerLabel, visibility, dungeon, objective, ally, tileSize, onClick,
+  tile, isPlayer, isDestination, isSelected, teleportRole, towerLabel, visibility, dungeon, objective, ally, tileSize,
 }: Props) {
   const en = useSettingsStore(s => s.lang === 'en')
   const content = visualContent(tile, isPlayer)
@@ -76,7 +75,6 @@ export default function MapTileCell({
 
   return (
     <div
-      onClick={onClick}
       title={coordinates ?? (visibility !== 'fog' ? buildTitle(tile, en) : undefined)}
       data-teleport={teleportRole}
       data-visibility={visibility}

@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react'
 import type { MapTile, PlacedTile, TileContent } from '../../types/map'
 import { getVisionRadius, useMapStore } from '../../store/mapStore'
 import { canPlaceTile, chebyshevDistance, DIR_DELTA, DIRS, DUNGEON_BOUNDS, gridKey } from '../../modules/world/grid'
+import { mapCellAt, TAP_SLOP } from './mapInput'
 import MapTileCell, { type Visibility } from './MapTileCell'
 import { TileIcon } from './TileArt'
 import { Flag, Package, Swords } from 'lucide-react'
@@ -117,7 +118,7 @@ export default function MapViewport({
   }, [])
 
   // Pixel-level pan — stores camera position at drag start
-  const panRef = useRef<{ mx: number; my: number; cx: number; cy: number; moved: boolean } | null>(null)
+  const panRef = useRef<{ pointer: number; mx: number; my: number; time: number; hint: boolean; cx: number; cy: number; moved: boolean } | null>(null)
   const pointersRef = useRef(new Map<number, { x: number; y: number }>())
   const pinchRef = useRef<{
     distance: number
@@ -125,7 +126,6 @@ export default function MapViewport({
     gridX: number
     gridY: number
   } | null>(null)
-  const suppressNextClick = useRef(false)
 
   function relativePoint(clientX: number, clientY: number) {
     const rect = containerRef.current?.getBoundingClientRect()
@@ -158,7 +158,6 @@ export default function MapViewport({
       gridY: cameraPos.y + (anchorY - vpH / 2) / tilePx,
     }
     panRef.current = null
-    suppressNextClick.current = true
   }
 
   function updatePinch() {
@@ -173,7 +172,7 @@ export default function MapViewport({
     const anchorY = (a.y + b.y) / 2
 
     const nextZoom = onZoomChange(pinch.zoom * (distance / pinch.distance))
-    const nextTilePx = Math.round(52 * nextZoom)
+    const nextTilePx = Math.round(baseTileSize(vpW) * nextZoom)
     onCameraChange(
       pinch.gridX - (anchorX - vpW / 2) / nextTilePx,
       pinch.gridY - (anchorY - vpH / 2) / nextTilePx,
@@ -187,16 +186,15 @@ export default function MapViewport({
     const point = relativePoint(e.clientX, e.clientY)
     pointersRef.current.set(e.pointerId, point)
 
+    e.currentTarget.setPointerCapture(e.pointerId)
     if (pointersRef.current.size >= 2) {
-      // Entering pinch mode — capture this pointer so we track it even if
-      // it leaves the viewport. Single-pointer clicks/pans do NOT capture
-      // so that onClick on child tiles still fires normally.
-      e.currentTarget.setPointerCapture(e.pointerId)
       startPinch()
       return
     }
-
-    panRef.current = { mx: e.clientX, my: e.clientY, cx: cameraPos.x, cy: cameraPos.y, moved: false }
+    panRef.current = {
+      pointer: e.pointerId, mx: e.clientX, my: e.clientY, cx: cameraPos.x, cy: cameraPos.y, moved: false,
+      time: e.timeStamp, hint: e.pointerType !== 'mouse' && NOVA && !!(e.target as Element).closest('[title]'),
+    }
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -210,24 +208,32 @@ export default function MapViewport({
       return
     }
 
-    if (!panRef.current) return
+    if (panRef.current?.pointer !== e.pointerId) return
     const dx = e.clientX - panRef.current.mx
     const dy = e.clientY - panRef.current.my
-    if (!panRef.current.moved && Math.hypot(dx, dy) > 4) panRef.current.moved = true
+    if (!panRef.current.moved && Math.hypot(dx, dy) <= TAP_SLOP) return
+    panRef.current.moved = true
     // Convert pixel drag to grid units
     onCameraChange(panRef.current.cx - dx / tilePx, panRef.current.cy - dy / tilePx)
   }
 
-  const handlePointerUp = (e: React.PointerEvent) => {
-    pointersRef.current.delete(e.pointerId)
-    if (pinchRef.current) {
-      suppressNextClick.current = true
-      pinchRef.current = null
-      panRef.current = null
-      return
-    }
-    if (panRef.current?.moved) suppressNextClick.current = true
+  function activate(x: number, y: number) {
+    if (selectedDeckId && !grid[gridKey(x, y)]) onPlaceSelected(x, y)
+    else onTileClick(x, y)
+  }
+
+  // A gesture can only activate its own cell. No global "skip next click":
+  // browsers often omit the compatibility click after dragging or pinching.
+  const finish = (e: React.PointerEvent) => {
+    if (!pointersRef.current.delete(e.pointerId)) return
+    const pan = panRef.current
+    pinchRef.current = null
     panRef.current = null
+    if (e.type !== 'pointerup' || pan?.pointer !== e.pointerId || pan.moved ||
+        (pan.hint && e.timeStamp - pan.time >= 450) ||
+        Math.hypot(e.clientX - pan.mx, e.clientY - pan.my) > TAP_SLOP) return
+    const cell = mapCellAt(containerRef.current, pan.mx, pan.my)
+    if (cell) activate(cell.x, cell.y)
   }
 
   function placementState(gx: number, gy: number): 'valid' | 'invalid' | 'none' {
@@ -310,8 +316,9 @@ export default function MapViewport({
       style={{ width: '100%', aspectRatio: '100 / 62', minHeight: 'var(--map-floor, 300px)', maxHeight: 'var(--map-ceiling, 468px)', overflow: 'hidden', touchAction: 'none' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
       onWheel={e => {
         onUserInteraction()
         onZoom(e.deltaY > 0 ? -1 : 1)
@@ -348,6 +355,9 @@ export default function MapViewport({
       {cells.map(({ key, gx, gy, left, top, tile, sight, vis, placement }) => (
         <div
           key={key}
+          data-map-cell={key}
+          data-placement={placement === 'valid' ? placement : undefined}
+          onClick={e => { if (e.detail === 0) activate(gx, gy) }}
           data-event-target={focus?.x === gx && focus.y === gy ? key : undefined}
           className="absolute"
           style={{ left, top, width: tilePx, height: tilePx, padding: tilePx < 36 ? 1 : 2 }}
@@ -365,11 +375,6 @@ export default function MapViewport({
               ally={allies.has(key)}
               visibility={vis}
               tileSize={tilePx}
-              onClick={() => {
-                if (suppressNextClick.current) { suppressNextClick.current = false; return }
-                onUserInteraction()
-                onTileClick(gx, gy)
-              }}
             />
           ) : (
             <div
@@ -378,20 +383,6 @@ export default function MapViewport({
                 (draggingId || selectedDeckId) && placement === 'valid' && 'border-2 border-dashed border-emerald-400/70 bg-emerald-900/20 hover:bg-emerald-900/35 cursor-copy',
                 (draggingId || selectedDeckId) && placement === 'invalid' && 'border-2 border-dashed border-red-500/60 bg-red-950/25 hover:bg-red-950/35 cursor-not-allowed',
               )}
-              onClick={() => {
-                if (suppressNextClick.current) { suppressNextClick.current = false; return }
-                onUserInteraction()
-                if (selectedDeckId) { onPlaceSelected(gx, gy); return }
-                onTileClick(gx, gy)
-              }}
-              onPointerUp={e => {
-                if (!draggingId) return
-                e.preventDefault()
-                e.stopPropagation()
-                suppressNextClick.current = true
-                onUserInteraction()
-                onDrop(draggingId, gx, gy)
-              }}
               onDragOver={e => {
                 e.preventDefault()
                 e.dataTransfer.dropEffect = draggingId !== null && placement === 'valid' ? 'move' : 'none'

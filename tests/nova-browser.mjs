@@ -22,7 +22,7 @@ try {
   const compact = [switchLayout, trial]
   for (const [width, height, lang, checks = all] of [
     [1366, 768, 'pt'], [1100, 700, 'en'], [390, 844, 'pt'], [360, 740, 'en'], [844, 390, 'pt'],
-    [320, 640, 'pt', [targetMark]], [820, 1180, 'en'], [2560, 1440, 'pt'], [667, 375, 'pt', compact], [568, 320, 'en', compact],
+    [320, 640, 'pt', [map, targetMark]], [820, 1180, 'en'], [2560, 1440, 'pt'], [667, 375, 'pt', compact], [568, 320, 'en', compact],
   ]) {
     const mobile = width < 1024
     const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
@@ -164,6 +164,23 @@ async function map(page, mobile) {
     }
   }
   assert.equal(await placed(), before + 1, 'a piece dragged from the deck lands on the map')
+  // Drags need not generate a click. The very next tap must select and place.
+  await press(mobile, piece)
+  assert.equal(await piece.getAttribute('aria-pressed'), 'true')
+  const target = page.locator('[data-map-cell][data-placement=valid]').first()
+  await press(mobile, target)
+  assert.equal(await placed(), before + 2, 'a single tap after a drag places once')
+  assert.equal(await page.locator('.ii-deck-piece').count(), 1)
+  assert.equal(await piece.getAttribute('aria-pressed'), 'false')
+  assert.equal(await page.locator('.ii-map-viewport').evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    for (let u = x + 4; u < x + width; u += 8) {
+      for (let v = y + 4; v < y + height; v += 8) {
+        if (document.elementFromPoint(u, v)?.matches('.ii-map-layout > div:last-child')) return false
+      }
+    }
+    return true
+  }), true, 'the transparent sidebar does not intercept the grid')
   const modes = page.locator('.ii-map-modes button')
   assert.equal(await modes.count(), 3)
   // Holding a piece while dragging it is not a long press, so the next tap still counts.

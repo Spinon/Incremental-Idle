@@ -17,6 +17,7 @@ import NovaRoom from './NovaRoom'
 import NovaStage from './NovaStage'
 import { usePressHint } from './usePressHint'
 import './nova.css'
+import './map.css'
 import './screens.css'
 import { SpriteOverrides } from '../components/SpriteSlot'
 

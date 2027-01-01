@@ -1,0 +1,60 @@
+/* Map only. The transparent area beside the collapsed list belongs to the grid. */
+.nv-sheet .ii-map-layout > div:last-child:not(:first-child) { pointer-events: none }
+.nv-sheet .ii-nearby { pointer-events: auto }
+.nv-sheet .ii-deck-piece[aria-pressed=true] { border-color: var(--ii-gold); outline: 2px solid var(--ii-gold); outline-offset: 1px }
+.nv-sheet .ii-deck-piece:focus-visible { outline: 3px solid var(--nv-paper) }
+.nv-sheet .ii-deck-piece { padding: 0; appearance: none; -webkit-touch-callout: none }
+
+/* Keep the timer and the scrolling hand on one line. */
+@media (max-width: 1899px) {
+  .nv-sheet .ii-deck { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 20px }
+  .nv-sheet .ii-deck > div:first-child { display: grid; grid-template-columns: auto auto; gap: 3px 6px; font-size: 17px; margin: 0 }
+  .nv-sheet .ii-deck > div:first-child > div { grid-column: 1 / -1; height: 5px }
+  .nv-sheet .ii-deck > div:first-child > span:last-child { grid-column: 1 / -1; text-align: center }
+  .nv-sheet .ii-deck-pieces { gap: 8px; padding: 4px; min-width: 0 }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 52px; height: 52px }
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { bottom: 72px; max-height: calc(100% - 84px) }
+}
+@media (max-width: 679px) and (orientation: portrait) {
+  .nv[data-tab-active=map] { grid-template-rows: minmax(168px, 24%) auto minmax(0, 1fr) calc(66px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 759px), (max-width: 959px) and (min-height: 551px), (max-aspect-ratio: 1/1), (max-height: 550px) {
+  /* Leave the central trail free, even on a short screen. */
+  .nv-sheet .ii-map-heading { inset: 6px 7px auto; padding: 0; display: grid; grid-template-columns: 52px 1fr 44px; gap: 3px }
+  .nv-sheet .ii-map-heading > button { width: 44px; height: 44px; justify-self: center; grid-column: 1 }
+  .nv-sheet .ii-map-heading > button:first-of-type { grid-row: 2 }
+  .nv-sheet .ii-map-heading > button:last-of-type { grid-row: 3 }
+  .nv-sheet .ii-map-heading h2 + span { grid-column: 3; grid-row: 1; min-height: 30px; font-size: 16px; gap: 3px; justify-content: center; padding: 2px 4px; margin: 0; min-width: 44px; width: max-content; justify-self: end }
+  .nv-sheet .ii-map-heading .ii-map-zoom { grid-column: 3; grid-row: 2 / 4; flex-direction: column-reverse; gap: 0; font-size: 16px }
+  .nv-sheet .ii-map-heading .ii-map-zoom button { min-width: 44px; min-height: 40px }
+  .nv-sheet .ii-map-layout > div:last-child:not(:first-child) { top: 6px; left: 6px }
+  .nv-sheet .ii-nearby { max-height: min(290px, calc(100cqh - 64px)) !important }
+  .nv-sheet .ii-nearby > [aria-expanded=false] { min-width: 52px; width: auto; padding: 0 4px; height: 38px; font-size: 16px }
+  .nv-sheet .ii-deck { padding: 3px 6px; gap: 4px }
+  .nv-sheet .ii-deck > div:first-child { gap: 3px; width: 46px; flex: none; font-size: 16px; text-align: center }
+  .nv-sheet .ii-deck > div:first-child > span:first-child { position: absolute; clip-path: inset(100%) }
+  .nv-sheet .ii-deck > div:first-child > span:nth-child(2) { grid-column: 1 / -1 }
+  .nv-sheet .ii-deck-pieces { gap: 6px }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: clamp(44px, 12vw, 52px); height: clamp(44px, 12vw, 52px) }
+  .nv-sheet .ii-map-explore { padding: 0 10px 13px; gap: 6px; font-size: 17px }
+  .nv-sheet .ii-map-explore button { min-width: 44px; min-height: 44px }
+  .nv-sheet .ii-map-modes button { padding: 0 5px }
+  .nv-sheet .ii-map-layout > div:first-child > div:not(.ii-map-viewport, .ii-deck) { bottom: 60px; max-height: calc(100% - 72px) }
+  .nv-sheet .ii-map-layout > div:first-child > .ii-map-place { max-height: calc(100% - 6px) !important }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .nv-sheet .ii-map-explore { padding: 0 10px 6px 14px }
+  .nv-sheet .ii-deck { padding-left: 14px }
+  .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { width: 44px; height: 44px }
+}
+
+/* The compact stage uses the short layout only while the map is open. */
+@container arena (height < 246px) {
+  .nv[data-tab-active=map] .nv-plate { right: calc(var(--stage-edge) + 50px) }
+  .nv[data-tab-active=map] .nv-plate strong { max-width: calc(100cqw - 158px) }
+}
+@container (width < 386px) {
+  .nv-sheet .ii-map-explore:has(.ii-map-risk) .ii-map-modes button { font-size: 0; gap: 0 }
+  .nv-sheet .ii-map-risk { min-width: 0 }
+  .nv-sheet .ii-map-risk span { white-space: nowrap }
+}

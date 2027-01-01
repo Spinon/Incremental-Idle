@@ -80,3 +80,42 @@ O mini player não existe na interface nova, por decisão de Lucas em 28/12/2026
 
 - Animação de caminhar do herói (UI-ART-02). Hoje o cenário anda e ele balança.
 - Decisões de Lucas: tema "Do bioma", teclas dos atalhos.
+
+## Prévia DEV do mapa sobre a 1.0.71
+
+Base c8f940a. Abrir **Jogar local → Mapa** na Nova. Em retrato de celular,
+a arena ocupa uma faixa mais baixa só nessa aba. A barra de ações fica
+disponível. Os controles de câmera ficam nas laterais e o tempo de geração
+fica junto das peças. Abaixo de 386 px, quando aparece o limite automático,
+os modos usam ícones com nome acessível e dica de toque longo.
+
+| Tela | Altura da grade, antes → DEV | Área que recebe comandos, antes → DEV |
+| --- | --- | --- |
+| 320 × 640 | 113 → 156 px | 13.076 → 38.320 px² |
+| 390 × 844 | 203 → 311 px | 54.497 → 107.993 px² |
+| 1366 × 768 | 420 → 468 px | 236.790 → 266.553 px² |
+
+Chromium, mapa manual, zoom 100%, 16 peças colocadas, quatro na mão e
+lista de inimigos recolhida. Área estimada por amostragem a cada quatro
+pixels CSS com `elementFromPoint` dentro da grade. O espaço transparente
+ao lado da lista interceptava comandos. Agora só a parte visível responde.
+
+### Gestos e regressão
+
+- Toque numa peça e depois na casa, ou arraste e solte. Tocar de novo
+  na mesma peça desmarca. Escape cancela. A seleção só é consumida
+  ao colocar com sucesso. A regra de encaixe continua em `placeTile`.
+- `TileDeck` captura o ponteiro até soltar ou cancelar. A posição final
+  identifica a casa sob o dedo. Um movimento predominantemente horizontal
+  rola uma mão longa. O gesto seguinte independe de o navegador emitir
+  um clique após o arrasto. Enter e Espaço ativam o botão de peça.
+- `MapViewport` distingue toque, pan e pinça. A tolerância é de 8 px CSS.
+  A câmera acompanha a peça após 220 ms na borda, sem mover a trilha
+  enquanto o dedo atravessa a margem vindo do deck.
+- Regressão em `node tests/nova-browser.mjs`, incluindo 320 px. Repetir
+  com dez peças, rolar a mão, arrastar devagar para a direita do herói
+  e colocar a próxima à esquerda por toque. Verificar duas colocações,
+  testar cancelamento, pinça e a primeira seleção depois de mover a câmera.
+  O mapa e a Clássica compartilham gestos. As regras visuais são da Nova.
+- Conferidos offline, retomada e névoa da Torre Branca em `tests/sandbox.mjs`
+  com dados sintéticos. Sem publicação, migração ou uso de contas reais.

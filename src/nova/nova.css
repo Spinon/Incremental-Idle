@@ -577,10 +577,9 @@
 .nv-sheet .ii-deck-pieces { flex-wrap: nowrap; gap: 12px; overflow: auto hidden; padding: 4px 4px 6px; scrollbar-width: thin; scrollbar-color: var(--ii-line) transparent }
 .nv-sheet :is(.ii-deck-piece, .ii-deck-gap) { flex: none; width: 60px; height: 60px }
 .nv-sheet .ii-deck-gap { border: 3px solid var(--ii-line); border-radius: 0 }
-/* The finger always takes a piece, unless the deck is long enough to slide sideways. */
+/* TileDeck distinguishes sideways swipes from diagonal map drops. */
 .nv-sheet .ii-deck-piece { touch-action: none; cursor: grab }
 .nv-sheet .ii-deck-pieces { overscroll-behavior: contain }
-.nv-sheet .ii-deck-pieces:has(> :nth-child(6)) .ii-deck-piece { touch-action: pan-x }
 /* Chosen place: its own close button, clear of the main action */
 .nv-sheet .ii-map-place { padding: 10px 52px 10px 12px !important }
 .nv-sheet .ii-map-place-close { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ii-muted); padding: 0 !important }

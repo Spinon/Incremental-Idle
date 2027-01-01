@@ -1,3 +1,6 @@
+import { useRef } from 'react'
+import { NOVA } from '../../lib/nova'
+import { TAP_SLOP } from './mapInput'
 import type { MapTile } from '../../types/map'
 import { tileGenerationIntervalMs } from '../../store/mapStore'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -12,13 +15,15 @@ interface Props {
   maxDeck: number
   tilesPlaced: number
   selectedId?: string | null
-  onDragStart(id: string): void
+  activePointer?: number
+  onDragStart(id: string, pointer: number): void
+  onRelease(id: string, x: number, y: number): void
   onDragEnd(): void
   onSelect?(id: string): void
 }
 
 export default function TileDeck({
-  dungeon, deck, deckAccum, moveSpeed, maxDeck, tilesPlaced, selectedId, onDragStart, onDragEnd, onSelect,
+  dungeon, deck, deckAccum, moveSpeed, maxDeck, tilesPlaced, selectedId, activePointer, onRelease, onDragStart, onDragEnd, onSelect,
 }: Props) {
   const interval    = tileGenerationIntervalMs(moveSpeed, tilesPlaced)
   const isFull      = deck.length >= maxDeck
@@ -53,6 +58,8 @@ export default function TileDeck({
             dungeon={dungeon}
             tile={tile}
             selected={selectedId === tile.id}
+            activePointer={activePointer}
+            onRelease={onRelease}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             onSelect={onSelect}
@@ -74,21 +81,66 @@ function TileCard({
   dungeon,
   tile,
   selected,
+  activePointer,
+  onRelease,
   onDragStart,
   onDragEnd,
   onSelect,
-}: { dungeon: boolean; tile: MapTile; selected?: boolean; onDragStart(id: string): void; onDragEnd(): void; onSelect?(id: string): void }) {
+}: Pick<Props, 'dungeon' | 'activePointer' | 'onRelease' | 'onDragStart' | 'onDragEnd' | 'onSelect'> &
+  { tile: MapTile; selected?: boolean }) {
   const en = useSettingsStore(s => s.lang === 'en')
+  const down = useRef<{
+    pointer: number; x: number; y: number; time: number
+    intent: 'tap' | 'drag' | 'scroll'; scrollLeft: number
+  } | null>(null)
+  function cancel(pointer: number) {
+    if (down.current?.pointer !== pointer) return
+    down.current = null
+    if (activePointer === pointer) onDragEnd()
+  }
   return (
-    <div
+    <button
+      type="button"
+      aria-pressed={!!selected}
       onPointerDown={e => {
-        // A finger captures the piece it touches; let go, so the drop reaches the map.
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
-        onDragStart(tile.id)
+        if (!e.isPrimary || e.button !== 0 || activePointer !== undefined) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        down.current = {
+          pointer: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp,
+          intent: 'tap', scrollLeft: e.currentTarget.parentElement!.scrollLeft,
+        }
+        onDragStart(tile.id, e.pointerId)
       }}
-      onPointerUp={onDragEnd}
-      onPointerCancel={onDragEnd}
-      onClick={() => onSelect?.(tile.id)}
+      onPointerMove={e => {
+        const d = down.current
+        if (d?.pointer !== e.pointerId) return
+        const dx = e.clientX - d.x, dy = e.clientY - d.y
+        const row = e.currentTarget.parentElement!
+        // Native pan-x also cancels diagonal drops. Only lock a horizontal swipe
+        // when this particular hand overflows and the finger stays in the row.
+        if (d.intent === 'tap' && Math.hypot(dx, dy) > TAP_SLOP) {
+          const swipe = e.pointerType === 'touch' && row.scrollWidth > row.clientWidth &&
+            Math.abs(dx) > Math.abs(dy) * 2.5 && Math.abs(dy) < row.clientHeight / 2
+          d.intent = swipe ? 'scroll' : 'drag'
+          if (swipe) onDragEnd()
+        }
+        if (d.intent === 'scroll') row.scrollLeft = d.scrollLeft - dx
+      }}
+      onPointerUp={e => {
+        const d = down.current
+        if (d?.pointer !== e.pointerId) return
+        cancel(e.pointerId)
+        if (activePointer !== e.pointerId || d.intent === 'scroll') return
+        if (d.intent === 'drag' || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) {
+          onRelease(tile.id, e.clientX, e.clientY)
+        } else if (!NOVA || e.pointerType === 'mouse' || e.timeStamp - d.time < 450) {
+          onSelect?.(tile.id)
+        }
+      }}
+      onLostPointerCapture={e => cancel(e.pointerId)}
+      onPointerCancel={e => cancel(e.pointerId)}
+      // Keyboard and assistive activation. Pointer taps already committed on release.
+      onClick={e => { if (e.detail === 0) onSelect?.(tile.id) }}
       className={cn(
         'ii-deck-piece relative w-[52px] h-[52px] cursor-pointer active:cursor-grabbing select-none hover:brightness-110',
         selected && 'ring-2 ring-sky-400 ring-offset-1 ring-offset-slate-900',
@@ -106,6 +158,6 @@ function TileCard({
         )}
         <TileLevel level={tile.level} />
       </div>
-    </div>
+    </button>
   )
 }
