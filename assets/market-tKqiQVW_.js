@@ -1,0 +1,1 @@
+var e=`/Incremental-Idle/assets/market-D15L7GhI.webp`;export{e as t};
