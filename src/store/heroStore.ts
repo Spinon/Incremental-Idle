@@ -7,7 +7,7 @@ import { useMapStore } from './mapStore'
 import { allocatePoints, INITIAL_ATTRS, refundAttribute } from '../modules/hero/attributes'
 import { advanceResources, clampResources, gainHeroXp, xpForLevel } from '../modules/hero/resources'
 import type { Speed } from './battleStore'
-import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, mergeSave, migrateSave } from './gamePersistence'
+import { SAVE_KEYS, SAVE_SCHEMA_VERSION, gameStorage, isPlainRecord, mergeSave, migrateSave } from './gamePersistence'
 import { requestCriticalCloudSave } from '../lib/cloudAutosave'
 import { MAX_SKIP_CHARGES } from '../modules/hero/skipCharges'
 
@@ -202,11 +202,19 @@ export const useHeroStore = create<HeroStore>()(
     migrate: migrateSave,
     // Floating labels are presentation state, not a reward to replay on load.
     partialize: ({ lastXpGain, lastXpGainAt, xpGainVersion, lastGoldGain, lastGoldGainAt, goldGainVersion, ...hero }) => hero,
-    merge: (saved, current) => ({
-      ...mergeSave(saved, current),
-      lastXpGain: 0, lastXpGainAt: 0, xpGainVersion: 0,
-      lastGoldGain: 0, lastGoldGainAt: 0, goldGainVersion: 0,
-    }),
+    merge: (saved, current) => {
+      const hero = mergeSave(saved, current)
+      // Keep valid in-flight thresholds. A missing legacy cost must never inherit
+      // level one's 102 XP, trigger an unsolicited level-up or erase banked XP.
+      const cost = isPlainRecord(saved) ? saved.xpToNext : undefined
+      const xpToNext = typeof cost === 'number' && Number.isFinite(cost) && cost > hero.xp
+        ? cost : Math.max(hero.xp + 1, xpForLevel(hero.level))
+      return {
+        ...hero, xpToNext,
+        lastXpGain: 0, lastXpGainAt: 0, xpGainVersion: 0,
+        lastGoldGain: 0, lastGoldGainAt: 0, goldGainVersion: 0,
+      }
+    },
   }
   )
 )

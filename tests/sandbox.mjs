@@ -13,7 +13,7 @@ import { testHero } from './hero-browser.mjs'
 import { testAchievements } from './achievements-browser.mjs'
 import { testAutoGap, testBiome, testGuardianEscape, testGuardianTrial, testTowerInterruption, testAutoTowerInterruption, testOfflineInterruption, testWhiteTower, testWorldEscape, testWorldOrigin, testStartingMarket, testWorldPlacement, testTileScaling } from './world-browser.mjs'
 import { testFightSpells } from './fight-spells.mjs'
-import { testFightClock, testFightReplay, testTierRewards, testBossWorker, testFightTraits, testFightRescue, testFightSkip } from './fight-browser.mjs'
+import { testFightClock, testFightReplay, testTierRewards, testXpMigration, testBossWorker, testFightTraits, testFightRescue, testFightSkip } from './fight-browser.mjs'
 import { testScaledDoses, testConsumableStacks, testFullLoot, testLootLegacy, testLootOffline, testMarket, testTilePurchase, testVictory } from './loot-browser.mjs'
 import { testAchievementConflict, testAchievementUpgrade, testCycleConflict, testPartyConflict, testFightConflict, testProgressionConflict, testProgressionSave, testWorldConflict } from './progression-save.mjs'
 import { testRecovery } from './recovery.mjs'
@@ -28,7 +28,7 @@ import { testInvalidRemote } from './invalid-remote.mjs'
 import { testSaveRecovery, testOfflinePreview } from './save-recovery.mjs'
 
 const server = await createServer({
-  envFile: false,
+  envFile: false, cacheDir: '.qa/sandbox/cache',
   server: { host: '127.0.0.1', port: 0, hmr: false },
   plugins: [{
     name: 'synthetic-sessions',
@@ -57,7 +57,7 @@ try {
     testSessionFailures, testDungeonRestore, testInvalidRemote, testSaveRecovery, testOfflinePreview, testLegacyImport,
     testSaveFrequency, testMapClock, testProgressionSave, testProgressionConflict, testHero,
     testVictory, testLootLegacy, testLootOffline, testMarket, testScaledDoses, testConsumableStacks, testTilePurchase, testFullLoot, testFightSpells,
-    testFightClock, testFightSkip, testFightReplay, testTierRewards, testBossWorker, testFightTraits, testFightRescue, testFightConflict,
+    testFightClock, testFightSkip, testFightReplay, testTierRewards, testXpMigration, testBossWorker, testFightTraits, testFightRescue, testFightConflict,
     testWorldEscape, testWorldOrigin, testStartingMarket, testWorldPlacement, testTileScaling, testAutoGap, testBiome, testTowerInterruption, testAutoTowerInterruption, testOfflineInterruption, testWhiteTower, testGuardianEscape, testGuardianTrial, testWorldConflict, testCycleConflict,
     testAchievementConflict, testAchievementUpgrade, testAchievements,
     testSceneTowers, testSceneControls, testSceneChain, testSceneBlocked, testSceneBoss,

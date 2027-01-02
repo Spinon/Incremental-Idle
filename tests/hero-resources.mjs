@@ -11,11 +11,11 @@ const stats = Object.freeze({
   maxStamina: 100, maxMana: 150, staminaRegen: 4, staminaEfficiency: 2, manaRegen: 0.5,
 })
 
-test('the level curve compounds 5% after level 50 and 3% for each level past 60', () => {
-  assert.deepEqual([1, 2, 10, 50, 51, 60, 61, 85, 100].map(xpForLevel),
-    [102, 276, 6326, 266996, 293871, 671376, 719310, 3228366, 7418232])
-  assert.deepEqual(inspectLevel(50), { level: 50, xpToNext: 266996, pointsPerLevel: 3, lateMultiplier: 1 })
-  assert.deepEqual(inspectLevel(51), { level: 51, xpToNext: 293871, pointsPerLevel: 3, lateMultiplier: 1.05 })
+test('the native cost stays unchanged through level 20 and preserves the late curve on the base', () => {
+  assert.deepEqual([1, 2, 10, 20, 21, 30, 40, 50, 51, 60, 61, 85, 100].map(xpForLevel),
+    [102, 276, 6326, 30767, 34482, 91581, 253145, 590996, 651363, 1439376, 1546362, 6523866, 13562232])
+  assert.deepEqual(inspectLevel(50), { level: 50, xpToNext: 590996, pointsPerLevel: 3, lateMultiplier: 1 })
+  assert.deepEqual(inspectLevel(51), { level: 51, xpToNext: 651363, pointsPerLevel: 3, lateMultiplier: 1.05 })
   assert.equal(inspectLevel(61).lateMultiplier, 1.05 ** 10 * 1.03)
 })
 
@@ -31,17 +31,17 @@ test('one reward can cross multiple levels and keeps the remainder and all point
 
 test('only the first threshold comes from the saved state', () => {
   const saved = { ...hero, level: 50, xpToNext: 20 }
-  assert.deepEqual(gainHeroXp(saved, 293882, 1), {
-    level: 52, xp: 1, xpToNext: 323159, freePoints: 13, actual: 293882,
+  assert.deepEqual(gainHeroXp(saved, 651374, 1), {
+    level: 52, xp: 1, xpToNext: 716375, freePoints: 13, actual: 651374,
   })
 })
 
-test('a legacy level 85 save above the new cost keeps its original threshold until level 86', () => {
+test('a legacy level 85 save below the new cost keeps its original threshold until level 86', () => {
   const saved = { level: 85, xp: 5221370, xpToNext: 5221372, freePoints: 4 }
   const pending = gainHeroXp(saved, 1, 1)
   assert.deepEqual(pending, { ...saved, xp: 5221371, actual: 1 })
   assert.deepEqual(gainHeroXp(pending, 8, 1), {
-    level: 86, xp: 7, xpToNext: 3419481, freePoints: 7, actual: 8,
+    level: 86, xp: 7, xpToNext: 6869433, freePoints: 7, actual: 8,
   })
 })
 
@@ -109,4 +109,14 @@ test('bad time and speed do not advance resources and invalid stats cannot poiso
   assert.deepEqual(advanceResources(resources, 0, 7, stats), resources)
   assert.deepEqual(advanceResources(resources, 1000, 2, { ...stats, staminaEfficiency: 0, manaRegen: NaN }),
     { stamina: 34, mana: 20 })
+})
+
+test('stored XP buys the rest of the old level once, then new costs apply even across multiple levels', () => {
+  const saved = { level: 60, xp: 671375, xpToNext: 671376, freePoints: 7 }
+  assert.deepEqual(gainHeroXp(saved, 0, 1), { ...saved, actual: 0 })
+  const next = gainHeroXp(saved, 1, 1)
+  assert.deepEqual(next, { level: 61, xp: 0, xpToNext: 1546362, freePoints: 10, actual: 1 })
+  const big = gainHeroXp(saved, 1546370, 1)
+  assert.deepEqual(big, { level: 62, xp: 7, xpToNext: xpForLevel(62), freePoints: 13, actual: 1546370 })
+  for (let i = 1; i <= 300; i++) assert.ok(xpForLevel(i+1) > xpForLevel(i))
 })

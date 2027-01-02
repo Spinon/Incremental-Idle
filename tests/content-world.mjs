@@ -53,3 +53,13 @@ test('fog checks thresholds, exclusions, duplicate weights and actual activation
   for (const expected of ['minTilesPlaced', 'duplicada', 'weight', 'tipo criado', 'dungeonEvent',
     'sem NPC', 'entrada sem efeito', 'sem regra inicial']) assert.ok(errors.includes(expected), expected)
 })
+
+test('monster growth accepts tenths and keeps the base integral', () => {
+  const errors = overrides => validateWorld({ ...catalog, monsters: catalog.monsters.map(
+    (m, i) => i ? m : { ...m, ...overrides }) }).join('\n')
+  assert.equal(errors({ pointsPerLevel: 3.6 }), '')
+  assert.match(errors({ basePoints: 2.5 }), /basePoints/)
+  for (const pointsPerLevel of [3.65, -0.1, null, '3.6', NaN, Infinity, 2 ** 53]) {
+    assert.match(errors({ pointsPerLevel }), /pointsPerLevel/)
+  }
+})

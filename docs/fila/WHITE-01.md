@@ -238,15 +238,14 @@ jornada, começando em 1. Se a ordem se tornar variável, passar a ordem da
 partida a `runTier`. Nenhuma regra de XP, limite de peças ou raridade precisa
 conhecer um nome de bioma.
 
-- XP comum de vitória, bônus de encontro comum, visita e exploração do grupo
-  recebe `1.5^(tier-1) × max(0.25, 0.9^max(0, nível-início+1))`, com início
-  em 20 e 40. Combina com o bônus do herói e a regra de diferença de nível
-  antes do arredondamento de cada concessão. Um grupo de exploradores é
-  resolvido junto no nível que o herói tinha no começo da rodada.
-- A regra independe das peças, inclusive após vencer o Guardião. O custo de
-  subir de nível, tomos, missões, arma e prêmios especiais não mudam.
-  Chefes, inclusive o demônio marcado da Torre Azul e o roteiro da Vermelha,
-  conservam o cálculo de XP. A visita continua sendo uma concessão separada.
+- XP regular de vitória, bônus de encontro comum, visita e exploração
+  do grupo usa o bônus do herói e o andar. Não aplica fator decrescente
+  pelo nível do herói. O custo de nível cresce conforme
+  [BAL-01](BAL-01.md#balanceamento-por-construção-nativa). Vencer o Guardião
+  libera a escala por peças. Mudar de andar altera o ganho regular sem
+  mudar a barra já ganha ou seu preço.
+- O Guardião, o demônio marcado da Torre Azul e o roteiro da Vermelha
+  preservam a regra de prêmio de chefe. Visitas são concessões separadas.
 - Novas rotações de masmorra e da Torre Branca usam três magias de dano
   distintas, no máximo comuns no primeiro andar e incomuns no segundo.
   O baralho menor consome menos sorteios de mundo ao embaralhar, portanto
@@ -258,20 +257,11 @@ conhecer um nome de bioma.
   no fluxo de combate. Abaixo de 15% o golpe físico permanece, e o registro
   mostra a falha sem aplicar a magia. O cursor salvo permite retomar o turno.
 - O Guardião continua exclusivo da torre e sempre Raro (+12). Em seu
-  cadastro, a base passa de 7 para 2 e o crescimento de 4 para 3.
-  O orçamento ideal de 75% seria `14,25 + 3 × nível`. O cadastro exige
-  inteiros. A base 2 resulta em `14 + 3 × nível` e deixa o orçamento meio
-  ponto abaixo do ideal com 200 peças. Uma mudança do bônus Raro
-  exigirá revisar a base. O motor continua distribuindo os pontos inteiros
-  com a variação nativa, sem qualquer fator após o sorteio. Permanecem
-  preferências, nível, caps, provas e os multiplicadores de chefe de
-  1,8 para PV, 1,25 para ataque e 1,2 para defesa.
-- Em 16.896 pares (níveis 11 a 43, sementes de combate 1 a 512), a diferença
-  absoluta média frente ao protótipo de ×0,75 após a distribuição foi
-  1,72% em PV, 0,68% em ataque, 2,12% em defesa, 1,19% em velocidade e
-  1,32% em magia. Com 200, 201, 350 e 620 peças antes de vencer, a mesma
-  semente produziu o mesmo encontro. Essa comparação mede atributos,
-  não a taxa de vitória da versão final.
+  cadastro, a base passa de 7 para 2 e o crescimento de 4 para 3,6.
+  O orçamento `14 + 3,6 × nível` recebe a escala de peças antes de
+  arredondar. Preservam-se nível, preferências, limites, provas e
+  multiplicadores de chefe de 1,8 para PV, 1,25 para ataque e 1,2 para
+  defesa. Veja o [teste da segunda tentativa](BAL-01.md#validação-do-retorno-à-torre-na-1073).
 - No estudo do Spy com o protótipo anterior à mudança de crescimento,
   9 de 12 chegaram à luta em até 24 h. Houve
   4 vitórias entre esses 9 com ×0,75, ante 1 com ×0,85. Os quatro tempos de
@@ -294,7 +284,7 @@ o limite por peças e o novo sorteio da masmorra, o mesmo caminho sem agrupar
 e o Worker otimizado coincidiram em batalhas, nível, XP, ouro, areia e nos
 dois cursores. A masmorra manteve 14.818 combates e o mesmo cursor de
 combate. O novo embaralhamento mudou o cursor do mundo e a visita recebeu
-14 XP. Na exploração automática foram 6.569 combates e 1.824.258 XP no
+55 XP. Na exploração automática foram 6.569 combates e 5.768.526 XP no
 nível 85. Estas são cargas sintéticas de regressão, sem relação com o
 tempo médio de uma jornada nova.
 

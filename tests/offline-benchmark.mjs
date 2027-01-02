@@ -19,12 +19,12 @@ const durations = [1, 4, 8, 24]
 const fixed = process.env.II_QA_FIXED === '1'
 const reference24h = {
   full: {
-    battles: 6569, level: 85, xp: 1824258, gold: 55359, sand: 101439,
+    battles: 6569, level: 85, xp: 5768526, gold: 55359, sand: 101439,
     combat: [1916577799, -1536456629, -1351743685, 908656720],
     world: [-1342525100, -948926050, -1549423301, 618066042],
   },
   dungeon: {
-    battles: 14818, level: 85, xp: 14, gold: 0, sand: 100656,
+    battles: 14818, level: 85, xp: 55, gold: 0, sand: 100656,
     combat: [1221005167, -1284851014, -1502750732, -1777609421],
     world: [-153387545, -1206455654, -774391221, 1631177252],
   },

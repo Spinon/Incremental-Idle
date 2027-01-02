@@ -57,9 +57,11 @@ export function validateWorld({ monsters, rules, classes, words, spells }) {
   for (const m of monsters) {
     const fail = message => errors.push('monsters.' + m.id + ': ' + message)
     if (!text(m.namePt) || !text(m.nameEn)) fail('nome PT/EN')
-    for (const field of ['basePoints', 'pointsPerLevel']) {
-      if (!Number.isSafeInteger(m[field]) || m[field] < 0) fail(field)
-    }
+    if (!Number.isSafeInteger(m.basePoints) || m.basePoints < 0) fail('basePoints')
+    // Growth may use tenths. Round only once, after scaling the full budget.
+    const growth = m.pointsPerLevel
+    if (!Number.isFinite(growth) || growth < 0 ||
+      !(Number.isSafeInteger(growth) || Number.isSafeInteger(growth * 10))) fail('pointsPerLevel')
     if (!Array.isArray(m.biomes) || m.biomes.some(b => !BIOMES.includes(b))
       || new Set(m.biomes).size !== m.biomes.length) fail('biomes inválidos')
     const p = m.preferences

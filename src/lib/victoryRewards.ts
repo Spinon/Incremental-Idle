@@ -87,7 +87,7 @@ export function grantVictoryRewards(derived: DerivedStats): boolean {
   // The Blue Tower uses a regular demon with a pending boss marker.
   const boss = defeatedEnemy.monsterVariant === 'boss' || defeatedEnemy.specialVictoryScript
     || map.blueTowerBossPending[x + ',' + y]
-  const regular = regularXpBonus(map.biome, level, derived.xpBonus)
+  const regular = regularXpBonus(map.biome, derived.xpBonus)
   const grantMonsterXp = createMonsterXpGrant(level, boss ? derived.xpBonus : regular, gainXp)
   map.recordProgress('victories')
   if (defeatedEnemy.monsterVariant === 'boss') map.recordProgress('bossesDefeated')

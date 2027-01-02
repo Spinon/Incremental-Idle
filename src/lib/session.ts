@@ -349,7 +349,7 @@ export function createSession(offline: boolean, observe?: (event: SessionEvent) 
       } else {
         ensureCurrentTileEncounter()
         const xp = useMapStore.getState().drainXp()
-        if (xp > 0) hero.gainXp(xp, regularXpBonus(useMapStore.getState().biome, useHeroStore.getState().level, derived.xpBonus))
+        if (xp > 0) hero.gainXp(xp, regularXpBonus(useMapStore.getState().biome, derived.xpBonus))
         collectWeaponMaterials()
         if (settledAt !== null && useMapStore.getState().scene === 'map') {
           battles++

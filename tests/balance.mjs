@@ -134,10 +134,9 @@ function measure({ level, build, totalMs, gap }, result) {
   assert.equal(hero.xpToNext, xpForLevel(hero.level))
   assert.equal(xp > 0, gap < 10)
   if (totalMs === 8 * hour) {
-    // Level 60 on the first floor is at the 25% floor. Round each grant separately.
-    const quarter = amount => Math.round(amount * 0.25)
-    const combat = rewards.reduce((n, e) => n + quarter(e.maxHp) + quarter(e.bonus), 0)
-    const exploration = result.visits.reduce((n, amount) => n + quarter(amount), 0)
+    // Level 60 on the first floor receives full XP without any gear bonus.
+    const combat = rewards.reduce((n, e) => n + e.maxHp + e.bonus, 0)
+    const exploration = result.visits.reduce((n, amount) => n + amount, 0)
     assert.equal(xp, combat + exploration)
     assert.ok(xp > 0 && xp < xpForLevel(level))
     assert.equal(firstLevelMs, null)

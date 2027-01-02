@@ -194,7 +194,8 @@ test('four hero-scaled rarities use the current full level cost and effective st
   assert.deepEqual(values('physicalDamage'), [150, 225, 325, 450])
   assert.deepEqual(values('shield'), [150, 220, 320, 450])
   assert.deepEqual(values('xp', xpForLevel(1)), [1, 2, 4, 8])
-  assert.deepEqual(values('xp', xpForLevel(60)), [671, 1343, 2686, 5371])
+  assert.deepEqual(values('xp', 671376), [671, 1343, 2686, 5371])
+  assert.deepEqual(values('xp', xpForLevel(60)), [1439, 2879, 5758, 11515])
   for (let level = 1; level <= 300; level++) {
     const cost = xpForLevel(level)
     const amounts = values('xp', cost)

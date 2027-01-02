@@ -2,6 +2,61 @@
 
 Implementação local em DEV após a decisão de design. Referência: [fila DEV](../../FILA.md).
 
+## Balanceamento por construção nativa
+
+Quando a curva ou a fórmula compartilhada já consegue representar um ajuste,
+mude primeiro os parâmetros de origem. Mantenha a regra no módulo do domínio
+e os valores no cadastro ou configuração apropriada. Um novo conteúdo deve
+poder usar o mesmo caminho de cálculo da prévia, da partida e do Worker.
+Evite calcular um resultado para depois corrigi-lo com uma exceção por ID,
+um desconto oculto ou uma segunda versão da mesma fórmula.
+
+Multiplicadores continuam úteis quando expressam uma mecânica que o jogador
+pode entender, como raridade, equipamento, efeito temporário ou avanço de
+andar. A pergunta para a revisão é se o fator representa uma regra própria
+ou apenas compensa uma entrada que já pode ser ajustada.
+
+- **Guardião da Torre Branca.** Com a raridade Rara (+12), o orçamento
+  `19 + 4 × nível` passou a `14 + 3,6 × nível`. A base é 2. A raridade soma
+  12 e o crescimento permite décimos. O motor arredonda o orçamento após
+  aplicar a escala de peças, antes da distribuição e da variação. O nível
+  continua em `max(nível do herói, nível da peça) + 3`.
+- **Experiência.** O ritmo de progressão vem da curva crescente de custo
+  por nível. O ganho regular recebe o bônus da posição na jornada, sem
+  descontar XP porque o herói atingiu um nível ou resolveu ficar em um
+  bioma. A posição pertence à ordem da partida. Não codificar a identidade
+  do bioma em cada recompensa. A regra de diferença de nível entre
+  monstro e herói é independente e já existia na 1.0.72.
+
+### Critério de QA
+
+Compare pelo menos dois níveis de cada lado da mudança, várias sementes
+pareadas e posições consecutivas da jornada. Confira valores antes e após
+arredondar, limites, bônus e interações com equipamentos, tomos, missões,
+armas e prêmios únicos. Teste saves legados perto de subir, recarga e
+saldo excedente, inclusive no Worker. Meça jornadas desde o início com
+recursos obtidos no jogo. Informe tempo observado, quantas chegaram ao
+objetivo e quantas acabaram sem chegar. Equivalência algébrica antes de
+arredondar não garante os mesmos resultados de combate ou progressão.
+
+### Validação do retorno à Torre na 1.0.73
+
+Em 24 sementes de mundo com quatro perfis (espada e escudo, espada e
+adaga, arco e cajado), 87 de 96 jornadas chegaram a 200 peças em até
+24 horas simuladas. Entraram na arena 79. Nove ficaram antes do marco
+e oito não chegaram à luta após o aviso. Os perfis partilham sementes.
+
+Com até duas doses e até quatro magias, 39/79 venceram de primeira
+(49,4%). Após derrota, casa e encerramento do mapa, 40/40 voltaram em
+até 24 horas adicionais, mediana 2h59min33s. A exploração gerou novos
+recursos e níveis para o herói e o Guardião. Sem mudar de estratégia,
+21/40 venceram ao voltar (60/79 acumuladas). Rever até quatro magias já
+aprendidas e ajustar a cura automática de 72% para 80%, ainda com até
+duas doses, recuperou 25/40 e levou a 64/79 (81,0%). A combinação de
+até seis magias, equipamento e consumo ampliado chegou a 74/79.
+As provas foram interrompidas perfeitamente pela automação. Esses
+resultados descrevem uma simulação, sem estimar a execução humana.
+
 ## Regras atuais
 
 - **Exploração:** o controle em Auto Move e Full Auto vai de +0 a +4 e
@@ -16,9 +71,12 @@ Implementação local em DEV após a decisão de design. Referência: [fila DEV]
   **Bloqueio por nível é intencional**: não trocar, descartar, elevar o risco,
   reiniciar a jornada ou falhar a dungeon por isso. Um novo nível pode tornar
   uma peça elegível. O teste de impasse físico continua independente.
-- **XP:** manter o custo já salvo até subir de nível. Base e curva até 60
-  intactas; depois, fator tardio 1,05^10 × 1,03^(nível − 60). Missões novas
-  acompanham a curva. XP de monstro integral até cinco níveis abaixo, depois
+- **XP na 1.0.73.** Somar `12 × max(0, nível − 20)³` ao custo nativo antes
+  do arredondamento final, fora do multiplicador tardio. O ganho regular
+  recebe `1 + 0,5 × (posição − 1)`. Manter nível, XP e custo válido salvo até
+  subir. Creditar o excedente e só então usar o novo custo. Sem custo
+  válido, reconstruir a meta a partir do nível e saldo sem conceder níveis.
+  Missões novas acompanham a curva. Missões já geradas preservam o prêmio. XP de monstro integral até cinco níveis abaixo, depois
   80/60/40/20% e zero a partir de dez. Usar o nível no início da liquidação
   para o combate e seu prêmio adicional. XP de casa e armas separado.
 - **Grimório:** após cinco duplicatas consecutivas, o próximo fragmento

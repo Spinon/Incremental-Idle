@@ -6,14 +6,12 @@ export function runTier(biome: Biome) {
   return BIOMES.indexOf(biome) + 1
 }
 
-const SOFTCAP_LEVELS = [20, 40]
-
-export function regularXpFactor(tier: number, level: number) {
-  const start = SOFTCAP_LEVELS[tier - 1] ?? 20 * tier
-  return 1.5 ** (tier - 1) * Math.max(0.25, 0.9 ** Math.max(0, level - start + 1))
+// Regular rewards only. The current journey has two positions (+0%, +50%).
+// Extend by a fixed number of percentage points per step, independently of level.
+export function regularXpFactor(tier: number) {
+  return 1 + (tier - 1) * 0.5
 }
 
-// Combine before gainHeroXp rounds the award. Only regular sources opt in.
-export function regularXpBonus(biome: Biome, level: number, bonus: number) {
-  return bonus * regularXpFactor(runTier(biome), level)
+export function regularXpBonus(biome: Biome, bonus: number) {
+  return bonus * regularXpFactor(runTier(biome))
 }

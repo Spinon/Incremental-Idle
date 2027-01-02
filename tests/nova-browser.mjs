@@ -168,7 +168,7 @@ async function map(page, mobile) {
       const send = (type, point) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point[0], y: point[1] }] : [] })
       await send('touchStart', [x, y])
       for (let i = 1; i <= 8; i++) await send('touchMove', [x + (cx + dx - x) * i / 8, y + (cy + dy - y) * i / 8])
-      await page.waitForTimeout(500)
+      await page.locator('[data-map-cell][data-placement=valid]').first().waitFor({ state: 'attached' })
       await send('touchEnd')
     } else {
       await page.mouse.move(x, y)

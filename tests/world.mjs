@@ -191,14 +191,11 @@ test('old journeys keep all tiles and roll the same capped fights as 200, includ
   }
 })
 
-test('regular XP depends on floor position and hero level independently of tile milestones', async () => {
+test('regular XP always pays full base plus the journey position bonus', async () => {
   const { regularXpFactor, regularXpBonus, runTier } = await import('../src/modules/world/tier.ts')
   assert.equal(runTier('forest'), 1)
   assert.equal(runTier('desert'), 2)
-  for (const [level, expected] of [[1, 1], [19, 1], [20, .9], [21, .81], [25, .531441],
-    [30, .313811], [32, .254187], [33, .25], [99, .25]]) {
-    assert.ok(Math.abs(regularXpFactor(1, level) - expected) < 1e-6)
-    assert.ok(Math.abs(regularXpFactor(2, level + 20) - 1.5 * expected) < 2e-6)
-  }
-  assert.equal(regularXpBonus('desert', 39, 1.2), 1.2 * 1.5)
+  assert.deepEqual([1, 2, 3, 4].map(regularXpFactor), [1, 1.5, 2, 2.5])
+  assert.equal(regularXpBonus('forest', 1.2), 1.2)
+  assert.equal(regularXpBonus('desert', 1.2), 1.2 * 1.5)
 })

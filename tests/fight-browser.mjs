@@ -298,7 +298,7 @@ export async function testTierRewards(page, url) {
     }))
   })
   // Round each award once, including the hero bonus. Only the visit scales on boss tiles.
-  for (const scale of [.81, 1.5]) {
+  for (const scale of [1, 1.5]) {
     for (const combat of [scale, 1, 1]) {
       assert.deepEqual(results.shift(), [true, false, Math.round(125 * combat)
         + Math.round(25 * combat) + Math.round(15 * scale)])
@@ -348,4 +348,45 @@ export async function testBossWorker(page, url) {
   const resumed = await page.evaluate(async () => (await import('/src/lib/sessionSnapshot.ts')).captureSession().battle)
   assert.deepEqual(JSON.parse(JSON.stringify(inspect(resumed))), JSON.parse(JSON.stringify(inspect(result.online))))
   console.log('PASS: first boss cast fizzles once on seed 73, combat state matches Worker and reload')
+}
+
+export async function testXpMigration(page, url) {
+  await page.addInitScript(() => {
+    if (localStorage['incremental-idle-local-play']) return
+    localStorage['incremental-idle-local-play'] = '1'
+    const seed = (key, state) => { localStorage['incremental-idle-' + key] = JSON.stringify({ version: 2, state }) }
+    seed('hero', { level: 60, xp: 671375, xpToNext: 671376, freePoints: 3 })
+    seed('battle', { speed: 0 })
+    seed('map', { autoExplore: 'manual', scene: 'map' })
+  })
+  await page.goto(url)
+  const read = async amount => {
+    await ready(page)
+    return page.evaluate(async gain => {
+      const { hero, flushLocalSave } = window.fight
+      if (gain) hero.getState().gainXp(gain, 1)
+      await flushLocalSave()
+      const { level, xp, xpToNext, freePoints } = hero.getState()
+      return [level, xp, xpToNext, freePoints]
+    }, amount)
+  }
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await read(0), [60, 671375, 671376, 3])
+    await page.reload()
+  }
+  assert.deepEqual(await read(6), [61, 5, 1546362, 6])
+  await page.reload()
+  assert.deepEqual(await read(0), [61, 5, 1546362, 6])
+  // Merge a partial legacy save using the same persistence adapter as reload.
+  const repaired = await page.evaluate(() => {
+    const { hero } = window.fight
+    const merge = hero.persist.getOptions().merge
+    return [undefined, 0, 102].map(xpToNext => {
+      const saved = { level: 60, xp: 700000, xpToNext }
+      const state = merge(saved, hero.getInitialState())
+      return [state.level, state.xp, state.xpToNext]
+    })
+  })
+  for (const state of repaired) assert.deepEqual(state, [60, 700000, 1439376])
+  console.log('PASS: legacy XP threshold, exact overflow, reload, missing or stale cost repaired without level-up')
 }

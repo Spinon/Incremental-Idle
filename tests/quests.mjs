@@ -16,7 +16,7 @@ test('collection names use the catalogue without exposing IDs or appending a plu
 
 test('collection and bounty XP follow the tile level curve at neutral variance', () => {
   const pos = { x: 0, y: 0 }
-  for (const [level, cost] of [[60, 671376], [61, 719310], [85, 3228366], [100, 7418232]]) {
+  for (const [level, cost] of [[60, 1439376], [61, 1546362], [85, 6523866], [100, 13562232]]) {
     const grid = { '6,0': { x: 6, y: 0, level, explored: false, content: { type: 'monster', monsterType: 'goblin' } } }
     for (const [difficulty, roll, regular, bounty] of [
       ['easy', 0.2, 0.10, 0.18], ['medium', 0.6, 0.25, 0.40], ['hard', 0.9, 0.50, 0.75],

@@ -121,7 +121,7 @@ export const usePartyStore = create<PartyStore>()(
         })
         const logs: PartyFightLog[] = []
         const xpBonus = outcomes.some(o => o.fight?.won)
-          ? regularXpBonus(map.biome, hero.level, getHeroDerived().xpBonus) : 0
+          ? regularXpBonus(map.biome, getHeroDerived().xpBonus) : 0
         const inventory = useInventoryStore.getState()
         for (const { npc, slot, position, fight, id } of outcomes) {
           if (!fight) continue

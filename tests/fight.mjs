@@ -292,9 +292,10 @@ test('Guardian grows from the rare template before allocation and keeps the stan
   const t = MONSTERS.find(m => m.id === 'white_guardian')
   const rare = MONSTER_RARITY_BONUS.rare
   assert.deepEqual(t.biomes, [])
+  assert.deepEqual([t.basePoints, rare, t.pointsPerLevel], [2, 12, 3.6])
   for (const level of [4, 11, 17, 24, 26, 32, 35, 36, 43, 100]) {
     const budget = t.basePoints + rare + t.pointsPerLevel * level
-    assert.equal(budget, Math.round(.75 * (7 + rare + 4 * level)))
+    assert.equal(Math.round(budget * 2), Math.round((14 + 3.6 * level) * 2))
     for (const seed of [1, 7, 73, 256, 431]) {
       const build = template => buildMonster(template, level, 'rare', 200, resumeRandom(initialRandomState(seed)).random, true)
       // Same budget and stream on an ordinary dungeon boss with identical preferences.
@@ -306,6 +307,6 @@ test('Guardian grows from the rare template before allocation and keeps the stan
     }
   }
   const example = buildMonster(t, 36, 'rare', 200, resumeRandom(initialRandomState(256)).random, true)
-  assert.deepEqual([example.maxHp, example.atk, example.atkSpeed, example.magicDamage,
-    example.def, example.damageReduction, example.resIgnea], [670, 151, 5.06, 67, 32, .35, .5])
+  assert.deepEqual([example.maxHp, example.atk, example.atkSpeed, Number(example.magicDamage.toFixed(1)),
+    example.def, example.damageReduction, example.resIgnea], [809, 177, 5.78, 76.6, 39, .35, .5])
 })

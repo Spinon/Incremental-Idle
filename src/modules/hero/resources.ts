@@ -18,6 +18,7 @@ type Caps = Pick<DerivedStats, 'maxStamina' | 'maxMana'>
 type ResourceStats = Caps & Pick<DerivedStats, 'staminaRegen' | 'staminaEfficiency' | 'manaRegen'>
 
 const POINTS_PER_LEVEL = 3
+const XP_GROWTH = 12
 
 function nonNegative(value: number) {
   return Number.isFinite(value) && value > 0 ? value : 0
@@ -32,7 +33,10 @@ function lateMultiplier(level: number) {
 export function xpForLevel(level: number): number {
   const lvl = validLevel(level) ? level : 1
   const base = lvl * 80 + lvl ** 2.4 * 22
-  return Math.min(Number.MAX_VALUE, Math.floor(base * lateMultiplier(lvl)))
+  // Add a smooth cubic term to the price only. Keep the existing late-game
+  // progression on the base alone, without compounding the new term.
+  const growth = XP_GROWTH * Math.max(0, lvl - 20) ** 3
+  return Math.min(Number.MAX_VALUE, Math.floor(base * lateMultiplier(lvl) + growth))
 }
 
 export function inspectLevel(level: number) {
