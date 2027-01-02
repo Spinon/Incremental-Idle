@@ -1,1 +1,0 @@
-function e(e){let t=new Map;for(let n of e){if(!n.id.trim()||n.id.trim()!==n.id||t.has(n.id)||[`constructor`,`prototype`,`__proto__`].includes(n.id))throw Error(`Invalid or duplicate content id: `+n.id);t.set(n.id,n)}return t}export{e as t};

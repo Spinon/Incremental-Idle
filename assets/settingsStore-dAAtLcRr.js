@@ -1,0 +1,1 @@
+import{t as e}from"./react-BtEmaReD.js";import{H as t,U as n,V as r,z as i}from"./saveValidation-Bc9HgEYb.js";import{T as a}from"./notifStore-Dvq9GmNv.js";var o=e()(a(e=>({theme:`dark`,lang:`pt`,setTheme:t=>e({theme:t}),setLang:t=>e({lang:t})}),{name:n.settings,version:2,storage:i,migrate:t,merge:r}));export{o as t};
