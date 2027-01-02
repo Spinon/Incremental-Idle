@@ -6,7 +6,7 @@ import { createServer } from 'vite'
 import { matrix, checkDialog, cycle, focused } from './ux-helpers.mjs'
 
 const server = await createServer({
-  envFile: false,
+  envFile: false, cacheDir: '.qa/ux-dialogs/cache',
   server: { host: '127.0.0.1', port: 0, hmr: false },
   plugins: [{
     name: 'ux-synthetic-account',

@@ -28,7 +28,7 @@ import { testInvalidRemote } from './invalid-remote.mjs'
 import { testSaveRecovery, testOfflinePreview } from './save-recovery.mjs'
 
 const server = await createServer({
-  envFile: false,
+  envFile: false, cacheDir: '.qa/sandbox/cache',
   server: { host: '127.0.0.1', port: 0, hmr: false },
   plugins: [{
     name: 'synthetic-sessions',

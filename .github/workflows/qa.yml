@@ -26,7 +26,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node node_modules/playwright/cli.js install --with-deps chromium
+      - run: node node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Prepare isolated PGlite
         run: npm install --prefix "$RUNNER_TEMP/ii-db-auth-pglite" --no-save --package-lock=false --ignore-scripts @electric-sql/pglite@0.6.3
       - name: Run automated QA

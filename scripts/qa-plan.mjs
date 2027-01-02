@@ -30,25 +30,50 @@ export function qaEnv(source) {
   return { ...env, II_QA_BUILD: '1', II_QA_SEED: '431' }
 }
 
-// Stop on first failure. In particular, never test an old bundle after a failed build.
-export function runPlan(stages, execute, report) {
-  const results = stages.map(([id]) => ({ id, status: 'pending' }))
+// The first three checks gate all browser work. Each independent shard runs
+// in order on the same runner. The two offline profiles share a Vite cache.
+function shard(id) {
+  if (['unit', 'types', 'pages'].includes(id)) return 'prepare'
+  if (id === 'nova' || id === 'sandbox') return id
+  return 'integration'
+}
+
+export async function runPlan(stages, execute, report) {
+  const results = stages.map(([id]) => ({ id, shard: shard(id), status: 'pending' }))
   report(results)
-  for (const [index, [id, ...argv]] of stages.entries()) {
+  async function run(index) {
+    const [id, ...argv] = stages[index]
     const result = results[index]
     result.status = 'running'
     report(results)
     const start = performance.now()
-    const child = execute(id, argv)
-    result.durationMs = Math.round(performance.now() - start)
-    result.code = child.status ?? 1
-    result.status = result.code === 0 ? 'passed' : 'failed'
-    if (result.code !== 0) {
-      for (const skipped of results.slice(index + 1)) skipped.status = 'skipped'
-      report(results)
-      return result.code
+    try {
+      const child = await execute(id, argv)
+      result.code = child.signal ? 1 : (child.status ?? 1)
+      if (child.signal) result.signal = child.signal
+    } catch (error) {
+      result.code = 1
+      result.error = String(error)
     }
+    result.durationMs = Math.round(performance.now() - start)
+    result.status = result.code === 0 ? 'passed' : 'failed'
     report(results)
+    return result.code
   }
-  return 0
+  const groups = Map.groupBy(results.keys(), i => results[i].shard)
+  for (const index of groups.get('prepare') ?? []) {
+    const code = await run(index)
+    if (code) {
+      for (const row of results) if (row.status === 'pending') row.status = 'skipped'
+      report(results)
+      return code
+    }
+  }
+  groups.delete('prepare')
+  await Promise.all(Array.from(groups.values(), async indices => {
+    for (const index of indices) await run(index)
+  }))
+  // Stable failure order even when several shards finish out of order.
+  const failure = results.find(row => row.status !== 'passed')
+  return failure ? (failure.code || 1) : 0
 }

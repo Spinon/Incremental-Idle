@@ -134,7 +134,7 @@ até decisão explícita. Não misturar refatoração de regras com o visual.
 
 | ID | Estado | Entrega e evidência |
 | --- | --- | --- |
-| [QA-01](docs/fila/QA-01.md) | Validado localmente | Perfil completo: 10 etapas, 225 unitários, 67 verificações de integração e 12 cenários de diálogos. Consultar o check QA no PR para a execução remota do commit. |
+| [QA-01](docs/fila/QA-01.md) | Validado localmente | Perfil completo com 15 etapas e três grupos após o build. Contagens e limites em QA-01. Consultar o check QA no PR para a execução remota do commit. |
 | [DEVTOOLS](docs/fila/DEVTOOLS.md) | Validado localmente | Comandos locais para cinco inspetores, consultas e testes. 222 testes aprovados em `npm test`. Build Pages e testes de navegador de PERF-02 aprovados em PT/EN. |
 | [CONTENT](docs/fila/CONTENT.md) | Validado localmente | Validação de 24 palavras, 126 magias, 11 monstros, 5 classes, 8 regras de fog e 18 conquistas. Consultas por ID e par, referências e efeitos de entrada. |
 
